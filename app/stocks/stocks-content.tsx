@@ -3,7 +3,9 @@ import { TransactionEditDialog, EditField } from "../components/transaction-edit
 
 import { useState, useEffect, useMemo, useCallback } from "react";
 import { useMoneyData } from "../hooks/use-money-data";
+import { useMoneyFx } from "../hooks/use-money-fx";
 import { useBalanceVisibility } from "../balance-visibility-provider";
+import { convertCurrency } from "@/lib/money/fx";
 import {
   PageHeader,
   Modal,
@@ -78,6 +80,7 @@ const CHART_CURSOR = "var(--bg-elevated)";
 /* ------------------------------------------------------------------ */
 export function StocksContent() {
   const { accounts, holdings, dividends, loading, refresh } = useMoneyData();
+  const { fx, ready: fxReady } = useMoneyFx();
   const { showBalances } = useBalanceVisibility();
 
   const [quotes, setQuotes] = useState<Record<string, Quote>>({});
@@ -87,18 +90,7 @@ export function StocksContent() {
 
   // Currency toggle (display currency)
   const [currency, setCurrency] = useState<CurrencyCode>("CAD");
-  const [fxRate, setFxRate] = useState(1); // USD→CAD rate
-
-  const currencySymbol = currency === "CAD" ? "C$" : "$";
   const m = (v: number) => (showBalances ? formatMoney(v, currency) : HIDDEN_BALANCE);
-
-  const norm = (c: unknown): CurrencyCode => (c === "CAD" || c === "USD" ? c : "USD");
-  const fxBetween = useCallback((from: CurrencyCode, to: CurrencyCode): number => {
-    if (from === to) return 1;
-    if (from === "USD" && to === "CAD") return fxRate || 1;
-    if (from === "CAD" && to === "USD") return fxRate > 0 ? 1 / fxRate : 1;
-    return 1;
-  }, [fxRate]);
 
   // Modal state
   const [showAdd, setShowAdd] = useState(false);
@@ -207,11 +199,7 @@ export function StocksContent() {
     setQuotesLoading(true);
     setQuotesError("");
     try {
-      // Fetch quotes + USD/CAD rate in parallel
-      const [quotesRes, fxRes] = await Promise.all([
-        fetch(`/api/stocks?symbols=${uniqueSymbols.join(",")}`),
-        fetch(`/api/stocks?symbols=USDCAD=X`),
-      ]);
+      const quotesRes = await fetch(`/api/stocks?symbols=${uniqueSymbols.join(",")}`);
       const data = await quotesRes.json();
       if (data.results) {
         setQuotes(data.results);
@@ -219,9 +207,6 @@ export function StocksContent() {
       } else {
         setQuotesError("Failed to fetch prices");
       }
-      const fxData = await fxRes.json();
-      const rate = fxData?.results?.["USDCAD=X"]?.price;
-      if (rate && rate > 0) setFxRate(rate);
     } catch {
       setQuotesError("Network error fetching prices");
     } finally {
@@ -252,22 +237,21 @@ export function StocksContent() {
       const isCadCash = sym === "CASHCAD";
       const isUsdCash = sym === "CASH";
       const isCash = isCadCash || isUsdCash;
-      const quoteCurrency: CurrencyCode = isUsdCash
-        ? "USD"
-        : isCadCash
-          ? "CAD"
-          : norm(quote?.currency);
+      const quotedCurrency = quote?.currency;
+      const quoteCurrency: CurrencyCode = isUsdCash ? "USD" : isCadCash ? "CAD"
+        : quotedCurrency === "CAD" || quotedCurrency === "USD" || quotedCurrency === "EGP"
+          ? quotedCurrency
+          : h.cost_currency;
       const priceQuote = isCash ? 1 : (quote?.price ?? 0);
-      const price = priceQuote * fxBetween(quoteCurrency, currency);
+      const price = convertCurrency(priceQuote, quoteCurrency, currency, fx);
       const marketValue = h.shares * price;
       // Cash never has gains — cost basis is in native currency
-      const costCur: CurrencyCode = norm(h.cost_currency);
       const costInCurrency = isCash
         ? marketValue
-        : h.cost_basis * fxBetween(costCur, currency);
+        : convertCurrency(h.cost_basis, h.cost_currency, currency, fx);
       const gain = isCash ? 0 : marketValue - costInCurrency;
       const gainPercent = isCash ? 0 : (costInCurrency > 0 ? (gain / costInCurrency) * 100 : 0);
-      const dayChange = isCash ? 0 : (quote ? h.shares * quote.change * fxBetween(quoteCurrency, currency) : 0);
+      const dayChange = isCash ? 0 : h.shares * convertCurrency(quote?.change ?? 0, quoteCurrency, currency, fx);
       const dayChangePercent = isCash ? 0 : (quote?.changePercent ?? 0);
       return {
         ...h,
@@ -283,7 +267,7 @@ export function StocksContent() {
         dayChangePercent,
       };
     });
-  }, [holdings, quotes, currency, fxBetween]);
+  }, [holdings, quotes, currency, fx]);
 
   const totalMarketValue = holdingsWithPrices.reduce(
     (s, h) => s + h.marketValue, 0
@@ -435,24 +419,24 @@ export function StocksContent() {
   /* ---------- Dividend helpers ---------- */
 
   const totalDividends = useMemo(
-    () => dividends.reduce((s, d) => s + d.amount * fxBetween(d.currency, currency), 0),
-    [dividends, currency, fxBetween]
+    () => dividends.reduce((s, d) => s + convertCurrency(d.amount, d.currency, currency, fx), 0),
+    [dividends, currency, fx]
   );
 
   const dividendsBySymbol = useMemo(() => {
     const map: Record<string, number> = {};
     for (const d of dividends) {
-      map[d.symbol] = (map[d.symbol] || 0) + d.amount * fxBetween(d.currency, currency);
+      map[d.symbol] = (map[d.symbol] || 0) + convertCurrency(d.amount, d.currency, currency, fx);
     }
     return map;
-  }, [dividends, currency, fxBetween]);
+  }, [dividends, currency, fx]);
 
   const ytdDividends = useMemo(() => {
     const year = new Date().getFullYear();
     return dividends
       .filter((d) => new Date(d.date).getFullYear() === year)
-      .reduce((s, d) => s + d.amount * fxBetween(d.currency, currency), 0);
-  }, [dividends, currency, fxBetween]);
+      .reduce((s, d) => s + convertCurrency(d.amount, d.currency, currency, fx), 0);
+  }, [dividends, currency, fx]);
 
   const openDividendModal = (h?: typeof holdingsWithPrices[0]) => {
     setDivSymbol(h?.sym ?? "");
@@ -500,7 +484,7 @@ export function StocksContent() {
 
   /* ---------- Render ---------- */
 
-  if (loading) {
+  if (loading || !fxReady) {
     return (
       <div className="flex min-h-[60vh] items-center justify-center">
         <Loader2 className="h-8 w-8 animate-spin text-accent-purple" />
@@ -578,6 +562,7 @@ export function StocksContent() {
             >
               <option value="USD">USD</option>
               <option value="CAD">CAD</option>
+              <option value="EGP">EGP</option>
             </select>
           </div>
         </div>
@@ -619,28 +604,21 @@ export function StocksContent() {
         description="Track your investment portfolio"
         action={
           <div className="flex items-center gap-2">
-            {/* USD / CAD toggle */}
             <div className="inline-flex rounded-xl border border-border-subtle overflow-hidden text-xs font-medium">
-              <button
-                onClick={() => setCurrency("USD")}
-                className={`px-3 py-2 transition ${
-                  currency === "USD"
-                    ? "bg-accent-purple text-white"
-                    : "bg-bg-secondary text-text-secondary hover:text-text-primary"
-                }`}
-              >
-                USD
-              </button>
-              <button
-                onClick={() => setCurrency("CAD")}
-                className={`px-3 py-2 transition ${
-                  currency === "CAD"
-                    ? "bg-accent-purple text-white"
-                    : "bg-bg-secondary text-text-secondary hover:text-text-primary"
-                }`}
-              >
-                CAD
-              </button>
+              {(["USD", "CAD", "EGP"] as const).map((code) => (
+                <button
+                  key={code}
+                  aria-pressed={currency === code}
+                  onClick={() => setCurrency(code)}
+                  className={`px-3 py-2 transition ${
+                    currency === code
+                      ? "bg-accent-purple text-white"
+                      : "bg-bg-secondary text-text-secondary hover:text-text-primary"
+                  }`}
+                >
+                  {code}
+                </button>
+              ))}
             </div>
             <button
               onClick={fetchQuotes}
@@ -682,7 +660,7 @@ export function StocksContent() {
         <StatCard
           title={`Portfolio Value (${currency})`}
           value={missingPrices ? "Unavailable" : m(totalMarketValue)}
-          subtitle={currency === "CAD" && fxRate !== 1 ? `1 USD = ${fxRate.toFixed(4)} CAD` : undefined}
+          subtitle={currency === "CAD" && fx.USDCAD !== 1 ? `1 USD = ${fx.USDCAD.toFixed(4)} CAD` : undefined}
           icon={<DollarSign className="h-5 w-5" />}
         />
         <StatCard
@@ -880,6 +858,9 @@ export function StocksContent() {
           {investingAccounts.map((acct) => {
             const acctHoldings = byAccount[acct.id];
             if (!acctHoldings || acctHoldings.length === 0) return null;
+            const tableCurrency = acct.currency === "EGP" ? "EGP" : currency;
+            const tableMoney = (value: number) =>
+              formatMoney(convertCurrency(value, currency, tableCurrency, fx), tableCurrency);
             const sortedHoldings = [...acctHoldings].sort((a, b) => {
               let cmp = 0;
               switch (hSortKey) {
@@ -902,7 +883,7 @@ export function StocksContent() {
                     {acct.name}
                   </h2>
                   <span className="text-sm font-medium text-text-secondary">
-                    {m(acctTotal)}
+                    {showBalances ? tableMoney(acctTotal) : HIDDEN_BALANCE}
                   </span>
                 </div>
                 <div className="overflow-x-auto rounded-2xl border border-border-subtle">
@@ -964,15 +945,12 @@ export function StocksContent() {
                           <td className="px-4 py-3 text-right text-text-secondary">
                             {(
                               showBalances
-                                ? !h.hasPrice ? "—" : `${currencySymbol}${h.price.toLocaleString(undefined, {
-                                    minimumFractionDigits: 2,
-                                    maximumFractionDigits: 2,
-                                  })}`
+                                ? !h.hasPrice ? "—" : tableMoney(h.price)
                                 : HIDDEN_BALANCE
                             )}
                           </td>
                           <td className="px-4 py-3 text-right font-semibold text-text-primary">
-                            {h.hasPrice ? m(h.marketValue) : "—"}
+                            {h.hasPrice ? showBalances ? tableMoney(h.marketValue) : HIDDEN_BALANCE : "—"}
                           </td>
                           <td className="hidden md:table-cell px-4 py-3 text-right">
                             {showBalances ? (
@@ -984,7 +962,7 @@ export function StocksContent() {
                                 }
                               >
                                 {h.dayChange >= 0 ? "+" : ""}
-                                {formatMoney(h.dayChange, currency)}{" "}
+                                {tableMoney(h.dayChange)}{" "}
                                 <span className="text-[10px]">
                                   ({h.dayChangePercent >= 0 ? "+" : ""}
                                   {h.dayChangePercent.toFixed(2)}%)
@@ -1004,7 +982,7 @@ export function StocksContent() {
                                 }
                               >
                                 {h.gain >= 0 ? "+" : ""}
-                                {formatMoney(h.gain, currency)}{" "}
+                                {tableMoney(h.gain)}{" "}
                                 <span className="text-[10px]">
                                   ({h.gainPercent >= 0 ? "+" : ""}
                                   {h.gainPercent.toFixed(2)}%)
