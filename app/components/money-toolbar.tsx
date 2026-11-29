@@ -7,6 +7,7 @@ import { Command } from "cmdk";
 import { Search, Eye, EyeOff, Sun, Moon, ArrowUpRight, LayoutDashboard, Wallet, ArrowDownUp, PiggyBank, CreditCard, TrendingUp, Target, Receipt, BarChart3, Scale, MessageSquare, Settings, Inbox, Plus, ArrowLeftRight } from "lucide-react";
 import { requestAdd, type AddKind } from "../hooks/use-add-intent";
 import { useBalanceVisibility } from "../balance-visibility-provider";
+import { BrandMark } from "./brand-mark";
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from "./ui/dialog";
 
 const addActions: { kind: AddKind; path: string; title: string; detail: string; icon: typeof Plus }[] = [
@@ -61,7 +62,7 @@ export function MoneyToolbar({ routeBase = "", demoMode = false, children }: { r
   return (
     <header className="money-toolbar flex items-center justify-between gap-3 py-4">
       <div className="flex items-center gap-2 text-sm font-semibold tracking-tight">
-        <span className="md:hidden">Money<span className="text-accent-blue">.</span></span>
+        <span className="flex items-center gap-2 md:hidden"><BrandMark className="h-7 w-7 rounded-[8px] ring-1 ring-black/5 dark:ring-white/15" />Money<span className="-ml-2 text-accent-blue">.</span></span>
         {demoMode && <span data-tour="nav-anchor" className="rounded-full bg-bg-elevated px-2.5 py-1 text-[11px] font-medium text-text-secondary">Demo</span>}
       </div>
       <div className="flex items-center gap-1.5">
