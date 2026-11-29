@@ -8,6 +8,7 @@ import { useTheme } from "next-themes";
 import { useAuth } from "../auth-provider";
 import { useBalanceVisibility } from "../balance-visibility-provider";
 import { cn } from "@/lib/utils";
+import { BrandMark } from "./brand-mark";
 import {
   LayoutDashboard,
   ArrowDownUp,
@@ -31,7 +32,6 @@ import {
   X,
   Scale,
   MessageSquare,
-  CircleDollarSign,
   Inbox,
 } from "lucide-react";
 
@@ -289,13 +289,11 @@ export function MoneySidebar({
             className={cn("flex min-w-0 items-center gap-3", collapsed && "justify-center")}
             title={collapsed ? "Money" : undefined}
           >
-            <span className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-accent-purple text-text-on-accent shadow-sm">
-              <CircleDollarSign className="h-5 w-5" />
-            </span>
+            <BrandMark className="h-10 w-10 flex-shrink-0 rounded-[11px] shadow-sm ring-1 ring-black/5 dark:ring-white/15" />
             {!collapsed && (
               <span className="min-w-0">
                 <span className="block text-base font-semibold tracking-[-0.03em] text-text-primary">Money</span>
-                <span className="block text-[10px] font-medium uppercase tracking-[0.12em] text-text-secondary">Personal finance</span>
+                <span className="block text-[11px] font-medium text-text-secondary">Personal finance</span>
               </span>
             )}
           </Link>
