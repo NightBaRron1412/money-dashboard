@@ -32,6 +32,8 @@ export interface CaptureDraftFields {
   pending: boolean;
   uncertain: CaptureField[];
   excerpt: string | null;
+  /** "Available balance" stated in the alert, in `currency`, as of the alert. */
+  available_balance: number | null;
 }
 
 const SOURCES: CaptureSource[] = ["sms", "notification", "email", "receipt", "screenshot", "wallet", "manual"];
@@ -124,6 +126,11 @@ export function parseCapture(input: CaptureInput, today: string): CaptureDraftFi
     if (Number.isFinite(n) && n > 0) amount = n;
     currency ??= currencyOf(raw.replace(/[\d.,\s]/g, "")) ?? null;
   }
+  let available_balance: number | null = null;
+  if (text) {
+    const av = text.match(new RegExp(String.raw`(?:avail(?:able)?\.?\s*bal(?:ance)?\.?|الرصيد المتاح)\W{0,4}(?:is\W{0,2})?(?:(${CUR})\s?(${NUM})|(${NUM})\s?(${CUR}))`, "i"));
+    if (av) available_balance = toNumber(av[2] ?? av[3]);
+  }
   if (amount === null && text) {
     const found: { amount: number; currency: string; index: number }[] = [];
     for (const m of text.matchAll(AMOUNT_RE)) {
@@ -145,7 +152,8 @@ export function parseCapture(input: CaptureInput, today: string): CaptureDraftFi
   // Merchant
   let merchant = cleanMerchant(input.merchant);
   if (!merchant && text) {
-    const m = text.match(/\b(?:at|@|from|to|merchant:?)\s+([A-Z0-9][\w&'*.\- ]{1,60}?)(?=\s+(?:on|for|with|using|via|ref|card|at)\b|[,.;\n]|\s+\d|$)/i);
+    // "@MERCHANT" often has no space after the @ in Egyptian bank alerts.
+    const m = text.match(/(?:\b(?:at|from|to|merchant:?)\s+|@\s*)([A-Z0-9][\w&'*.\- ]{1,60}?)(?=\s+(?:on|for|with|using|via|ref|card|at)\b|[,.;\n]|\s+\d|$)/i);
     merchant = cleanMerchant(m?.[1]);
     if (merchant && /^(your|the|card|account)\b/i.test(merchant)) merchant = null;
   }
@@ -179,6 +187,7 @@ export function parseCapture(input: CaptureInput, today: string): CaptureDraftFi
     pending: /\b(pending|authori[sz]ation|authori[sz]ed|on hold|hold)\b|معلق/i.test(text),
     uncertain: [...uncertain],
     excerpt: text ? redactExcerpt(text) : null,
+    available_balance,
   };
 }
 

@@ -76,3 +76,14 @@ describe("findCaptureMatches", () => {
     expect(findCaptureMatches({ kind: "expense", amount: 100, currency: "EGP", merchant: null, occurred_on: "2026-11-27", pending: false }, existing)).toEqual([]);
   });
 });
+
+describe("Egyptian debit alert format (sanitized)", () => {
+  it("reads @MERCHANT without a space and the stated available balance", () => {
+    const d = parseCapture({
+      source: "sms",
+      text: "Your Debit Card **1234 had a Successful transaction of EGP 190.00 @FAWRYPF*SAMPLE MARKET,your available bal.EGP2000.50 for lost/stolen card call 19700",
+    }, TODAY);
+    expect(d).toMatchObject({ kind: "expense", amount: 190, currency: "EGP", merchant: "FAWRYPF*SAMPLE MARKET", card_hint: "•1234", available_balance: 2000.5 });
+    expect(d.uncertain).not.toContain("merchant");
+  });
+});

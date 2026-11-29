@@ -13,13 +13,14 @@ import {
   createTransaction,
   getCaptureDrafts,
   resolveCaptureDraft,
+  updateAccount,
   updateTransaction,
 } from "@/lib/money/queries";
 import { validateRefund } from "@/lib/money/refunds";
 import { useMoneyData } from "../hooks/use-money-data";
 import { useAddIntent } from "../hooks/use-add-intent";
 import { useBalanceVisibility } from "../balance-visibility-provider";
-import { EmptyState, formatMoney, HIDDEN_BALANCE, PageHeader } from "../components/money-ui";
+import { EmptyState, formatMoney, HIDDEN_BALANCE, PageHeader, todayEST } from "../components/money-ui";
 import { cn } from "@/lib/utils";
 
 const SOURCE_META: Record<CaptureDraft["source"], { label: string; icon: typeof Inbox }> = {
@@ -162,7 +163,7 @@ export function InboxContent() {
 }
 
 function DraftCard({ draft, data, onDone }: { draft: CaptureDraft; data: ReturnType<typeof useMoneyData>; onDone: () => Promise<void> }) {
-  const { accounts, creditCards, transactions, creditCardCharges, creditCardPayments, settings } = data;
+  const { accounts, creditCards, transactions, creditCardCharges, creditCardPayments, settings, balances } = data;
   const { showBalances } = useBalanceVisibility();
   const meta = SOURCE_META[draft.source];
   const Icon = meta.icon;
@@ -173,7 +174,7 @@ function DraftCard({ draft, data, onDone }: { draft: CaptureDraft; data: ReturnT
   const [currency, setCurrency] = useState<CurrencyCode | "">(draft.currency ?? "");
   const [merchant, setMerchant] = useState(draft.merchant ?? "");
   const [date, setDate] = useState(draft.occurred_on);
-  const [payFrom, setPayFrom] = useState(() => rememberedSource(draft));
+  const [payFrom, setPayFrom] = useState("");
   const [toAccount, setToAccount] = useState("");
   const [category, setCategory] = useState("");
   const [match, setMatch] = useState<string>("");
@@ -182,9 +183,22 @@ function DraftCard({ draft, data, onDone }: { draft: CaptureDraft; data: ReturnT
   const [err, setErr] = useState("");
 
   const sources = useMemo(() => [
-    ...accounts.filter((a) => !a.archived).map((a) => ({ value: `acct:${a.id}`, label: `${a.name} · ${a.currency}`, currency: a.currency })),
-    ...creditCards.filter((c) => !c.archived).map((c) => ({ value: `card:${c.id}`, label: `${c.name} (card) · ${c.currency}`, currency: c.currency })),
+    ...accounts.filter((a) => !a.archived).map((a) => ({ value: `acct:${a.id}`, label: `${a.name} · ${a.currency}`, currency: a.currency, investing: a.type === "investing" })),
+    ...creditCards.filter((c) => !c.archived).map((c) => ({ value: `card:${c.id}`, label: `${c.name} (card) · ${c.currency}`, currency: c.currency, investing: false })),
   ], [accounts, creditCards]);
+  // First guess: your earlier choice for this sender/card, then an account or card
+  // whose name holds the last four digits, then the only one in the alert's currency.
+  const [guessedFrom, setGuessedFrom] = useState<"" | "remembered" | "digits" | "currency">("");
+  useEffect(() => {
+    if (payFrom || sources.length === 0) return;
+    const remembered = rememberedSource(draft);
+    if (remembered && sources.some((s) => s.value === remembered)) { setPayFrom(remembered); setGuessedFrom("remembered"); return; }
+    const digits = draft.card_hint?.match(/\d{4}/)?.[0];
+    const byDigits = digits ? sources.filter((s) => s.label.includes(digits)) : [];
+    if (byDigits.length === 1) { setPayFrom(byDigits[0].value); setGuessedFrom("digits"); return; }
+    const byCurrency = draft.currency ? sources.filter((s) => s.currency === draft.currency && !s.investing) : [];
+    if (byCurrency.length === 1) { setPayFrom(byCurrency[0].value); setGuessedFrom("currency"); }
+  }, [draft, sources, payFrom]);
   const chosen = sources.find((s) => s.value === payFrom);
   const effectiveCurrency = (currency || chosen?.currency || null) as CurrencyCode | null;
   const amt = Number(amount);
@@ -203,6 +217,18 @@ function DraftCard({ draft, data, onDone }: { draft: CaptureDraft; data: ReturnT
     if (!t) return id;
     const label = t.merchant ?? t.notes ?? t.category ?? t.type;
     return `${t.date} · ${label} · ${showBalances ? formatMoney(t.amount, t.currency) : HIDDEN_BALANCE}`;
+  };
+
+  // The alert's "available balance" is today's bank figure for that account.
+  // Tie it to the posted ledger balance after this change so it expires on its own.
+  const recordAvailable = async (accountId: string | null | undefined, ledgerDelta: number) => {
+    const acct = accounts.find((a) => a.id === accountId);
+    if (!acct || acct.type !== "checking" || draft.available_balance == null) return;
+    if (draft.occurred_on !== todayEST() || (draft.currency && draft.currency !== acct.currency)) return;
+    const posted = Math.round(((balances[acct.id] ?? 0) + ledgerDelta) * 100) / 100;
+    await updateAccount(acct.id, {
+      balance_details: { ...(acct.balance_details ?? {}), available: { amount: draft.available_balance, posted_balance: posted, date: draft.occurred_on } },
+    });
   };
 
   const dismiss = async () => {
@@ -227,8 +253,16 @@ function DraftCard({ draft, data, onDone }: { draft: CaptureDraft; data: ReturnT
     if (kind !== "refund" && selectedMatch) {
       setBusy(true);
       try {
-        if (selectedMatch.amountDiffers && updateAmount && !draft.pending) {
-          await updateTransaction(selectedMatch.transactionId, { amount: Math.round(amt * 100) / 100 });
+        const linked = txById.get(selectedMatch.transactionId);
+        const newAmount = Math.round(amt * 100) / 100;
+        const changes = selectedMatch.amountDiffers && updateAmount && !draft.pending;
+        if (changes) {
+          await updateTransaction(selectedMatch.transactionId, { amount: newAmount });
+        }
+        if (linked) {
+          const accountId = linked.account_id ?? linked.from_account_id;
+          const sign = linked.type === "income" ? 1 : -1;
+          await recordAvailable(accountId, changes ? sign * (newAmount - linked.amount) : 0);
         }
         await resolveCaptureDraft(draft.id, "linked", selectedMatch.transactionId);
         toast.success(selectedMatch.amountDiffers && updateAmount && !draft.pending ? "Linked and amount updated" : "Linked to existing record");
@@ -284,6 +318,10 @@ function DraftCard({ draft, data, onDone }: { draft: CaptureDraft; data: ReturnT
         if (srcType !== "acct" || !toAccount) throw new Error("Choose the paying account and the card.");
         await createCreditCardPayment({ card_id: toAccount, account_id: srcId, date, amount: value, notes: base.notes });
       }
+      if (srcType === "acct") {
+        const delta = kind === "income" || kind === "refund" ? value : -value;
+        await recordAvailable(srcId, delta);
+      }
       rememberSource(draft, payFrom);
       await resolveCaptureDraft(draft.id, "confirmed", txId);
       toast.success("Added to your ledger");
@@ -317,6 +355,12 @@ function DraftCard({ draft, data, onDone }: { draft: CaptureDraft; data: ReturnT
         <blockquote className="mt-3 rounded-xl bg-bg-elevated px-3 py-2 text-xs leading-relaxed text-text-secondary">
           {draft.excerpt}
         </blockquote>
+      )}
+      {draft.available_balance != null && (
+        <p className="mt-2 text-xs text-text-secondary tabular-nums">
+          Alert says available balance {showBalances ? formatMoney(draft.available_balance, (draft.currency ?? effectiveCurrency ?? "EGP") as CurrencyCode) : HIDDEN_BALANCE}
+          {draft.occurred_on === todayEST() ? ". It will be saved on the account when you confirm." : " (not today, so it won't be saved)."}
+        </p>
       )}
       {flagged.size > 0 && (
         <p className="mt-2 text-xs money-status-warning">Check {[...flagged].join(", ")}: the source was unclear.</p>
@@ -354,12 +398,17 @@ function DraftCard({ draft, data, onDone }: { draft: CaptureDraft; data: ReturnT
         {!linkMode && (
           <div className="col-span-2 sm:col-span-3">
             <label className="money-label" htmlFor={`${draft.id}-src`}>{kind === "income" ? "Deposited to" : kind === "transfer" || kind === "card_payment" ? "From account" : kind === "refund" ? "Refunded to" : "Paid with"}</label>
-            <select id={`${draft.id}-src`} value={payFrom} onChange={(e) => setPayFrom(e.target.value)} className={cn("money-input", !payFrom && flag("card"))}>
+            <select id={`${draft.id}-src`} value={payFrom} onChange={(e) => { setPayFrom(e.target.value); setGuessedFrom(""); }} className={cn("money-input", !payFrom && flag("card"))}>
               <option value="">Choose…</option>
               {sources.filter((s) => (kind === "income" || kind === "transfer" || kind === "card_payment" ? s.value.startsWith("acct:") : true)).map((s) => (
                 <option key={s.value} value={s.value}>{s.label}</option>
               ))}
             </select>
+            {guessedFrom && chosen && (
+              <p className="mt-1 text-[11px] text-text-secondary">
+                {guessedFrom === "remembered" ? "Your last choice for this alert" : guessedFrom === "digits" ? `Matched card ${draft.card_hint}` : `Only ${chosen.currency} account. Check it's right`}
+              </p>
+            )}
           </div>
         )}
         {!linkMode && (kind === "transfer" || kind === "card_payment") && (
