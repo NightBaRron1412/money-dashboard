@@ -1,0 +1,137 @@
+"use client";
+
+import { AlertTriangle, Clock } from "lucide-react";
+import type { Account, CurrencyCode, Holding } from "@/lib/money/database.types";
+import { convertCurrency, type FxRates } from "@/lib/money/fx";
+import { getInvestmentCash } from "@/lib/money/account-balances";
+import { isCashSymbol, quoteCurrency } from "@/lib/money/net-worth";
+import { isQuoteStale, QUOTE_SOURCE } from "@/lib/money/quotes";
+import { formatMoney, HIDDEN_BALANCE } from "../components/money-ui";
+
+type Quote = { price: number; currency: string; asOf?: string | null };
+
+function formatQuoteTime(iso: string) {
+  return new Date(iso).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+}
+
+/** One card per brokerage, in the account's own currency. */
+export function BrokerageSummary({
+  accounts,
+  balances,
+  holdings,
+  quotes,
+  fx,
+  showBalances,
+}: {
+  accounts: Account[];
+  balances: Record<string, number>;
+  holdings: Holding[];
+  quotes: Record<string, Quote | undefined>;
+  fx: FxRates;
+  showBalances: boolean;
+}) {
+  const brokers = accounts.filter((a) => a.type === "investing" && !a.archived);
+  if (brokers.length === 0) return null;
+
+  return (
+    <section aria-labelledby="brokerages-heading" className="mb-6">
+      <h2 id="brokerages-heading" className="mb-3 text-base font-semibold text-text-primary">Brokerages</h2>
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+        {brokers.map((acct) => {
+          const native = acct.currency;
+          const to = (v: number, from: CurrencyCode) => convertCurrency(v, from, native, fx);
+          const own = holdings.filter((h) => h.account_id === acct.id);
+          let securities = 0;
+          let cost = 0;
+          let latest: string | null = null;
+          let stale = false;
+          const missing: string[] = [];
+          for (const h of own) {
+            if (isCashSymbol(h.symbol)) continue;
+            const q = quotes[h.symbol.toUpperCase()];
+            if (!(q && q.price > 0)) {
+              if (h.shares > 0) missing.push(h.symbol.toUpperCase());
+              continue;
+            }
+            securities += h.shares * to(q.price, quoteCurrency(q.currency));
+            cost += to(h.cost_basis, h.cost_currency);
+            if (q.asOf && (!latest || q.asOf > latest)) latest = q.asOf;
+            if (isQuoteStale(q.asOf)) stale = true;
+          }
+          const cash = Object.entries(getInvestmentCash(acct, balances[acct.id] ?? 0, holdings)) as [CurrencyCode, number][];
+          const cashNative = cash.reduce((s, [c, v]) => s + to(v, c), 0);
+          const d = acct.balance_details;
+          const total = securities + cashNative;
+          const m = (v: number, c: CurrencyCode = native) => (showBalances ? formatMoney(v, c) : HIDDEN_BALANCE);
+          const brokerDiff = d?.broker_value ? total - to(d.broker_value.amount, d.broker_value.currency) : 0;
+
+          return (
+            <article key={acct.id} className="money-surface p-5" aria-label={`${acct.name} summary`}>
+              <header className="flex items-baseline justify-between gap-3">
+                <h3 className="font-semibold text-text-primary">{acct.name}</h3>
+                <span className="text-xs font-medium text-text-secondary">{native}</span>
+              </header>
+              <p className="mt-3 text-2xl font-semibold tracking-tight text-text-primary tabular-nums">
+                {missing.length ? "Awaiting prices" : m(total)}
+              </p>
+              <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 text-xs">
+                <dt className="text-text-secondary">Market value</dt>
+                <dd className="text-right tabular-nums text-text-primary">{missing.length ? "—" : m(securities)}</dd>
+                <dt className="text-text-secondary">Uninvested cash</dt>
+                <dd className="text-right tabular-nums text-text-primary">
+                  {cash.length ? cash.map(([c, v]) => m(v, c)).join(" + ") : "Not tracked"}
+                </dd>
+                {d?.reserved && d.reserved.amount > 0 && (
+                  <>
+                    <dt className="text-text-secondary">Held for open orders</dt>
+                    <dd className="text-right tabular-nums text-text-primary">
+                      {m(d.reserved.amount)}
+                      <span className="block whitespace-nowrap text-[10px] text-text-secondary">included in cash · {d.reserved.date}</span>
+                    </dd>
+                  </>
+                )}
+                {own.some((h) => !isCashSymbol(h.symbol)) && !missing.length && (
+                  <>
+                    <dt className="text-text-secondary">Gain</dt>
+                    <dd className={`text-right tabular-nums ${securities - cost >= 0 ? "money-status-positive" : "money-status-negative"}`}>
+                      {showBalances ? `${securities - cost >= 0 ? "+" : ""}${formatMoney(securities - cost, native)}` : HIDDEN_BALANCE}
+                    </dd>
+                  </>
+                )}
+                {d?.contributions && (
+                  <>
+                    <dt className="text-text-secondary">Contributions</dt>
+                    <dd className="text-right tabular-nums text-text-primary">
+                      {m(d.contributions.amount, d.contributions.currency)}
+                      <span className="block text-[10px] text-text-secondary">as of {d.contributions.date} · not cash</span>
+                    </dd>
+                  </>
+                )}
+                {d?.broker_value && (
+                  <>
+                    <dt className="text-text-secondary">Broker app value</dt>
+                    <dd className="text-right tabular-nums text-text-primary">
+                      {m(d.broker_value.amount, d.broker_value.currency)}
+                      <span className="block text-[10px] text-text-secondary">
+                        {d.broker_value.date}
+                        {!missing.length && Math.abs(brokerDiff) >= 0.01 && ` · dashboard ${showBalances ? formatMoney(Math.abs(brokerDiff), native) : "•••"} ${brokerDiff > 0 ? "higher" : "lower"}`}
+                      </span>
+                    </dd>
+                  </>
+                )}
+              </dl>
+              <p className="mt-3 flex items-center gap-1.5 text-[11px] text-text-secondary">
+                {stale || missing.length ? <AlertTriangle className="h-3.5 w-3.5 money-status-warning" aria-hidden /> : <Clock className="h-3.5 w-3.5" aria-hidden />}
+                {missing.length
+                  ? `No price for ${missing.join(", ")}`
+                  : latest
+                    ? `${stale ? "Stale price · " : ""}${QUOTE_SOURCE}, last trade ${formatQuoteTime(latest)}`
+                    : "Cash only"}
+              </p>
+            </article>
+          );
+        })}
+      </div>
+    </section>
+  );
+}

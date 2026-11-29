@@ -4,12 +4,13 @@ import { useEffect, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { useTheme } from "next-themes";
 import { Command } from "cmdk";
-import { Search, Eye, EyeOff, Sun, Moon, ArrowUpRight, LayoutDashboard, Wallet, ArrowDownUp, PiggyBank, CreditCard, TrendingUp, Target, Receipt, BarChart3, Scale, MessageSquare, Settings } from "lucide-react";
+import { Search, Eye, EyeOff, Sun, Moon, ArrowUpRight, LayoutDashboard, Wallet, ArrowDownUp, PiggyBank, CreditCard, TrendingUp, Target, Receipt, BarChart3, Scale, MessageSquare, Settings, Inbox } from "lucide-react";
 import { useBalanceVisibility } from "../balance-visibility-provider";
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from "./ui/dialog";
 
 const destinations = [
   { path: "", title: "Overview", detail: "Your financial picture", icon: LayoutDashboard },
+  { path: "/inbox", title: "Inbox", detail: "Review captured alerts and receipts", icon: Inbox },
   { path: "/income", title: "Income", detail: "Paychecks, deposits and earnings", icon: Wallet },
   { path: "/expenses", title: "Expenses", detail: "Spending and transactions", icon: ArrowDownUp },
   { path: "/accounts", title: "Accounts", detail: "Balances and transfers", icon: PiggyBank },

@@ -6,7 +6,7 @@ import { getMonthRange, computeAccountBalance } from "@/lib/money/queries";
 import { getServerFxRates, convertToBase, getStockQuotes } from "@/lib/money/server-fx";
 import { computeGoalProgress } from "@/lib/money/goal-allocation";
 import type { CurrencyCode } from "@/lib/money/database.types";
-import { computeNetWorthBase } from "@/lib/money/net-worth";
+import { computeInvestmentsBase, computeNetWorthBase } from "@/lib/money/net-worth";
 import { isIncludedInMonthlyTotals, monthlyAmount } from "@/lib/money/transaction-filters";
 
 export const maxDuration = 30;
@@ -120,7 +120,7 @@ export async function GET() {
     }, 0);
     const totalNetWorth = computeNetWorthBase({
       cashBase: cashNetWorth,
-      holdingsBase: portfolioValue,
+      holdingsBase: computeInvestmentsBase({ accounts, balances, holdings, quotes: stockQuotes, toBase }).totalBase,
       dividendsBase,
       creditCardDebtBase: creditCardDebt,
     });

@@ -11,6 +11,7 @@ import type {
   Settings,
   Subscription,
   Transaction,
+  CaptureDraft,
 } from "@/lib/money/database.types";
 
 export interface DemoMoneyData {
@@ -26,6 +27,7 @@ export interface DemoMoneyData {
   creditCards: CreditCard[];
   creditCardCharges: CreditCardCharge[];
   creditCardPayments: CreditCardPayment[];
+  captureDrafts: CaptureDraft[];
 }
 
 function dateOffset(days: number): string {
@@ -111,6 +113,58 @@ export function getDemoMoneyData(): DemoMoneyData {
       archived: false,
       created_at: isoOffset(-180),
     },
+    {
+      id: "demo-acct-tfsa",
+      user_id: USER_ID,
+      name: "TFSA (sample)",
+      type: "investing",
+      currency: "CAD",
+      starting_balance: 21000,
+      position: 3,
+      color: null,
+      archived: false,
+      created_at: isoOffset(-120),
+      balance_details: { investment_cash_source: "holdings", contributions: { amount: 21000, currency: "CAD", date: dateOffset(-3) }, broker_value: { amount: 24890.12, currency: "CAD", date: dateOffset(-1) } },
+    },
+    {
+      id: "demo-acct-espp",
+      user_id: USER_ID,
+      name: "ESPP (sample)",
+      type: "investing",
+      currency: "USD",
+      starting_balance: 0,
+      position: 4,
+      color: null,
+      archived: false,
+      created_at: isoOffset(-120),
+      balance_details: { investment_cash_source: "holdings" },
+    },
+    {
+      id: "demo-acct-egp-bank",
+      user_id: USER_ID,
+      name: "EGP Bank (sample)",
+      type: "checking",
+      currency: "EGP",
+      starting_balance: 60000,
+      position: 5,
+      color: null,
+      archived: false,
+      created_at: isoOffset(-120),
+      balance_details: { available: { amount: 40000, posted_balance: 45000, date: dateOffset(0) } },
+    },
+    {
+      id: "demo-acct-egp-broker",
+      user_id: USER_ID,
+      name: "EGP Brokerage (sample)",
+      type: "investing",
+      currency: "EGP",
+      starting_balance: 0,
+      position: 6,
+      color: null,
+      archived: false,
+      created_at: isoOffset(-120),
+      balance_details: { investment_cash_source: "ledger", reserved: { amount: 4000, date: dateOffset(0) } },
+    },
   ];
 
   // Helper to build expense transactions for past months (for AI features)
@@ -148,6 +202,28 @@ export function getDemoMoneyData(): DemoMoneyData {
     pastTx("demo-tx-h18", 35, 110, "Food", "Metro"),
     pastTx("demo-tx-h19", 33, 55, "Transport", "PRESTO"),
     pastTx("demo-tx-h20", 31, 140, "Bills", "Hydro One"),
+    // EGP bank → broker: credited at the broker, still pending at the bank (available < posted).
+    {
+      id: "demo-tx-egp-xfer", user_id: USER_ID, type: "transfer", date: dateOffset(0), amount: 5000, currency: "EGP",
+      category: null, account_id: null, from_account_id: "demo-acct-egp-bank", to_account_id: "demo-acct-egp-broker",
+      merchant: null, notes: "To EGP Brokerage", recurrence: null, is_recurring: false, exclude_from_monthly: false, goal_id: null,
+      linked_charge_id: null, idempotency_key: null, received_amount: null, created_at: isoOffset(0),
+    },
+    {
+      id: "demo-tx-egp-fund", user_id: USER_ID, type: "transfer", date: dateOffset(-25), amount: 10000, currency: "EGP",
+      category: null, account_id: null, from_account_id: "demo-acct-egp-bank", to_account_id: "demo-acct-egp-broker",
+      merchant: null, notes: "Initial funding", recurrence: null, is_recurring: false, exclude_from_monthly: false, goal_id: null,
+      linked_charge_id: null, idempotency_key: null, received_amount: null, created_at: isoOffset(-25),
+    },
+    // Executed broker buy recorded against the wallet ledger.
+    {
+      id: "demo-tx-egp-buy", user_id: USER_ID, type: "expense", date: dateOffset(-20), amount: 8000, currency: "EGP",
+      category: "Investing", account_id: "demo-acct-egp-broker", from_account_id: null, to_account_id: null,
+      merchant: "COMI.CA buy 100", notes: "Executed order", recurrence: null, is_recurring: false, exclude_from_monthly: true, goal_id: null,
+      linked_charge_id: null, idempotency_key: null, received_amount: null, created_at: isoOffset(-20),
+    },
+    // Recorded from a pending alert; the posted amount later differs (tip).
+    pastTx("demo-tx-cafe", 2, 50, "Food", "Corner Cafe"),
     // Current month transactions below
     {
       id: "demo-tx-1",
@@ -480,6 +556,11 @@ export function getDemoMoneyData(): DemoMoneyData {
       cost_currency: "USD",
       created_at: isoOffset(-50),
     },
+    { id: "demo-holding-tfsa-cad", user_id: USER_ID, account_id: "demo-acct-tfsa", symbol: "CASHCAD", shares: 12.4, cost_basis: 12.4, cost_currency: "CAD", created_at: isoOffset(-90) },
+    { id: "demo-holding-tfsa-usd", user_id: USER_ID, account_id: "demo-acct-tfsa", symbol: "CASH", shares: 3.15, cost_basis: 3.15, cost_currency: "USD", created_at: isoOffset(-90) },
+    { id: "demo-holding-tfsa-xeqt", user_id: USER_ID, account_id: "demo-acct-tfsa", symbol: "XEQT.TO", shares: 640, cost_basis: 20950, cost_currency: "CAD", created_at: isoOffset(-90) },
+    { id: "demo-holding-espp-amd", user_id: USER_ID, account_id: "demo-acct-espp", symbol: "AMD", shares: 15, cost_basis: 1650, cost_currency: "USD", created_at: isoOffset(-90) },
+    { id: "demo-holding-egx-comi", user_id: USER_ID, account_id: "demo-acct-egp-broker", symbol: "COMI.CA", shares: 100, cost_basis: 8000, cost_currency: "EGP", created_at: isoOffset(-90) },
   ];
 
   const subscriptions: Subscription[] = [
@@ -665,7 +746,21 @@ export function getDemoMoneyData(): DemoMoneyData {
     },
   ];
 
+  const draft = (p: Partial<CaptureDraft> & Pick<CaptureDraft, "id" | "source">): CaptureDraft => ({
+    user_id: USER_ID, status: "pending", source_label: null, kind: "expense", amount: null, currency: null,
+    merchant: null, occurred_on: dateOffset(0), card_hint: null, pending: false, uncertain: [], excerpt: null,
+    dedupe_hash: p.id, transaction_id: null, created_at: isoOffset(0), resolved_at: null, ...p,
+  });
+  // Sanitized sample alerts for the transaction inbox.
+  const captureDrafts: CaptureDraft[] = [
+    draft({ id: "demo-capture-1", source: "sms", source_label: "Sample Bank", amount: 1250.5, currency: "EGP", merchant: "CARREFOUR MAADI", card_hint: "•4821", excerpt: "Your card ending 4821 was charged EGP 1,250.50 at CARREFOUR MAADI. Available balance EGP 9,400.00" }),
+    draft({ id: "demo-capture-2", source: "screenshot", amount: 57.5, currency: null, merchant: "Corner Cafe", occurred_on: dateOffset(-1), uncertain: ["currency", "card"], excerpt: "Corner Cafe  Total $57.50  Thank you!" }),
+    draft({ id: "demo-capture-3", source: "sms", source_label: "Sample Bank", kind: "transfer", amount: 5000, currency: "EGP", merchant: "EGP Brokerage", excerpt: "InstaPay transfer of EGP 5,000 to EGP Brokerage has been debited" }),
+    draft({ id: "demo-capture-4", source: "notification", kind: "refund", amount: 20, currency: "CAD", merchant: "Metro", card_hint: null, excerpt: "Refund of CAD 20.00 from Metro credited to your account" }),
+  ];
+
   return {
+    captureDrafts,
     accounts,
     transactions,
     goals,

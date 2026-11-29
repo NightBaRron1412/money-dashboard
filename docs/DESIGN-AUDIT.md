@@ -1,3 +1,56 @@
+# Product audit — 29 November 2026
+
+Covers every route in the demo workspace (the same components the signed-in app renders) at 1440 px and 390 px, light and dark. No signed-in session was available locally, so live data was never read or changed. The September audit is kept below.
+
+## Biggest problems found
+
+| # | Problem | Where | Fix |
+|---|---|---|---|
+| 1 | Net worth left out ledger-tracked broker cash (EGP wallet), while CASH/CASHCAD positions were counted through holdings. Five places computed it separately | Overview, daily snapshot, 3 AI routes | One `computeInvestmentsBase` (`lib/money/net-worth.ts`): securities plus each broker's uninvested cash, exactly once. Contributions are never counted |
+| 2 | Gains would include uninvested cash once it was counted | Overview | Gain = securities − securities cost |
+| 3 | Net worth and Investments silently valued unpriced holdings at zero | Overview | "≈", "Awaiting prices", and a named missing-price link |
+| 4 | "Available cash" showed posted balances even when the bank's available figure was known | Overview | "Available to spend" uses today's available balance where recorded, with posted shown beneath |
+| 5 | USD shown as bare `$` next to `CA$` | Everywhere | All amounts are labelled `CA$`, `US$` or `EGP` (`lib/money/format.ts`) |
+| 6 | Brokerage tables converted USD accounts into the display currency; no quote timestamps; stale prices invisible | Investments | Brokerage cards in native currency, showing market value, cash, open-order cash, contributions, broker-app value and difference, quote source, last trade time and a stale flag |
+| 7 | Balance details (available, contributions, cash source) could only be set in the database | Accounts | "Update balances" dialog; never touches the ledger |
+| 8 | Reconcile depended on server routes (broken in demo) and reported a difference without explaining it | Reconcile | Client walkthrough: statement → dashboard balance on that date → difference → likely causes (pending, missing, sign error, matching inbox draft), duplicates, then an adjustment with a required reason |
+| 9 | Marking a subscription paid always created a new transaction | Subscriptions | "Already charged?" match advances the renewal without a duplicate |
+| 10 | No way to capture alerts, receipts or Wallet taps | — | Transaction inbox + `/api/capture` (see `IPHONE-CAPTURE.md`) |
+| 11 | Page title "Stocks & Holdings" vs nav "Investments" | Investments | Renamed |
+| 12 | Hydration mismatch from reading `window` during render | Inbox | Fixed |
+
+## Navigation
+
+Inbox joins Overview at the top of the sidebar and takes a phone tab. Investments moves to More on phone. Inbox is also reachable from the command palette, the overview attention row, Reconcile and Subscriptions.
+
+## Route checklist
+
+| Route | Desktop | Phone | Dark | Notes |
+|---|---|---|---|---|
+| Overview | ✓ | ✓ | ✓ | Three answers up top: available to spend, net worth/investments, needs attention |
+| Inbox (new) | ✓ | ✓ | ✓ | Empty, loading, error and populated states |
+| Income | ✓ | ✓ | ✓ | Unchanged |
+| Expenses | ✓ | ✓ | ✓ | Unchanged |
+| Accounts | ✓ | ✓ | ✓ | Balances dialog |
+| Credit cards | ✓ | ✓ | ✓ | Unchanged |
+| Subscriptions | ✓ | ✓ | ✓ | Renewal matching |
+| Investments | ✓ | ✓ | ✓ | Brokerage cards |
+| Goals | ✓ | ✓ | ✓ | Unchanged |
+| Reports | ✓ | ✓ | ✓ | Unchanged |
+| Reconcile | ✓ | ✓ | ✓ | Rebuilt |
+| AI chat | ✓ | ✓ | ✓ | Unchanged |
+| Settings | ✓ | ✓ | ✓ | Unchanged |
+
+No horizontal overflow or page errors in any of the 52 route × width × theme captures.
+
+## Not changed in this pass
+
+- Income, Expenses, Credit cards, Goals, Reports, Chat and Settings keep their September layouts. They were reviewed, not rebuilt.
+- Reports do not yet keep date filters when navigating between views.
+- iOS WebKit could not run locally because of missing host libraries. Mobile flows were tested in mobile Chromium, so a pass on a real iPhone is still needed.
+
+---
+
 # Design audit — 13 September 2026
 
 Reviewed all twelve signed-in/demo sections at desktop and phone widths, plus navigation, search, privacy, add/edit dialogs, and the main financial workflows. Browser checks use isolated demo data; no personal financial records were changed.

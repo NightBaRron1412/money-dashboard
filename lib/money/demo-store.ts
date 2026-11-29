@@ -19,6 +19,7 @@ import type {
   Settings,
   Subscription,
   Transaction,
+  CaptureDraft,
 } from "./database.types";
 import { getDemoMoneyData, type DemoMoneyData } from "../../app/hooks/demo-data";
 
@@ -35,6 +36,7 @@ interface DemoStore {
   creditCards: CreditCard[];
   creditCardCharges: CreditCardCharge[];
   creditCardPayments: CreditCardPayment[];
+  captureDrafts: CaptureDraft[];
 }
 
 let _store: DemoStore | null = null;
@@ -510,4 +512,22 @@ export function demoDeleteCreditCardPayment(id: string): void {
 export function refreshDemoRefunds() {
   const s = ensureStore();
   for (const tx of s.transactions) tx.refunded_amount = refundTotal(tx.id, s.transactions, s.creditCardPayments);
+}
+
+// --------------- Capture inbox ---------------
+
+export function demoUpdateCaptureDraft(id: string, updates: Partial<CaptureDraft>): CaptureDraft {
+  const s = ensureStore();
+  const idx = s.captureDrafts.findIndex((d) => d.id === id);
+  if (idx === -1) throw new Error("Draft not found");
+  s.captureDrafts[idx] = { ...s.captureDrafts[idx], ...updates };
+  return s.captureDrafts[idx];
+}
+
+export function demoAddCaptureDraft(fields: Omit<CaptureDraft, "id" | "user_id" | "status" | "dedupe_hash" | "transaction_id" | "created_at" | "resolved_at">): CaptureDraft {
+  const s = ensureStore();
+  const id = uid();
+  const item: CaptureDraft = { ...fields, id, user_id: "demo", status: "pending", dedupe_hash: id, transaction_id: null, created_at: now(), resolved_at: null };
+  s.captureDrafts.unshift(item);
+  return item;
 }

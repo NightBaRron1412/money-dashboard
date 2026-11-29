@@ -1,0 +1,78 @@
+import { describe, expect, it } from "vitest";
+import type { Transaction } from "@/lib/money/database.types";
+import { findCaptureMatches, parseCapture, redactExcerpt } from "@/lib/money/capture";
+
+const TODAY = "2026-11-29";
+
+// Sanitized sample alerts; not real messages.
+describe("parseCapture", () => {
+  it("reads an EGP card purchase SMS with a balance it must ignore", () => {
+    const d = parseCapture({
+      source: "sms",
+      sender: "QNB",
+      text: "Your card ending 4821 was charged EGP 1,250.50 at CARREFOUR MAADI on 28/11/2026. Available balance EGP 9,400.00",
+    }, TODAY);
+    expect(d).toMatchObject({ kind: "expense", amount: 1250.5, currency: "EGP", merchant: "CARREFOUR MAADI", occurred_on: "2026-11-28", card_hint: "•4821", source_label: "QNB", pending: false });
+    expect(d.uncertain).toEqual([]);
+  });
+
+  it("flags a bare dollar sign and an ambiguous date for review", () => {
+    const d = parseCapture({ source: "screenshot", text: "Purchase $42.10 at Corner Cafe 03/04/2026" }, TODAY);
+    expect(d.amount).toBe(42.1);
+    expect(d.currency).toBeNull();
+    expect(d.uncertain).toEqual(expect.arrayContaining(["currency", "date", "card"]));
+  });
+
+  it("uses structured Wallet fields and marks pending authorizations", () => {
+    const d = parseCapture({ source: "wallet", merchant: "Metro", amount: "CA$18.37", card: "Visa Infinite", text: "Pending authorization" }, TODAY);
+    expect(d).toMatchObject({ kind: "expense", amount: 18.37, currency: "CAD", merchant: "Metro", card_hint: "Visa Infinite", pending: true });
+  });
+
+  it("recognizes refunds and transfers", () => {
+    expect(parseCapture({ text: "Refund of CAD 20.00 from Best Buy credited to card 1111" }, TODAY).kind).toBe("refund");
+    expect(parseCapture({ text: "InstaPay transfer of EGP 5,000 to THNDR is pending" }, TODAY)).toMatchObject({ kind: "transfer", pending: true, amount: 5000 });
+  });
+
+  it("redacts long account numbers and caps length", () => {
+    const r = redactExcerpt("Acct 1234567890123456 debited " + "x".repeat(400));
+    expect(r).toContain("•••• 3456");
+    expect(r).not.toContain("1234567890");
+    expect(r.length).toBeLessThanOrEqual(280);
+  });
+});
+
+const tx = (p: Partial<Transaction>): Transaction => ({
+  id: "t", user_id: "o", type: "expense", date: "2026-11-27", amount: 10, currency: "EGP", category: null,
+  account_id: "qnb", from_account_id: null, to_account_id: null, merchant: null, notes: null,
+  is_recurring: false, exclude_from_monthly: false, personal_share_percent: 100, shared_with: null,
+  goal_id: null, recurrence: null, linked_charge_id: null, idempotency_key: null, received_amount: null,
+  created_at: "2026-11-27", refund_of_transaction_id: null, refunded_amount: 0, ...p,
+} as Transaction);
+
+describe("findCaptureMatches", () => {
+  it("links a posted charge to its earlier pending entry despite a tip", () => {
+    const existing = [tx({ id: "pending", amount: 50, currency: "CAD", merchant: "Corner Cafe", date: "2026-11-26" })];
+    const [m] = findCaptureMatches({ kind: "expense", amount: 57.5, currency: "CAD", merchant: "CORNER CAFE", occurred_on: "2026-11-28", pending: false }, existing);
+    expect(m).toMatchObject({ transactionId: "pending", amountDiffers: true });
+  });
+
+  it("matches a QNB debit to a transfer that was already recorded at Thndr", () => {
+    const existing = [tx({ id: "xfer", type: "transfer", amount: 5000, from_account_id: "qnb", to_account_id: "thndr", account_id: null, notes: "To Thndr" })];
+    const [m] = findCaptureMatches({ kind: "transfer", amount: 5000, currency: "EGP", merchant: "THNDR", occurred_on: "2026-11-29", pending: false }, existing);
+    expect(m).toMatchObject({ transactionId: "xfer", amountDiffers: false });
+  });
+
+  it("offers the original purchase for a refund only while refundable amount remains", () => {
+    const existing = [
+      tx({ id: "buy", amount: 80, currency: "CAD", merchant: "Best Buy", date: "2026-11-01", refunded_amount: 0 }),
+      tx({ id: "done", amount: 20, currency: "CAD", merchant: "Best Buy", date: "2026-11-02", refunded_amount: 20 }),
+    ];
+    const matches = findCaptureMatches({ kind: "refund", amount: 20, currency: "CAD", merchant: "Best Buy", occurred_on: TODAY, pending: false }, existing);
+    expect(matches.map((m) => m.transactionId)).toEqual(["buy"]);
+  });
+
+  it("ignores different currencies and unrelated amounts", () => {
+    const existing = [tx({ id: "a", amount: 100, currency: "USD" }), tx({ id: "b", amount: 300, currency: "EGP" })];
+    expect(findCaptureMatches({ kind: "expense", amount: 100, currency: "EGP", merchant: null, occurred_on: "2026-11-27", pending: false }, existing)).toEqual([]);
+  });
+});

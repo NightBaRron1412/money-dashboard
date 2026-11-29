@@ -1,0 +1,88 @@
+import { createHash, timingSafeEqual } from "node:crypto";
+import { NextResponse } from "next/server";
+import { getServerSupabase, requireAuth } from "@/lib/supabase-server";
+import { OWNER_ID } from "@/lib/money/constants";
+import { parseCapture, type CaptureInput } from "@/lib/money/capture";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+const MAX_BODY_BYTES = 16_000;
+
+/** Shortcuts authenticate with a capture-only bearer token; the app uses its session. */
+function hasCaptureToken(req: Request): boolean {
+  const secret = process.env.MONEY_CAPTURE_TOKEN;
+  const header = req.headers.get("authorization") ?? "";
+  if (!secret || secret.length < 24 || !header.startsWith("Bearer ")) return false;
+  const a = Buffer.from(header.slice(7));
+  const b = Buffer.from(secret);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
+function todayEST(): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Toronto" }).format(new Date());
+}
+
+/**
+ * POST /api/capture — create a draft from shared text or structured fields.
+ * Accepts JSON or plain text. Never creates a ledger transaction.
+ */
+export async function POST(req: Request) {
+  if (!hasCaptureToken(req)) {
+    const authErr = await requireAuth();
+    if (authErr) return authErr;
+  }
+
+  const raw = await req.text();
+  if (new TextEncoder().encode(raw).byteLength > MAX_BODY_BYTES) {
+    return NextResponse.json({ error: "Capture is too large" }, { status: 413 });
+  }
+  let input: CaptureInput;
+  try {
+    input = (req.headers.get("content-type") ?? "").includes("application/json")
+      ? (JSON.parse(raw) as CaptureInput)
+      : { text: raw, source: new URL(req.url).searchParams.get("source") };
+  } catch {
+    return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
+  }
+  if (typeof input !== "object" || input === null) {
+    return NextResponse.json({ error: "Invalid capture" }, { status: 400 });
+  }
+  for (const k of ["text", "source", "sender", "merchant", "currency", "card", "date"] as const) {
+    if (input[k] != null && typeof input[k] !== "string") input[k] = String(input[k]);
+  }
+  if (!input.text?.trim() && input.amount == null && !input.merchant) {
+    return NextResponse.json({ error: "Nothing to capture" }, { status: 400 });
+  }
+
+  const draft = parseCapture(input, todayEST());
+  // The same alert shared twice (or a Shortcut retry) must not create two drafts.
+  const dedupe_hash = createHash("sha256")
+    .update(JSON.stringify([draft.source, (input.text ?? "").replace(/\s+/g, " ").trim(), draft.amount, draft.merchant, draft.occurred_on, draft.card_hint]))
+    .digest("hex");
+
+  const supabase = getServerSupabase();
+  const { data: existing } = await supabase
+    .from("money_capture_drafts")
+    .select("id, status")
+    .eq("user_id", OWNER_ID)
+    .eq("dedupe_hash", dedupe_hash)
+    .maybeSingle();
+  if (existing) {
+    return NextResponse.json({ ok: true, duplicate: true, id: existing.id, summary: "Already in your inbox" });
+  }
+
+  const { data, error } = await supabase
+    .from("money_capture_drafts")
+    .insert({ ...draft, dedupe_hash, user_id: OWNER_ID })
+    .select("id")
+    .single();
+  if (error) return NextResponse.json({ error: "Could not save draft" }, { status: 500 });
+
+  const summary = [
+    draft.amount != null ? `${draft.currency ?? "?"} ${draft.amount.toFixed(2)}` : "Amount needed",
+    draft.merchant ?? draft.source_label,
+    draft.uncertain.length ? `check ${draft.uncertain.join(", ")}` : null,
+  ].filter(Boolean).join(" · ");
+  return NextResponse.json({ ok: true, id: data.id, summary }, { status: 201 });
+}

@@ -16,7 +16,8 @@ A full-featured personal finance tracking dashboard built with Next.js. Track ac
 - **Credit card management** — track cards, charges, cashback rewards, and statement cycles
 - **Subscription detection** — automatic detection and tracking of recurring bills
 - **Goal-based savings** — set targets with smart allocation across linked accounts
-- **Bank reconciliation** — compare expected vs. actual balances and resolve discrepancies
+- **Transaction inbox** — bank SMS, Wallet taps, receipts and screenshots become reviewable drafts that link to existing records instead of duplicating them
+- **Bank reconciliation** — walk from a statement balance to the exact difference, likely causes, duplicates and a reasoned adjustment
 - **Monthly & yearly reports** — income vs. expenses, category breakdowns, net worth trends (Recharts)
 - **Push notifications** — web push reminders for rent and upcoming bills (via Vercel Cron)
 - **PIN-based authentication** — lightweight auth with bcrypt-hashed PINs
@@ -94,6 +95,7 @@ Open [http://localhost:3000](http://localhost:3000) for the main app, or [http:/
 | `MONEY_PUSH_VAPID_PRIVATE_KEY` | For push | VAPID private key for web push notifications |
 | `MONEY_PUSH_VAPID_SUBJECT` | For push | VAPID subject (e.g. `mailto:you@example.com`) |
 | `CRON_SECRET` | For scheduled jobs | Secret to authenticate push reminders and net-worth captures |
+| `MONEY_CAPTURE_TOKEN` | For iPhone capture | Random string (24+ chars) that Shortcuts send as `Authorization: Bearer …` to `/api/capture`. It can only create inbox drafts. See [docs/IPHONE-CAPTURE.md](docs/IPHONE-CAPTURE.md). |
 | `NEXT_PUBLIC_ENABLE_ANALYTICS` | No | Set to `true` to enable Vercel Analytics |
 | `NEXT_PUBLIC_ENABLE_SPEED_INSIGHTS` | No | Set to `true` to enable Vercel Speed Insights |
 

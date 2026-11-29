@@ -14,6 +14,7 @@ export const DATA_PROXY_OWNER_COLUMNS = {
   money_credit_card_charges: "user_id",
   money_credit_card_payments: "user_id",
   money_net_worth_snapshots: "user_id",
+  money_capture_drafts: "user_id",
 } as const;
 
 export type DataProxyTable = keyof typeof DATA_PROXY_OWNER_COLUMNS;

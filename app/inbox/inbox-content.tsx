@@ -1,0 +1,453 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { usePathname } from "next/navigation";
+import toast from "react-hot-toast";
+import { Bell, Camera, CheckCircle2, ClipboardPaste, CreditCard, Inbox, Link2, Loader2, Mail, MessageSquare, Smartphone, Wallet } from "lucide-react";
+import type { CaptureDraft, CurrencyCode } from "@/lib/money/database.types";
+import { findCaptureMatches, type CaptureKind } from "@/lib/money/capture";
+import {
+  captureText,
+  createCreditCardPayment,
+  createLinkedCreditCardCharge,
+  createTransaction,
+  getCaptureDrafts,
+  resolveCaptureDraft,
+  updateTransaction,
+} from "@/lib/money/queries";
+import { validateRefund } from "@/lib/money/refunds";
+import { useMoneyData } from "../hooks/use-money-data";
+import { useBalanceVisibility } from "../balance-visibility-provider";
+import { EmptyState, formatMoney, HIDDEN_BALANCE, PageHeader } from "../components/money-ui";
+import { cn } from "@/lib/utils";
+
+const SOURCE_META: Record<CaptureDraft["source"], { label: string; icon: typeof Inbox }> = {
+  sms: { label: "SMS", icon: MessageSquare },
+  notification: { label: "Notification", icon: Bell },
+  email: { label: "Email", icon: Mail },
+  receipt: { label: "Receipt", icon: ClipboardPaste },
+  screenshot: { label: "Screenshot", icon: Camera },
+  wallet: { label: "Wallet tap", icon: Smartphone },
+  manual: { label: "Pasted", icon: ClipboardPaste },
+};
+const KINDS: { value: CaptureKind; label: string }[] = [
+  { value: "expense", label: "Expense" },
+  { value: "income", label: "Income" },
+  { value: "refund", label: "Refund" },
+  { value: "transfer", label: "Transfer" },
+  { value: "card_payment", label: "Card payment" },
+];
+const CURRENCIES: CurrencyCode[] = ["CAD", "USD", "EGP"];
+const MEMORY_KEY = "money-capture-sources-v1";
+
+/** Remembers which account or card an alert sender / card hint maps to. */
+function rememberedSource(draft: CaptureDraft): string {
+  if (typeof window === "undefined") return "";
+  try {
+    const map = JSON.parse(localStorage.getItem(MEMORY_KEY) ?? "{}") as Record<string, string>;
+    return map[`${draft.source_label ?? ""}|${draft.card_hint ?? ""}`] ?? map[`${draft.source_label ?? ""}|`] ?? "";
+  } catch {
+    return "";
+  }
+}
+function rememberSource(draft: CaptureDraft, value: string) {
+  try {
+    const map = JSON.parse(localStorage.getItem(MEMORY_KEY) ?? "{}") as Record<string, string>;
+    map[`${draft.source_label ?? ""}|${draft.card_hint ?? ""}`] = value;
+    if (draft.source_label) map[`${draft.source_label}|`] = value;
+    localStorage.setItem(MEMORY_KEY, JSON.stringify(map));
+  } catch {
+    /* storage unavailable: choice simply isn't remembered */
+  }
+}
+
+export function InboxContent() {
+  const pathname = usePathname();
+  const demo = pathname.startsWith("/demo");
+  const data = useMoneyData();
+  const { loading, refresh } = data;
+  const [drafts, setDrafts] = useState<CaptureDraft[] | null>(null);
+  const [error, setError] = useState("");
+  const [paste, setPaste] = useState("");
+  const [pasteSource, setPasteSource] = useState<CaptureDraft["source"]>("sms");
+  const [capturing, setCapturing] = useState(false);
+
+  const load = useCallback(async () => {
+    try {
+      setDrafts(await getCaptureDrafts());
+      setError("");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not load the inbox");
+    }
+  }, []);
+  useEffect(() => { load(); }, [load]);
+
+  const submitPaste = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!paste.trim()) return;
+    setCapturing(true);
+    try {
+      const r = await captureText(paste, pasteSource);
+      toast.success(r.duplicate ? "Already in your inbox" : r.summary);
+      setPaste("");
+      await load();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not capture");
+    } finally {
+      setCapturing(false);
+    }
+  };
+
+  return (
+    <div className="mx-auto max-w-3xl">
+      <PageHeader
+        title="Inbox"
+        description="Alerts, receipts and Wallet taps waiting for a quick check. Nothing reaches your ledger until you confirm it."
+      />
+
+      <form onSubmit={submitPaste} className="money-surface mb-6 p-4 sm:p-5" aria-label="Capture from text">
+        <label htmlFor="capture-paste" className="money-label">Paste a bank alert, SMS or receipt</label>
+        <textarea
+          id="capture-paste"
+          value={paste}
+          onChange={(e) => setPaste(e.target.value)}
+          rows={2}
+          placeholder="Your card ending 4821 was charged EGP 250.00 at …"
+          className="money-input resize-y"
+        />
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+          <select aria-label="Where this came from" value={pasteSource} onChange={(e) => setPasteSource(e.target.value as CaptureDraft["source"])} className="money-input w-auto py-2">
+            {(["sms", "notification", "email", "receipt", "screenshot"] as const).map((s) => (
+              <option key={s} value={s}>{SOURCE_META[s].label}</option>
+            ))}
+          </select>
+          <button type="submit" disabled={capturing || !paste.trim()} className="money-primary-action inline-flex min-h-11 items-center gap-2 rounded-xl px-4 text-sm font-medium disabled:opacity-50">
+            {capturing && <Loader2 className="h-4 w-4 animate-spin" />} Create draft
+          </button>
+        </div>
+      </form>
+
+      {error && <p role="alert" className="mb-4 text-sm money-status-negative">{error}</p>}
+
+      {drafts === null || loading ? (
+        <div className="flex justify-center py-16"><Loader2 className="h-6 w-6 animate-spin text-text-secondary" aria-label="Loading inbox" /></div>
+      ) : drafts.length === 0 ? (
+        <EmptyState
+          icon={<CheckCircle2 className="h-6 w-6" />}
+          title="All caught up"
+          description="New drafts appear here when you paste an alert or your iPhone Shortcut sends one."
+        />
+      ) : (
+        <ul className="space-y-4" aria-label="Drafts to review">
+          {drafts.map((d) => (
+            <li key={d.id}>
+              <DraftCard
+                draft={d}
+                data={data}
+                onDone={async () => {
+                  setDrafts((cur) => cur?.filter((x) => x.id !== d.id) ?? null);
+                  await refresh();
+                }}
+              />
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <IphoneHelp demo={demo} />
+    </div>
+  );
+}
+
+function DraftCard({ draft, data, onDone }: { draft: CaptureDraft; data: ReturnType<typeof useMoneyData>; onDone: () => Promise<void> }) {
+  const { accounts, creditCards, transactions, creditCardCharges, creditCardPayments, settings } = data;
+  const { showBalances } = useBalanceVisibility();
+  const meta = SOURCE_META[draft.source];
+  const Icon = meta.icon;
+  const flagged = new Set(draft.uncertain);
+
+  const [kind, setKind] = useState<CaptureKind>(draft.kind);
+  const [amount, setAmount] = useState(draft.amount?.toString() ?? "");
+  const [currency, setCurrency] = useState<CurrencyCode | "">(draft.currency ?? "");
+  const [merchant, setMerchant] = useState(draft.merchant ?? "");
+  const [date, setDate] = useState(draft.occurred_on);
+  const [payFrom, setPayFrom] = useState(() => rememberedSource(draft));
+  const [toAccount, setToAccount] = useState("");
+  const [category, setCategory] = useState("");
+  const [match, setMatch] = useState<string>("");
+  const [updateAmount, setUpdateAmount] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+
+  const sources = useMemo(() => [
+    ...accounts.filter((a) => !a.archived).map((a) => ({ value: `acct:${a.id}`, label: `${a.name} · ${a.currency}`, currency: a.currency })),
+    ...creditCards.filter((c) => !c.archived).map((c) => ({ value: `card:${c.id}`, label: `${c.name} (card) · ${c.currency}`, currency: c.currency })),
+  ], [accounts, creditCards]);
+  const chosen = sources.find((s) => s.value === payFrom);
+  const effectiveCurrency = (currency || chosen?.currency || null) as CurrencyCode | null;
+  const amt = Number(amount);
+
+  const matches = useMemo(
+    () => findCaptureMatches({ kind, amount: Number.isFinite(amt) && amt > 0 ? amt : null, currency: effectiveCurrency, merchant: merchant || null, occurred_on: date, pending: draft.pending }, transactions, creditCardCharges),
+    [kind, amt, effectiveCurrency, merchant, date, draft.pending, transactions, creditCardCharges],
+  );
+  const txById = useMemo(() => new Map(transactions.map((t) => [t.id, t])), [transactions]);
+  const selectedMatch = matches.find((m) => m.transactionId === match);
+  const categories = settings?.expense_categories ?? [];
+
+  const flag = (f: string) => (flagged.has(f) ? "ring-2 ring-[color:var(--status-warning)] ring-offset-1 ring-offset-[var(--card-bg)]" : "");
+  const describe = (id: string) => {
+    const t = txById.get(id);
+    if (!t) return id;
+    const label = t.merchant ?? t.notes ?? t.category ?? t.type;
+    return `${t.date} · ${label} · ${showBalances ? formatMoney(t.amount, t.currency) : HIDDEN_BALANCE}`;
+  };
+
+  const dismiss = async () => {
+    setBusy(true);
+    try {
+      await resolveCaptureDraft(draft.id, "dismissed", null);
+      toast.success("Dismissed");
+      await onDone();
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : "Could not dismiss");
+      setBusy(false);
+    }
+  };
+
+  const confirm = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErr("");
+    if (!(amt > 0)) return setErr("Enter the amount.");
+    if (!effectiveCurrency) return setErr("Choose the currency.");
+
+    // Linking never creates a new record: the alert describes one that exists.
+    if (kind !== "refund" && selectedMatch) {
+      setBusy(true);
+      try {
+        if (selectedMatch.amountDiffers && updateAmount && !draft.pending) {
+          await updateTransaction(selectedMatch.transactionId, { amount: Math.round(amt * 100) / 100 });
+        }
+        await resolveCaptureDraft(draft.id, "linked", selectedMatch.transactionId);
+        toast.success(selectedMatch.amountDiffers && updateAmount && !draft.pending ? "Linked and amount updated" : "Linked to existing record");
+        await onDone();
+      } catch (e2) {
+        setErr(e2 instanceof Error ? e2.message : "Could not link");
+        setBusy(false);
+      }
+      return;
+    }
+
+    if (!chosen) return setErr(kind === "transfer" ? "Choose the account money left." : "Choose the account or card.");
+    if (chosen.currency !== effectiveCurrency && kind !== "transfer") return setErr(`${chosen.label} uses ${chosen.currency}. Change the currency or pick another account.`);
+    const [srcType, srcId] = payFrom.split(":") as ["acct" | "card", string];
+    const value = Math.round(amt * 100) / 100;
+    const base = {
+      date, amount: value, currency: effectiveCurrency, merchant: merchant || null, from_account_id: null, to_account_id: null,
+      is_recurring: false, recurrence: null, notes: `Captured from ${meta.label.toLowerCase()}${draft.source_label ? ` (${draft.source_label})` : ""}`,
+    };
+
+    setBusy(true);
+    try {
+      let txId: string | null = null;
+      if (kind === "expense") {
+        if (srcType === "card") {
+          const card = creditCards.find((c) => c.id === srcId)!;
+          const charge = await createLinkedCreditCardCharge(
+            { card_id: srcId, date, amount: value, merchant: merchant || null, category: category || null, notes: base.notes },
+            { currency: card.currency, cardName: card.name },
+          );
+          txId = charge.linked_transaction_id;
+        } else {
+          txId = (await createTransaction({ ...base, type: "expense", category: category || null, account_id: srcId })).id;
+        }
+      } else if (kind === "income") {
+        if (srcType !== "acct") throw new Error("Income goes to a bank or broker account.");
+        txId = (await createTransaction({ ...base, type: "income", category: category || "Other", account_id: srcId })).id;
+      } else if (kind === "refund") {
+        if (!match) throw new Error("Choose the original purchase so spending reports stay correct.");
+        if (srcType === "card") {
+          validateRefund({ refund_of_transaction_id: match, amount: value, currency: effectiveCurrency, date, card_id: srcId, account_id: null }, transactions, creditCardPayments, creditCardCharges);
+          await createCreditCardPayment({ card_id: srcId, account_id: null, date, amount: value, notes: base.notes, refund_of_transaction_id: match });
+          txId = match;
+        } else {
+          validateRefund({ refund_of_transaction_id: match, amount: value, currency: effectiveCurrency, date, account_id: srcId }, transactions, creditCardPayments, creditCardCharges);
+          txId = (await createTransaction({ ...base, type: "income", category: "Refund", account_id: srcId, exclude_from_monthly: true, refund_of_transaction_id: match })).id;
+        }
+      } else if (kind === "transfer") {
+        if (srcType !== "acct" || !toAccount) throw new Error("Choose both accounts.");
+        if (toAccount === srcId) throw new Error("Choose two different accounts.");
+        txId = (await createTransaction({ ...base, type: "transfer", account_id: null, from_account_id: srcId, to_account_id: toAccount, category: null })).id;
+      } else if (kind === "card_payment") {
+        if (srcType !== "acct" || !toAccount) throw new Error("Choose the paying account and the card.");
+        await createCreditCardPayment({ card_id: toAccount, account_id: srcId, date, amount: value, notes: base.notes });
+      }
+      rememberSource(draft, payFrom);
+      await resolveCaptureDraft(draft.id, "confirmed", txId);
+      toast.success("Added to your ledger");
+      await onDone();
+    } catch (e2) {
+      // Keep every field as entered so the fix is one edit away.
+      setErr(e2 instanceof Error ? e2.message : "Could not save");
+      setBusy(false);
+    }
+  };
+
+  const linkMode = kind !== "refund" && !!selectedMatch;
+  const primaryLabel = linkMode ? "Link, don't add" : kind === "refund" ? "Record refund" : kind === "transfer" ? "Add transfer" : kind === "card_payment" ? "Add card payment" : kind === "income" ? "Add income" : "Add expense";
+
+  return (
+    <form onSubmit={confirm} className="money-surface p-4 sm:p-5" aria-label={`Draft from ${meta.label}`}>
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-2 text-xs text-text-secondary">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-bg-elevated text-text-primary"><Icon className="h-4 w-4" aria-hidden /></span>
+          <span className="truncate">
+            {meta.label}{draft.source_label ? ` · ${draft.source_label}` : ""}{draft.card_hint ? ` · ${draft.card_hint}` : ""}
+            {draft.pending && <span className="ml-2 rounded-full bg-amber-500/10 px-2 py-0.5 font-medium text-amber-600">Pending</span>}
+          </span>
+        </div>
+        <p className="shrink-0 text-xl font-semibold tabular-nums text-text-primary">
+          {!(amt > 0) ? "—" : !showBalances ? HIDDEN_BALANCE : effectiveCurrency ? formatMoney(amt, effectiveCurrency) : `? ${amt.toFixed(2)}`}
+        </p>
+      </div>
+
+      {draft.excerpt && (
+        <blockquote className="mt-3 rounded-xl bg-bg-elevated px-3 py-2 text-xs leading-relaxed text-text-secondary">
+          {draft.excerpt}
+        </blockquote>
+      )}
+      {flagged.size > 0 && (
+        <p className="mt-2 text-xs money-status-warning">Check {[...flagged].join(", ")}: the source was unclear.</p>
+      )}
+
+      <div role="radiogroup" aria-label="Type" className="mt-4 flex flex-wrap gap-1.5">
+        {KINDS.map((k) => (
+          <button key={k.value} type="button" role="radio" aria-checked={kind === k.value} onClick={() => { setKind(k.value); setMatch(""); }}
+            className={cn("min-h-9 rounded-full px-3 text-xs font-medium transition", kind === k.value ? "bg-text-primary text-bg-main" : "bg-bg-elevated text-text-secondary hover:text-text-primary", flagged.has("kind") && kind === k.value && "ring-2 ring-[color:var(--status-warning)]")}>
+            {k.label}
+          </button>
+        ))}
+      </div>
+
+      <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-6">
+        <div className="col-span-1 sm:col-span-2">
+          <label className="money-label" htmlFor={`${draft.id}-amt`}>Amount</label>
+          <input id={`${draft.id}-amt`} inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} className={cn("money-input tabular-nums", flag("amount"))} />
+        </div>
+        <div className="col-span-1 sm:col-span-1">
+          <label className="money-label" htmlFor={`${draft.id}-cur`}>Currency</label>
+          <select id={`${draft.id}-cur`} value={currency} onChange={(e) => setCurrency(e.target.value as CurrencyCode)} className={cn("money-input", flag("currency"))}>
+            <option value="">{chosen ? `${chosen.currency} (account)` : "Choose"}</option>
+            {CURRENCIES.map((c) => <option key={c} value={c}>{c}</option>)}
+          </select>
+        </div>
+        <div className="col-span-2 sm:col-span-3">
+          <label className="money-label" htmlFor={`${draft.id}-date`}>Date</label>
+          <input id={`${draft.id}-date`} type="date" value={date} onChange={(e) => setDate(e.target.value)} className={cn("money-input", flag("date"))} />
+        </div>
+        <div className="col-span-2 sm:col-span-3">
+          <label className="money-label" htmlFor={`${draft.id}-merchant`}>{kind === "transfer" ? "Description" : "Merchant"}</label>
+          <input id={`${draft.id}-merchant`} value={merchant} onChange={(e) => setMerchant(e.target.value)} className={cn("money-input", flag("merchant"))} />
+        </div>
+        {!linkMode && (
+          <div className="col-span-2 sm:col-span-3">
+            <label className="money-label" htmlFor={`${draft.id}-src`}>{kind === "income" ? "Deposited to" : kind === "transfer" || kind === "card_payment" ? "From account" : kind === "refund" ? "Refunded to" : "Paid with"}</label>
+            <select id={`${draft.id}-src`} value={payFrom} onChange={(e) => setPayFrom(e.target.value)} className={cn("money-input", !payFrom && flag("card"))}>
+              <option value="">Choose…</option>
+              {sources.filter((s) => (kind === "income" || kind === "transfer" || kind === "card_payment" ? s.value.startsWith("acct:") : true)).map((s) => (
+                <option key={s.value} value={s.value}>{s.label}</option>
+              ))}
+            </select>
+          </div>
+        )}
+        {!linkMode && (kind === "transfer" || kind === "card_payment") && (
+          <div className="col-span-2 sm:col-span-3">
+            <label className="money-label" htmlFor={`${draft.id}-to`}>{kind === "transfer" ? "To account" : "Card paid"}</label>
+            <select id={`${draft.id}-to`} value={toAccount} onChange={(e) => setToAccount(e.target.value)} className="money-input">
+              <option value="">Choose…</option>
+              {kind === "transfer"
+                ? accounts.filter((a) => !a.archived).map((a) => <option key={a.id} value={a.id}>{a.name} · {a.currency}</option>)
+                : creditCards.filter((c) => !c.archived).map((c) => <option key={c.id} value={c.id}>{c.name} · {c.currency}</option>)}
+            </select>
+          </div>
+        )}
+        {!linkMode && kind === "expense" && categories.length > 0 && (
+          <div className="col-span-2 sm:col-span-3">
+            <label className="money-label" htmlFor={`${draft.id}-cat`}>Category</label>
+            <select id={`${draft.id}-cat`} value={category} onChange={(e) => setCategory(e.target.value)} className="money-input">
+              <option value="">Uncategorized</option>
+              {categories.map((c) => <option key={c} value={c}>{c}</option>)}
+            </select>
+          </div>
+        )}
+      </div>
+
+      {matches.length > 0 && (
+        <fieldset className="mt-4 min-w-0 rounded-2xl border border-border-subtle p-3">
+          <legend className="px-1 text-xs font-semibold text-text-primary">
+            {kind === "refund" ? "Original purchase" : "Already recorded?"}
+          </legend>
+          <div className="space-y-1.5">
+            {kind !== "refund" && (
+              <label className="flex min-h-10 cursor-pointer items-center gap-3 rounded-xl px-2 text-sm hover:bg-bg-elevated">
+                <input type="radio" name={`${draft.id}-match`} checked={match === ""} onChange={() => setMatch("")} />
+                <span>No, this is new</span>
+              </label>
+            )}
+            {matches.map((m) => (
+              <label key={m.transactionId} className="flex min-h-10 cursor-pointer items-center gap-3 rounded-xl px-2 text-sm hover:bg-bg-elevated">
+                <input type="radio" name={`${draft.id}-match`} checked={match === m.transactionId} onChange={() => setMatch(m.transactionId)} />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate tabular-nums text-text-primary">{describe(m.transactionId)}</span>
+                  <span className="block text-[11px] text-text-secondary">{m.reason}</span>
+                </span>
+                <Link2 className="h-4 w-4 shrink-0 text-text-secondary" aria-hidden />
+              </label>
+            ))}
+          </div>
+          {selectedMatch?.amountDiffers && !draft.pending && (
+            <label className="mt-2 flex items-center gap-2 px-2 text-xs text-text-secondary">
+              <input type="checkbox" checked={updateAmount} onChange={(e) => setUpdateAmount(e.target.checked)} />
+              Update the recorded amount to the posted {amt > 0 && effectiveCurrency ? formatMoney(amt, effectiveCurrency) : "amount"}
+            </label>
+          )}
+          {selectedMatch && draft.pending && (
+            <p className="mt-2 px-2 text-xs text-text-secondary">This alert is still pending. Linking keeps one record; you can update it when it posts.</p>
+          )}
+        </fieldset>
+      )}
+
+      {err && <p role="alert" className="mt-3 text-sm money-status-negative">{err}</p>}
+
+      <div className="mt-4 flex flex-wrap justify-end gap-2">
+        <button type="button" onClick={dismiss} disabled={busy} className="money-secondary-action min-h-11 rounded-xl px-4 text-sm font-medium">Dismiss</button>
+        <button type="submit" disabled={busy} className="money-primary-action inline-flex min-h-11 items-center gap-2 rounded-xl px-4 text-sm font-medium disabled:opacity-60">
+          {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : linkMode ? <Link2 className="h-4 w-4" /> : kind === "card_payment" ? <CreditCard className="h-4 w-4" /> : <Wallet className="h-4 w-4" />}
+          {primaryLabel}
+        </button>
+      </div>
+    </form>
+  );
+}
+
+function IphoneHelp({ demo }: { demo: boolean }) {
+  const [origin, setOrigin] = useState("https://<your-domain>");
+  useEffect(() => setOrigin(window.location.origin), []);
+  return (
+    <details className="money-surface mt-8 p-4 sm:p-5">
+      <summary className="cursor-pointer text-sm font-semibold text-text-primary">Capture from your iPhone</summary>
+      <div className="mt-3 space-y-3 text-sm text-text-secondary">
+        <p>Each Shortcut sends text to the same endpoint and lands here as a draft. Nothing is added to your ledger automatically.</p>
+        <ol className="list-decimal space-y-2 pl-5">
+          <li><span className="text-text-primary">Wallet tap:</span> Shortcuts → Automation → Wallet/Transaction → pick cards → Run Immediately. Send Merchant, Amount and Card.</li>
+          <li><span className="text-text-primary">Bank SMS:</span> Automation → Message → “Message Contains” a phrase your bank always uses → Run Immediately. Send Shortcut Input.</li>
+          <li><span className="text-text-primary">Receipt, email or screenshot:</span> a Share Sheet Shortcut that runs Extract Text from Image when given an image, then sends the text.</li>
+        </ol>
+        <p className="rounded-xl bg-bg-elevated px-3 py-2 font-mono text-xs text-text-primary break-all">
+          POST {origin}/api/capture · Authorization: Bearer &lt;MONEY_CAPTURE_TOKEN&gt; · JSON {"{"}text, source, sender, merchant, amount, currency, card{"}"}
+        </p>
+        {demo && <p>In the demo, paste text above instead; nothing is sent anywhere.</p>}
+      </div>
+    </details>
+  );
+}

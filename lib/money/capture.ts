@@ -1,0 +1,256 @@
+import type { CreditCardCharge, CurrencyCode, Transaction } from "./database.types";
+
+/**
+ * Turns a bank SMS, push alert, receipt text, OCR'd screenshot or Wallet
+ * Shortcut payload into a reviewable draft. Never posts anything by itself.
+ */
+
+export type CaptureSource = "sms" | "notification" | "email" | "receipt" | "screenshot" | "wallet" | "manual";
+export type CaptureKind = "expense" | "income" | "refund" | "transfer" | "card_payment";
+export type CaptureField = "amount" | "currency" | "merchant" | "date" | "kind" | "card";
+
+export interface CaptureInput {
+  text?: string | null;
+  source?: string | null;
+  sender?: string | null;
+  merchant?: string | null;
+  amount?: string | number | null;
+  currency?: string | null;
+  card?: string | null;
+  date?: string | null;
+}
+
+export interface CaptureDraftFields {
+  source: CaptureSource;
+  source_label: string | null;
+  kind: CaptureKind;
+  amount: number | null;
+  currency: CurrencyCode | null;
+  merchant: string | null;
+  occurred_on: string;
+  card_hint: string | null;
+  pending: boolean;
+  uncertain: CaptureField[];
+  excerpt: string | null;
+}
+
+const SOURCES: CaptureSource[] = ["sms", "notification", "email", "receipt", "screenshot", "wallet", "manual"];
+
+const CURRENCY_TOKENS: [RegExp, CurrencyCode][] = [
+  [/^(egp|le|l\.e\.?|e£|جنيه|ج\.م)$/i, "EGP"],
+  [/^(cad|c\$|ca\$)$/i, "CAD"],
+  [/^(usd|us\$)$/i, "USD"],
+];
+const CUR = String.raw`EGP|LE|L\.E\.?|E£|جنيه|ج\.م|CAD|C\$|CA\$|USD|US\$|\$`;
+const NUM = String.raw`\d{1,3}(?:[,٬]\d{3})+(?:\.\d{1,2})?|\d+(?:\.\d{1,2})?`;
+const AMOUNT_RE = new RegExp(String.raw`(?:(${CUR})\s?(${NUM}))|(?:(${NUM})\s?(${CUR}))`, "gi");
+
+function currencyOf(token: string | undefined): CurrencyCode | null {
+  if (!token) return null;
+  for (const [re, code] of CURRENCY_TOKENS) if (re.test(token.trim())) return code;
+  return null; // bare "$" is ambiguous between CAD and USD
+}
+
+const toNumber = (s: string) => Number(s.replace(/[,٬]/g, ""));
+
+/** Keep only what review needs: trimmed, card/account numbers masked to last 4. */
+export function redactExcerpt(text: string): string {
+  return text
+    .replace(/\d[\d -]{7,}\d/g, (m) => "•••• " + m.replace(/\D/g, "").slice(-4))
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 280);
+}
+
+function isoDate(y: number, m: number, d: number): string | null {
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== m - 1 || dt.getUTCDate() !== d) return null;
+  return dt.toISOString().slice(0, 10);
+}
+
+const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+
+function parseDate(text: string, today: string, preferDayFirst: boolean): { date: string | null; ambiguous: boolean } {
+  let m = text.match(/\b(\d{4})-(\d{2})-(\d{2})\b/);
+  if (m) return { date: isoDate(+m[1], +m[2], +m[3]), ambiguous: false };
+  m = text.match(/\b(\d{1,2})[/.-](\d{1,2})[/.-](\d{2,4})\b/);
+  if (m) {
+    const y = m[3].length === 2 ? 2000 + +m[3] : +m[3];
+    const a = +m[1], b = +m[2];
+    const dayFirst = a > 12 ? true : b > 12 ? false : preferDayFirst;
+    return { date: dayFirst ? isoDate(y, b, a) : isoDate(y, a, b), ambiguous: a <= 12 && b <= 12 && a !== b };
+  }
+  m = text.match(/\b(\d{1,2})\s+(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?(?:\s+(\d{4}))?/i)
+    ?? text.match(/\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+(\d{1,2})(?:,?\s+(\d{4}))?/i);
+  if (m) {
+    const monthFirst = isNaN(+m[1]);
+    const mon = MONTHS.indexOf((monthFirst ? m[1] : m[2]).toLowerCase().slice(0, 3)) + 1;
+    const day = +(monthFirst ? m[2] : m[1]);
+    const year = m[3] ? +m[3] : +today.slice(0, 4);
+    let date = isoDate(year, mon, day);
+    if (date && !m[3] && date > today) date = isoDate(year - 1, mon, day); // "Dec 30" read in January
+    return { date, ambiguous: false };
+  }
+  return { date: null, ambiguous: false };
+}
+
+const BALANCE_CONTEXT = /(avail(able)?|bal(ance)?|limit|الرصيد)\W{0,3}(is|:)?\W{0,3}$/i;
+
+function detectKind(t: string): CaptureKind | null {
+  if (/\b(refund|refunded|reversal|reversed|returned|credited back|chargeback)\b|استرداد/i.test(t)) return "refund";
+  if (/\b(payment (received|posted)|thank you for (your )?payment|card payment)\b/i.test(t)) return "card_payment";
+  if (/\b(transfer|transferred|instapay|e-?transfer|interac|sent to|received from|wire)\b|تحويل/i.test(t)) return "transfer";
+  if (/\b(purchase|purchased|spent|charged|debited|paid|pos|withdrawal|transaction)\b|خصم|شراء/i.test(t)) return "expense";
+  if (/\b(deposit|deposited|credited|salary|payroll|received)\b|إيداع/i.test(t)) return "income";
+  return null;
+}
+
+function cleanMerchant(s: string | null | undefined): string | null {
+  const v = s?.replace(/\s+/g, " ").replace(/[.,;:]+$/, "").trim();
+  return v && v.length >= 2 && v.length <= 80 ? v : null;
+}
+
+export function parseCapture(input: CaptureInput, today: string): CaptureDraftFields {
+  const text = (input.text ?? "").slice(0, 4000);
+  const source = SOURCES.includes(input.source as CaptureSource) ? (input.source as CaptureSource) : "manual";
+  const uncertain = new Set<CaptureField>();
+
+  // Amount: structured value wins; else first currency-tagged amount not describing a balance.
+  let amount: number | null = null;
+  let currency: CurrencyCode | null = currencyOf(input.currency ?? undefined);
+  if (input.amount !== undefined && input.amount !== null && String(input.amount).trim() !== "") {
+    const raw = String(input.amount);
+    const n = toNumber(raw.replace(/[^\d.,]/g, ""));
+    if (Number.isFinite(n) && n > 0) amount = n;
+    currency ??= currencyOf(raw.replace(/[\d.,\s]/g, "")) ?? null;
+  }
+  if (amount === null && text) {
+    const found: { amount: number; currency: string; index: number }[] = [];
+    for (const m of text.matchAll(AMOUNT_RE)) {
+      const before = text.slice(Math.max(0, (m.index ?? 0) - 24), m.index);
+      if (BALANCE_CONTEXT.test(before)) continue;
+      found.push({ amount: toNumber(m[2] ?? m[3]), currency: m[1] ?? m[4], index: m.index ?? 0 });
+    }
+    const pick = found.find((f) => f.amount > 0);
+    if (pick) {
+      amount = pick.amount;
+      currency ??= currencyOf(pick.currency);
+      if (pick.currency === "$" && !input.currency) uncertain.add("currency");
+      if (new Set(found.map((f) => f.amount)).size > 1) uncertain.add("amount");
+    }
+  }
+  if (amount === null) uncertain.add("amount");
+  if (currency === null) uncertain.add("currency");
+
+  // Merchant
+  let merchant = cleanMerchant(input.merchant);
+  if (!merchant && text) {
+    const m = text.match(/\b(?:at|@|from|to|merchant:?)\s+([A-Z0-9][\w&'*.\- ]{1,60}?)(?=\s+(?:on|for|with|using|via|ref|card|at)\b|[,.;\n]|\s+\d|$)/i);
+    merchant = cleanMerchant(m?.[1]);
+    if (merchant && /^(your|the|card|account)\b/i.test(merchant)) merchant = null;
+  }
+  if (!merchant) uncertain.add("merchant");
+
+  // Date
+  const preferDayFirst = currency !== "USD";
+  let occurred_on = today;
+  const rawDate = input.date?.trim();
+  const parsed = rawDate ? parseDate(rawDate, today, preferDayFirst) : text ? parseDate(text, today, preferDayFirst) : { date: null, ambiguous: false };
+  if (parsed.date) occurred_on = parsed.date;
+  if (parsed.ambiguous) uncertain.add("date");
+
+  // Card: last four digits or a Wallet card name.
+  const last4 = text.match(/(?:card|ending(?: in)?|ends with|acct|account|[*x•]{2,})\s*(?:no\.?\s*)?[*x•]*\s*(\d{4})\b/i)?.[1];
+  const card_hint = cleanMerchant(input.card) ?? (last4 ? `•${last4}` : null);
+  if (!card_hint) uncertain.add("card");
+
+  const kind = detectKind(text) ?? (source === "wallet" ? "expense" : null);
+  if (!kind) uncertain.add("kind");
+
+  return {
+    source,
+    source_label: cleanMerchant(input.sender) ?? null,
+    kind: kind ?? "expense",
+    amount,
+    currency,
+    merchant,
+    occurred_on,
+    card_hint,
+    pending: /\b(pending|authori[sz]ation|authori[sz]ed|on hold|hold)\b|معلق/i.test(text),
+    uncertain: [...uncertain],
+    excerpt: text ? redactExcerpt(text) : null,
+  };
+}
+
+/* ------------------------------------------------------------------ */
+/*  Matching a draft to records that already exist                      */
+/* ------------------------------------------------------------------ */
+
+export interface CaptureMatch {
+  transactionId: string;
+  score: number;
+  amountDiffers: boolean;
+  reason: string;
+}
+
+const words = (s: string | null | undefined) =>
+  new Set((s ?? "").toLowerCase().split(/[^a-z0-9؀-ۿ]+/).filter((w) => w.length > 2));
+
+function dayDiff(a: string, b: string) {
+  return Math.abs(Date.parse(a + "T00:00:00Z") - Date.parse(b + "T00:00:00Z")) / 86_400_000;
+}
+
+/**
+ * Finds records the draft probably duplicates: same currency, close date,
+ * same or (for pending → posted) nearby amount, optional merchant overlap.
+ * Refund drafts match the original purchase instead.
+ */
+export function findCaptureMatches(
+  draft: Pick<CaptureDraftFields, "kind" | "amount" | "currency" | "merchant" | "occurred_on" | "pending">,
+  transactions: Transaction[],
+  charges: CreditCardCharge[] = [],
+  limit = 3,
+): CaptureMatch[] {
+  if (draft.amount === null) return [];
+  const amt = draft.amount;
+  const mWords = words(draft.merchant);
+  const out: CaptureMatch[] = [];
+
+  for (const t of transactions) {
+    if (draft.currency && t.currency !== draft.currency) continue;
+    if (draft.kind === "refund") {
+      if (t.type !== "expense" || t.date > draft.occurred_on || dayDiff(t.date, draft.occurred_on) > 120) continue;
+      const remaining = t.amount - (t.refunded_amount ?? 0);
+      if (remaining + 0.005 < amt) continue;
+      const overlap = [...words(t.merchant)].filter((w) => mWords.has(w)).length;
+      if (!overlap && Math.abs(t.amount - amt) > 0.005) continue;
+      out.push({
+        transactionId: t.id,
+        score: overlap * 3 + (Math.abs(t.amount - amt) < 0.005 ? 2 : 0) - dayDiff(t.date, draft.occurred_on) / 30,
+        amountDiffers: false,
+        reason: overlap ? "Same merchant, refundable amount left" : "Same amount",
+      });
+      continue;
+    }
+    const wantType = draft.kind === "income" ? "income" : draft.kind === "transfer" ? "transfer" : "expense";
+    if (t.type !== wantType && !(draft.kind === "transfer" && t.type === "expense")) continue;
+    const days = dayDiff(t.date, draft.occurred_on);
+    if (days > 7) continue;
+    const diff = Math.abs(t.amount - amt);
+    const exact = diff < 0.005;
+    // A posted charge can differ from its authorization (tips, FX, partial captures).
+    if (!exact && diff > Math.max(1, amt * 0.2)) continue;
+    const overlap = [...words(t.merchant ?? t.notes)].filter((w) => mWords.has(w)).length;
+    if (!exact && !overlap) continue;
+    const linkedCharge = t.linked_charge_id ? charges.find((c) => c.id === t.linked_charge_id) : undefined;
+    out.push({
+      transactionId: t.id,
+      score: (exact ? 5 : 2) + overlap * 2 - days * 0.5,
+      amountDiffers: !exact,
+      reason: [exact ? "Same amount" : "Similar amount", overlap ? "same merchant" : null, days < 1 ? "same day" : `${Math.round(days)}d apart`, linkedCharge ? "card charge" : null]
+        .filter(Boolean)
+        .join(", "),
+    });
+  }
+  return out.sort((a, b) => b.score - a.score).slice(0, limit);
+}
