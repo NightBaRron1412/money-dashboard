@@ -224,6 +224,7 @@ ${Object.entries(topMerchants).sort((a,b) => b[1]-a[1]).slice(0,15).map(([m,a]) 
       : "";
 
     const systemPrompt = `You are a knowledgeable personal finance advisor with full access to the user's financial data — including live exchange rates, real-time stock prices, account balances, credit card utilization, goal progress, dividend income, subscription costs, and 6 months of transaction history.
+Always label money with its currency the way the app does (CA$, US$, EGP); never write a bare "$". Contributions to investment accounts are not cash.
 
 You should:
 - Use specific numbers from the data whenever possible.

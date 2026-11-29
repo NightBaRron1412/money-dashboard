@@ -30,7 +30,7 @@ test("tour steps through all pages", async ({ page }, testInfo) => {
     { url: "goals", title: "Savings Goals" },
     { url: "subscriptions", title: "Subscriptions" },
     { url: "reports", title: "Reports" },
-    { url: "chat", title: "AI Finance Chat" },
+    { url: "chat", title: "AI Assistant" },
   ];
 
   for (const p of pages) {

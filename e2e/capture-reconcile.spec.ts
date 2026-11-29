@@ -116,3 +116,17 @@ test("Add opens from anywhere with N and lands in the right form", async ({ page
   await expect(page).toHaveURL(/\/demo\/accounts$/);
   await expect(page.getByRole("dialog", { name: "Transfer Between Accounts" })).toBeVisible();
 });
+
+test("a month chosen in Expenses carries to Reports, and a category leads back to its expenses", async ({ page, isMobile }) => {
+  await page.goto("/demo/expenses");
+  const month = page.getByLabel("Filter by month");
+  const value = await month.locator("option").nth(1).getAttribute("value");
+  await month.selectOption(value!);
+  if (isMobile) await page.getByRole("button", { name: "More navigation" }).click();
+  await page.getByRole("link", { name: "Reports" }).filter({ visible: true }).first().click();
+  await expect(page.getByRole("button", { name: "Monthly" })).toBeVisible();
+  await page.getByRole("link", { name: /^See .* expenses for/ }).first().click();
+  await expect(page).toHaveURL(/\/demo\/expenses\?/);
+  await expect(page.getByLabel("Filter by month")).toHaveValue(value!);
+  await expect(page.getByLabel("Filter by category")).not.toHaveValue("");
+});
