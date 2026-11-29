@@ -17,6 +17,7 @@ import {
 } from "@/lib/money/queries";
 import { validateRefund } from "@/lib/money/refunds";
 import { useMoneyData } from "../hooks/use-money-data";
+import { useAddIntent } from "../hooks/use-add-intent";
 import { useBalanceVisibility } from "../balance-visibility-provider";
 import { EmptyState, formatMoney, HIDDEN_BALANCE, PageHeader } from "../components/money-ui";
 import { cn } from "@/lib/utils";
@@ -81,6 +82,7 @@ export function InboxContent() {
     }
   }, []);
   useEffect(() => { load(); }, [load]);
+  useAddIntent("alert", () => document.getElementById("capture-paste")?.focus());
 
   const submitPaste = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -433,11 +435,21 @@ function DraftCard({ draft, data, onDone }: { draft: CaptureDraft; data: ReturnT
 function IphoneHelp({ demo }: { demo: boolean }) {
   const [origin, setOrigin] = useState("https://<your-domain>");
   useEffect(() => setOrigin(window.location.origin), []);
+  const [configured, setConfigured] = useState<boolean | null>(null);
+  useEffect(() => {
+    if (demo) return;
+    fetch("/api/capture").then((r) => (r.ok ? r.json() : null)).then((b) => setConfigured(b?.configured ?? null)).catch(() => setConfigured(null));
+  }, [demo]);
   return (
     <details className="money-surface mt-8 p-4 sm:p-5">
       <summary className="cursor-pointer text-sm font-semibold text-text-primary">Capture from your iPhone</summary>
       <div className="mt-3 space-y-3 text-sm text-text-secondary">
         <p>Each Shortcut sends text to the same endpoint and lands here as a draft. Nothing is added to your ledger automatically.</p>
+        {configured !== null && (
+          <p className={configured ? "money-status-positive" : "money-status-warning"}>
+            {configured ? "Capture token is set on the server. Shortcuts can send drafts." : "MONEY_CAPTURE_TOKEN isn't set on the server yet, so Shortcuts will get 401."}
+          </p>
+        )}
         <ol className="list-decimal space-y-2 pl-5">
           <li><span className="text-text-primary">Wallet tap:</span> Shortcuts → Automation → Wallet/Transaction → pick cards → Run Immediately. Send Merchant, Amount and Card.</li>
           <li><span className="text-text-primary">Bank SMS:</span> Automation → Message → “Message Contains” a phrase your bank always uses → Run Immediately. Send Shortcut Input.</li>

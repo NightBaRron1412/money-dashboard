@@ -684,7 +684,7 @@ export function SubscriptionsContent() {
               >
                 <span className="text-text-secondary">{cat}</span>
                 <span className="ml-2 font-semibold text-text-primary">
-                  {formatMoney(amt)}/mo
+                  {formatMoney(amt, baseCurrency)}/mo
                 </span>
               </div>
             ))}

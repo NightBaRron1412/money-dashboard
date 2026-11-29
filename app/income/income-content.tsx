@@ -1,5 +1,6 @@
 "use client";
 import { TransactionEditDialog, EditField } from "../components/transaction-edit-dialog";
+import { useAddIntent } from "../hooks/use-add-intent";
 import { validateRefund } from "@/lib/money/refunds";
 import { RefundExpensePicker } from "../components/refund-expense-picker";
 import { monthlyAmount } from "@/lib/money/transaction-filters";
@@ -318,6 +319,8 @@ export function IncomeContent() {
     }
     setSelectedPlanId(activePlan?.id ?? plans[0].id);
   };
+  useAddIntent("income", handleOpenAdd, !loading);
+
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

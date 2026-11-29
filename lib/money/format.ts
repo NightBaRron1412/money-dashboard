@@ -6,14 +6,14 @@ function label(formatted: string, currency: CurrencyCode) {
 }
 const clean = (amount: number) => (Math.abs(amount) < 0.005 ? 0 : amount);
 
-export function formatMoney(amount: number, currency: CurrencyCode = "USD"): string {
+export function formatMoney(amount: number, currency: CurrencyCode): string {
   return label(
     new Intl.NumberFormat("en-US", { style: "currency", currency, minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(clean(amount)),
     currency,
   );
 }
 
-export function formatMoneyCompact(amount: number, currency: CurrencyCode = "USD"): string {
+export function formatMoneyCompact(amount: number, currency: CurrencyCode): string {
   return label(
     new Intl.NumberFormat("en-US", { style: "currency", currency, notation: "compact", compactDisplay: "short", maximumFractionDigits: 1 }).format(clean(amount)),
     currency,

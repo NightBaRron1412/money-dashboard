@@ -100,3 +100,19 @@ test("balances dialog records an available balance without touching the ledger",
   await expect(page.getByText("Balances updated").filter({ visible: true }).first()).toBeVisible();
   await expect(page.getByText("Available balance").filter({ visible: true }).first()).toBeVisible();
 });
+
+test("Add opens from anywhere with N and lands in the right form", async ({ page }) => {
+  await page.goto("/demo/goals");
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await page.keyboard.press("n");
+  const sheet = page.getByRole("dialog", { name: "Add" });
+  await sheet.getByRole("button", { name: /Expense/ }).click();
+  await expect(page).toHaveURL(/\/demo\/expenses$/);
+  await expect(page.getByRole("dialog", { name: "Add Expense" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  // Already on the page: opens without navigating.
+  await page.getByRole("button", { name: "Add a transaction" }).click();
+  await page.getByRole("dialog", { name: "Add" }).getByRole("button", { name: /Transfer/ }).click();
+  await expect(page).toHaveURL(/\/demo\/accounts$/);
+  await expect(page.getByRole("dialog", { name: "Transfer Between Accounts" })).toBeVisible();
+});

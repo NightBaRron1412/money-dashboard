@@ -86,3 +86,11 @@ export async function POST(req: Request) {
   ].filter(Boolean).join(" · ");
   return NextResponse.json({ ok: true, id: data.id, summary }, { status: 201 });
 }
+
+/** GET /api/capture: tells the signed-in app whether Shortcuts can authenticate. Never returns the token. */
+export async function GET() {
+  const authErr = await requireAuth();
+  if (authErr) return authErr;
+  const secret = process.env.MONEY_CAPTURE_TOKEN;
+  return NextResponse.json({ configured: !!secret && secret.length >= 24 }, { headers: { "Cache-Control": "no-store" } });
+}

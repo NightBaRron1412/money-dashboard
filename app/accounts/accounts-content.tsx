@@ -1,5 +1,6 @@
 "use client";
 import { TransactionEditDialog, EditField } from "../components/transaction-edit-dialog";
+import { useAddIntent } from "../hooks/use-add-intent";
 
 import { useState, useMemo, useCallback, useEffect } from "react";
 import Link from "next/link";
@@ -116,6 +117,7 @@ export function AccountsContent() {
 
   // Transfer state
   const [showTransfer, setShowTransfer] = useState(false);
+  useAddIntent("transfer", () => setShowTransfer(true), !loading);
   const [transferFrom, setTransferFrom] = useState("");
   const [transferTo, setTransferTo] = useState("");
   const [transferAmount, setTransferAmount] = useState("");
