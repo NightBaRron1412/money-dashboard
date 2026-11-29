@@ -218,6 +218,8 @@ create table if not exists money_credit_cards (
   position         integer,
   color            text,
   archived         boolean not null default false,
+  statement_day    smallint check (statement_day between 1 and 31),
+  due_day          smallint check (due_day between 1 and 31),
   created_at       timestamptz not null default now()
 );
 

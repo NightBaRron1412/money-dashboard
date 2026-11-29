@@ -1,6 +1,7 @@
 "use client";
 import { TransactionEditDialog, EditField } from "../components/transaction-edit-dialog";
 import { useSharedMonth } from "../hooks/use-shared-month";
+import { summarizeStatement } from "@/lib/money/statement";
 import { validateRefund } from "@/lib/money/refunds";
 import { RefundExpensePicker } from "../components/refund-expense-picker";
 import { MonthlyExclusion } from "../components/monthly-exclusion";
@@ -132,6 +133,8 @@ export function CreditCardsContent() {
   const [cardName, setCardName] = useState("");
   const [cardCurrency, setCardCurrency] = useState<CurrencyCode>("CAD");
   const [cardLimit, setCardLimit] = useState("");
+  const [cardStatementDay, setCardStatementDay] = useState("");
+  const [cardDueDay, setCardDueDay] = useState("");
   const [cardLinkedAccount, setCardLinkedAccount] = useState("");
   const [cardError, setCardError] = useState("");
 
@@ -140,6 +143,8 @@ export function CreditCardsContent() {
   const [editCardName, setEditCardName] = useState("");
   const [editCardCurrency, setEditCardCurrency] = useState<CurrencyCode>("CAD");
   const [editCardLimit, setEditCardLimit] = useState("");
+  const [editStatementDay, setEditStatementDay] = useState("");
+  const [editDueDay, setEditDueDay] = useState("");
   const [editCardLinkedAccount, setEditCardLinkedAccount] = useState("");
   const [editCardColor, setEditCardColor] = useState<string | null>(null);
   const [editCardArchived, setEditCardArchived] = useState(false);
@@ -229,7 +234,7 @@ export function CreditCardsContent() {
   const [payAccountId, setPayAccountId] = useState("");
   const [payAmount, setPayAmount] = useState("");
   const [payDate, setPayDate] = useState(todayEST());
-  const [payMode, setPayMode] = useState<"full" | "custom">("full");
+  const [payMode, setPayMode] = useState<"full" | "statement" | "custom">("full");
   const [payError, setPayError] = useState("");
 
   // Payment inline edit
@@ -443,11 +448,15 @@ export function CreditCardsContent() {
         currency: cardCurrency,
         credit_limit: parseFloat(cardLimit) || 0,
         linked_account_id: cardLinkedAccount || null,
+        statement_day: dayOrNull(cardStatementDay),
+        due_day: dayOrNull(cardDueDay),
       });
       await refresh();
       setShowAddCard(false);
       setCardName("");
       setCardLimit("");
+      setCardStatementDay("");
+      setCardDueDay("");
       setCardLinkedAccount("");
     } catch (err: unknown) {
       setCardError(err instanceof Error ? err.message : "Failed to create");
@@ -461,6 +470,8 @@ export function CreditCardsContent() {
     setEditCardName(card.name);
     setEditCardCurrency(card.currency);
     setEditCardLimit(card.credit_limit.toString());
+    setEditStatementDay(card.statement_day?.toString() ?? "");
+    setEditDueDay(card.due_day?.toString() ?? "");
     setEditCardLinkedAccount(card.linked_account_id || "");
     setEditCardColor(card.color ?? null);
     setEditCardArchived(card.archived ?? false);
@@ -482,6 +493,8 @@ export function CreditCardsContent() {
         currency: editCardCurrency,
         credit_limit: parseFloat(editCardLimit) || 0,
         linked_account_id: editCardLinkedAccount || null,
+        statement_day: dayOrNull(editStatementDay),
+        due_day: dayOrNull(editDueDay),
         color: editCardColor,
         archived: editCardArchived,
       });
@@ -870,6 +883,28 @@ export function CreditCardsContent() {
                         )}
                       </div>
                     </div>
+                  )}
+                  {card.statement_day && card.due_day ? (() => {
+                    const st = summarizeStatement({ cardId: card.id, statementDay: card.statement_day, dueDay: card.due_day, today: todayEST(), charges: creditCardCharges, payments: creditCardPayments });
+                    const fmt = (d: string) => new Date(d + "T00:00:00").toLocaleDateString(undefined, { month: "short", day: "numeric" });
+                    const overdue = st.remainingDue > 0 && st.dueOn < todayEST();
+                    return (
+                      <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-1 rounded-xl bg-bg-elevated px-3 py-2.5 text-[11px]">
+                        <dt className="text-text-secondary">{st.remainingDue > 0 ? `Due ${fmt(st.dueOn)}` : "Statement paid"}</dt>
+                        <dd className={`text-right font-semibold tabular-nums ${overdue ? "money-status-negative" : "text-text-primary"}`}>
+                          {st.remainingDue > 0 ? (showBalances ? formatMoney(st.remainingDue, card.currency) : HIDDEN_BALANCE) : "✓"}
+                          {overdue && " · overdue"}
+                        </dd>
+                        <dt className="text-text-secondary">Statement {fmt(st.closedOn)}</dt>
+                        <dd className="text-right tabular-nums text-text-primary">{showBalances ? formatMoney(st.statementBalance, card.currency) : HIDDEN_BALANCE}</dd>
+                        <dt className="text-text-secondary">Next, closes {fmt(st.nextCloseOn)}</dt>
+                        <dd className="text-right tabular-nums text-text-primary">{showBalances ? formatMoney(st.newSinceClose, card.currency) : HIDDEN_BALANCE}</dd>
+                      </dl>
+                    );
+                  })() : (
+                    <button type="button" onClick={() => openEditCard(card)} className="mt-3 text-[11px] font-medium text-accent-blue">
+                      Add statement and due dates
+                    </button>
                   )}
                 </div>
 
@@ -1311,6 +1346,7 @@ export function CreditCardsContent() {
               />
             </div>
           </div>
+          <CycleFields idPrefix="new-card" statementDay={cardStatementDay} dueDay={cardDueDay} onStatementDay={setCardStatementDay} onDueDay={setCardDueDay} />
           <div>
             <label className="mb-1 block text-xs font-medium text-text-secondary" htmlFor="credit-cards-field-4">
               Linked Account (payments come from here)
@@ -1401,6 +1437,7 @@ export function CreditCardsContent() {
               />
             </div>
           </div>
+          <CycleFields idPrefix="edit-card" statementDay={editStatementDay} dueDay={editDueDay} onStatementDay={setEditStatementDay} onDueDay={setEditDueDay} />
           <div>
             <label className="mb-1 block text-xs font-medium text-text-secondary" htmlFor="credit-cards-field-8">
               Linked Account
@@ -1713,6 +1750,25 @@ export function CreditCardsContent() {
                     >
                       Full Balance
                     </button>
+                    {(() => {
+                      const pc = creditCards.find((c) => c.id === payCardId);
+                      if (!pc?.statement_day || !pc.due_day) return null;
+                      const due = summarizeStatement({ cardId: pc.id, statementDay: pc.statement_day, dueDay: pc.due_day, today: todayEST(), charges: creditCardCharges, payments: creditCardPayments }).remainingDue;
+                      if (due <= 0) return null;
+                      return (
+                        <button
+                          type="button"
+                          onClick={() => { setPayMode("statement"); setPayAmount(due.toString()); }}
+                          className={`flex-1 rounded-xl border px-3 py-2 text-xs font-medium transition ${
+                            payMode === "statement"
+                              ? "border-accent-purple bg-accent-purple/10 text-accent-purple"
+                              : "border-border-subtle text-text-secondary hover:border-accent-blue/40"
+                          }`}
+                        >
+                          Statement {formatMoney(due, pc.currency)}
+                        </button>
+                      );
+                    })()}
                     <button
                       type="button"
                       onClick={() => {
@@ -1816,5 +1872,32 @@ export function CreditCardsContent() {
         </form>
       </Modal>
     </>
+  );
+}
+
+const dayOrNull = (v: string) => {
+  const n = Number(v);
+  return Number.isInteger(n) && n >= 1 && n <= 31 ? n : null;
+};
+
+function CycleFields({ idPrefix, statementDay, dueDay, onStatementDay, onDueDay }: {
+  idPrefix: string;
+  statementDay: string;
+  dueDay: string;
+  onStatementDay: (v: string) => void;
+  onDueDay: (v: string) => void;
+}) {
+  return (
+    <div className="grid gap-4 sm:grid-cols-2">
+      <div>
+        <label className="money-label" htmlFor={`${idPrefix}-statement`}>Statement closes on day</label>
+        <input id={`${idPrefix}-statement`} type="number" min={1} max={31} inputMode="numeric" value={statementDay} onChange={(e) => onStatementDay(e.target.value)} placeholder="e.g. 15" className="money-input" />
+      </div>
+      <div>
+        <label className="money-label" htmlFor={`${idPrefix}-due`}>Payment due on day</label>
+        <input id={`${idPrefix}-due`} type="number" min={1} max={31} inputMode="numeric" value={dueDay} onChange={(e) => onDueDay(e.target.value)} placeholder="e.g. 8" className="money-input" />
+      </div>
+      <p className="text-xs text-text-secondary sm:col-span-2">Optional. Shows what&apos;s due on the last statement and when.</p>
+    </div>
   );
 }

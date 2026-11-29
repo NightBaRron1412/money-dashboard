@@ -777,6 +777,66 @@ export function DashboardContent({
         </div>
       </section>
 
+      {/* Quick account balances */}
+      <div className="mt-10">
+        <div className="money-section-heading">
+          <h2 className="text-text-primary">Account Balances</h2>
+          <Link href={`${appBase}/accounts` as any} className="text-xs font-semibold text-text-secondary transition hover:text-text-primary">Manage accounts →</Link>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {accounts.map((acct) => {
+            const postedBalance = balances[acct.id] ?? 0;
+            const isInvesting = acct.type === "investing";
+            const investmentCash = isInvesting
+              ? Object.entries(getInvestmentCash(acct, postedBalance, holdings))
+              : [];
+            const available = getCurrentAvailableBalance(acct, postedBalance, balanceDate);
+            const balance = isInvesting
+              ? investmentCash.map(([code, amount]) => formatMoney(amount, code as CurrencyCode)).join(" + ")
+              : formatMoney(available ?? postedBalance, acct.currency);
+            const contributions = isInvesting ? acct.balance_details?.contributions : undefined;
+            return (
+              <div
+                key={acct.id}
+                className="money-row flex items-center justify-between px-4 py-4"
+              >
+                <div className="flex items-center gap-3">
+                  <div
+                    className={`h-2 w-2 rounded-full ${
+                      acct.type === "investing" ? "bg-emerald-400" : "bg-accent-blue"
+                    }`}
+                  />
+                  <span className="text-sm text-text-primary">{acct.name}</span>
+                </div>
+                <div className="text-right">
+                  <span className="text-sm font-semibold text-text-primary">
+                    {showBalances ? balance || "Not tracked" : HIDDEN_BALANCE}
+                  </span>
+                  <p className="text-[10px] text-text-secondary">
+                    {isInvesting ? "Uninvested cash" : available !== null ? "Available balance" : "Posted balance"}
+                  </p>
+                  {showBalances && available !== null && (
+                    <p className="text-[10px] text-text-secondary">
+                      Posted {formatMoney(postedBalance, acct.currency)}
+                    </p>
+                  )}
+                  {showBalances && !isInvesting && available === null && acct.currency !== baseCurrency && (
+                    <p className="text-[10px] text-text-secondary">
+                      ≈ {formatMoney(convertCurrency(postedBalance, acct.currency, baseCurrency, fx), baseCurrency)}
+                    </p>
+                  )}
+                  {showBalances && contributions && (
+                    <p className="text-[10px] text-text-secondary">
+                      Contributions {formatMoney(contributions.amount, contributions.currency)} as of {contributions.date}
+                    </p>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
       {/* Spending anomaly alerts */}
       {visibleAnomalies.length > 0 && (
         <div className="mb-4 space-y-2">
@@ -826,7 +886,7 @@ export function DashboardContent({
             )}
           </div>
           {aiInsights ? (
-            <p className="mt-2 text-sm leading-relaxed text-text-secondary whitespace-pre-line">
+            <p className="mt-2 line-clamp-4 text-sm leading-relaxed text-text-secondary whitespace-pre-line sm:line-clamp-none">
               {aiInsights.split(/(\$?\d[\d,]*\.?\d*%?|\bCA\$[\d,]+\.?\d*|\b\d+%)/g).map((part, i) =>
                 /^\$?\d[\d,]*\.?\d*%?$|^CA\$[\d,]+\.?\d*$|^\d+%$/.test(part)
                   ? <span key={i} className="font-semibold text-text-primary">{part}</span>
@@ -1101,66 +1161,6 @@ export function DashboardContent({
       </div>
       )}
 
-      {/* Quick account balances */}
-      <div className="mt-10">
-        <div className="money-section-heading">
-          <h2 className="text-text-primary">Account Balances</h2>
-          <Link href={`${appBase}/accounts` as any} className="text-xs font-semibold text-text-secondary transition hover:text-text-primary">Manage accounts →</Link>
-        </div>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {accounts.map((acct) => {
-            const postedBalance = balances[acct.id] ?? 0;
-            const isInvesting = acct.type === "investing";
-            const investmentCash = isInvesting
-              ? Object.entries(getInvestmentCash(acct, postedBalance, holdings))
-              : [];
-            const available = getCurrentAvailableBalance(acct, postedBalance, balanceDate);
-            const balance = isInvesting
-              ? investmentCash.map(([code, amount]) => formatMoney(amount, code as CurrencyCode)).join(" + ")
-              : formatMoney(available ?? postedBalance, acct.currency);
-            const contributions = isInvesting ? acct.balance_details?.contributions : undefined;
-            return (
-              <div
-                key={acct.id}
-                className="money-row flex items-center justify-between px-4 py-4"
-              >
-                <div className="flex items-center gap-3">
-                  <div
-                    className={`h-2 w-2 rounded-full ${
-                      acct.type === "investing" ? "bg-emerald-400" : "bg-accent-blue"
-                    }`}
-                  />
-                  <span className="text-sm text-text-primary">{acct.name}</span>
-                </div>
-                <div className="text-right">
-                  <span className="text-sm font-semibold text-text-primary">
-                    {showBalances ? balance || "Not tracked" : HIDDEN_BALANCE}
-                  </span>
-                  <p className="text-[10px] text-text-secondary">
-                    {isInvesting ? "Uninvested cash" : available !== null ? "Available balance" : "Posted balance"}
-                  </p>
-                  {showBalances && available !== null && (
-                    <p className="text-[10px] text-text-secondary">
-                      Posted {formatMoney(postedBalance, acct.currency)}
-                    </p>
-                  )}
-                  {showBalances && !isInvesting && available === null && acct.currency !== baseCurrency && (
-                    <p className="text-[10px] text-text-secondary">
-                      ≈ {formatMoney(convertCurrency(postedBalance, acct.currency, baseCurrency, fx), baseCurrency)}
-                    </p>
-                  )}
-                  {showBalances && contributions && (
-                    <p className="text-[10px] text-text-secondary">
-                      Contributions {formatMoney(contributions.amount, contributions.currency)} as of {contributions.date}
-                    </p>
-                  )}
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </div>
-
       {/* Portfolio summary */}
       {holdings.length > 0 && (
         <div className="mt-10">
@@ -1195,7 +1195,8 @@ export function DashboardContent({
               icon={<DollarSign className="h-5 w-5" />}
             />
           </div>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+          {/* The full list lives on Investments; phones keep just the totals here. */}
+          <div className="hidden gap-3 sm:grid sm:grid-cols-2 lg:grid-cols-5">
             {topHoldings.map((h) => (
               <div
                 key={h.sym}

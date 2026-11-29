@@ -32,6 +32,14 @@ Covers every route in the demo workspace (the same components the signed-in app 
 | 22 | "AI Finance Chat" vs "AI Assistant"; AI answers used a bare `$` | Chat | One name; prompts require currency labels |
 | 23 | Expense and card filter selects had no accessible names | Expenses, Credit cards | Labelled |
 
+| 24 | Every save blanked the page to a spinner, then jumped back to the top | All data screens | The spinner only appears on first load; later refreshes keep content on screen |
+| 25 | No statement cycle for credit cards | Credit cards | Statement and due days per card; each card shows what's due and by when, the last statement, this cycle's charges; Pay offers the statement amount |
+| 26 | Expense form opened on the date and forgot choices | Expenses | Amount first with a decimal keypad; remembers the last account/card and category |
+| 27 | Account balances buried below insights and budget | Overview | Directly under the hero; phone hides the duplicate holdings list and clamps the AI text |
+| 28 | Stat cards were a generic icon-in-circle template; numbers broke mid-amount on phones | All pages | Number-first card with a quiet label glyph; amounts scale to fit and never break |
+| 29 | "$" favicon off-centre (font-dependent); generic logo | Global | Geometric "m." mark for all icons, sidebar and phone toolbar |
+| 30 | Bank alerts: "@MERCHANT" with no space missed; Paid-with not guessed; available balance ignored | Inbox | Parsed; Paid-with guessed (remembered → card digits → only account in that currency); same-day available balance saved to the account |
+
 ## Navigation
 
 Inbox joins Overview at the top of the sidebar and takes a phone tab. Investments moves to More on phone. Inbox is also reachable from the command palette, the overview attention row, Reconcile and Subscriptions.
@@ -58,7 +66,6 @@ No horizontal overflow or page errors in any of the 52 route × width × theme c
 
 ## Known limits
 
-- A goal linked to an investing account measures that account's ledger balance (contributions), not its market value. This was left unchanged because switching would rewrite existing goal progress.
 - iOS WebKit could not run locally. Mobile flows were tested in mobile Chromium, and the live demo was tested on desktop and mobile Chromium. A pass on a real iPhone is still needed.
 
 ---

@@ -20,37 +20,19 @@ interface StatCardProps {
 
 export function StatCard({ title, value, subtitle, icon, trend, className }: StatCardProps) {
   return (
-    <div
-      className={cn(
-        "money-surface money-stat min-h-[124px] p-5 sm:p-6",
-        className
+    <div className={cn("money-surface money-stat p-5 sm:p-6", className)}>
+      <p className="money-stat-label">
+        {icon && <span className="money-stat-icon" aria-hidden>{icon}</span>}
+        <span>{title}</span>
+      </p>
+      <p className="money-stat-value">{value}</p>
+      {subtitle && <p className="mt-1.5 text-xs leading-snug text-text-secondary">{subtitle}</p>}
+      {trend && (
+        <p className={cn("mt-1 text-xs font-medium", trend.value >= 0 ? "money-status-positive" : "money-status-negative")}>
+          {trend.value >= 0 ? "+" : ""}
+          {trend.value.toFixed(1)}% {trend.label}
+        </p>
       )}
-    >
-      <div className="flex items-start justify-between">
-        <div className="min-w-0">
-          <p className="text-xs font-semibold uppercase tracking-[0.1em] text-text-secondary">{title}</p>
-          <p className="mt-3 break-words text-[1.75rem] font-semibold leading-none tracking-[-0.045em] text-text-primary">{value}</p>
-          {subtitle && (
-            <p className="mt-2 text-xs text-text-secondary">{subtitle}</p>
-          )}
-          {trend && (
-            <p
-              className={cn(
-                "mt-1 text-xs font-medium",
-                trend.value >= 0 ? "text-emerald-400" : "text-red-400"
-              )}
-            >
-              {trend.value >= 0 ? "+" : ""}
-              {trend.value.toFixed(1)}% {trend.label}
-            </p>
-          )}
-        </div>
-        {icon && (
-          <div className="ml-4 flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full bg-bg-elevated text-accent-purple">
-            {icon}
-          </div>
-        )}
-      </div>
     </div>
   );
 }

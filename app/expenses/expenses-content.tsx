@@ -2,6 +2,7 @@
 import { TransactionEditDialog, EditField } from "../components/transaction-edit-dialog";
 import { useAddIntent } from "../hooks/use-add-intent";
 import { useSharedMonth } from "../hooks/use-shared-month";
+import toast from "react-hot-toast";
 import { MonthlyExclusion } from "../components/monthly-exclusion";
 
 import { useEffect, useMemo, useState, useCallback } from "react";
@@ -88,6 +89,15 @@ export function ExpensesContent() {
   const [editSharedWith, setEditSharedWith] = useState("");
   const [showAdd, setShowAdd] = useState(false);
   useAddIntent("expense", () => setShowAdd(true), !loading);
+  // Pre-fill the account/card and category you used last; keep anything already chosen.
+  useEffect(() => {
+    if (!showAdd) return;
+    try {
+      const last = JSON.parse(localStorage.getItem("money-last-expense") ?? "{}") as { accountId?: string; category?: string };
+      if (last.accountId) setAccountId((cur) => cur || last.accountId!);
+      if (last.category) setCategory((cur) => (cur === "Food" ? last.category! : cur));
+    } catch { /* nothing remembered */ }
+  }, [showAdd]);
   const [saving, setSaving] = useState(false);
   const [filterCategory, setFilterCategory] = useState<string>("");
   useEffect(() => {
@@ -320,8 +330,10 @@ export function ExpensesContent() {
           goal_id: goalId || null,
         });
       }
+      try { localStorage.setItem("money-last-expense", JSON.stringify({ accountId, category })); } catch { /* not remembered */ }
       await refresh();
       setShowAdd(false);
+      toast.success("Expense added");
       setSharePercent(100);
       setSharedWith("");
       setAmount("");
@@ -804,25 +816,16 @@ export function ExpensesContent() {
             <Modal open={showAdd} onClose={() => setShowAdd(false)} title="Add Expense">
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="grid gap-4 sm:grid-cols-2">
-            <div className="min-w-0">
-              <label className="mb-1 block text-xs font-medium text-text-secondary" htmlFor="expenses-field-1">
-                Date
-              </label>
-              <input
-                type="date"
-                value={date}
-                onChange={(e) => setDate(e.target.value)}
-                className="w-full max-w-full rounded-xl border border-border-subtle bg-bg-elevated px-4 py-2.5 text-sm text-text-primary outline-none focus:border-accent-purple [&::-webkit-datetime-edit]:min-w-0" id="expenses-field-1"
-              />
-            </div>
             <div>
-              <label className="mb-1 block text-xs font-medium text-text-secondary">
+              <label className="mb-1 block text-xs font-medium text-text-secondary" htmlFor="expenses-amount">
                 Amount
               </label>
               <div className="flex gap-2">
                 <input
+                  id="expenses-amount"
                   type="number"
                   step="0.01"
+                  inputMode="decimal"
                   value={amount}
                   onChange={(e) => setAmount(e.target.value)}
                   placeholder="0.00"
@@ -853,6 +856,17 @@ export function ExpensesContent() {
                   </p>
                 );
               })()}
+            </div>
+            <div className="min-w-0">
+              <label className="mb-1 block text-xs font-medium text-text-secondary" htmlFor="expenses-field-1">
+                Date
+              </label>
+              <input
+                type="date"
+                value={date}
+                onChange={(e) => setDate(e.target.value)}
+                className="w-full max-w-full rounded-xl border border-border-subtle bg-bg-elevated px-4 py-2.5 text-sm text-text-primary outline-none focus:border-accent-purple [&::-webkit-datetime-edit]:min-w-0" id="expenses-field-1"
+              />
             </div>
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
