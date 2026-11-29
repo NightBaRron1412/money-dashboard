@@ -30,12 +30,17 @@ function todayEST(): string {
 export async function POST(req: Request) {
   if (!hasCaptureToken(req)) {
     const authErr = await requireAuth();
-    if (authErr) return authErr;
+    if (authErr) {
+      return NextResponse.json(
+        { error: "Unauthorized", summary: "Not saved: check the Authorization header is \"Bearer \" + your token" },
+        { status: 401 },
+      );
+    }
   }
 
   const raw = await req.text();
   if (new TextEncoder().encode(raw).byteLength > MAX_BODY_BYTES) {
-    return NextResponse.json({ error: "Capture is too large" }, { status: 413 });
+    return NextResponse.json({ error: "Capture is too large", summary: "Not saved: text too long" }, { status: 413 });
   }
   let input: CaptureInput;
   try {
@@ -43,16 +48,16 @@ export async function POST(req: Request) {
       ? (JSON.parse(raw) as CaptureInput)
       : { text: raw, source: new URL(req.url).searchParams.get("source") };
   } catch {
-    return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
+    return NextResponse.json({ error: "Invalid JSON", summary: "Not saved: request body must be JSON" }, { status: 400 });
   }
   if (typeof input !== "object" || input === null) {
-    return NextResponse.json({ error: "Invalid capture" }, { status: 400 });
+    return NextResponse.json({ error: "Invalid capture", summary: "Not saved: unreadable request" }, { status: 400 });
   }
   for (const k of ["text", "source", "sender", "merchant", "currency", "card", "date"] as const) {
     if (input[k] != null && typeof input[k] !== "string") input[k] = String(input[k]);
   }
   if (!input.text?.trim() && input.amount == null && !input.merchant) {
-    return NextResponse.json({ error: "Nothing to capture" }, { status: 400 });
+    return NextResponse.json({ error: "Nothing to capture", summary: "Not saved: no text was sent. Share text or a screenshot to the shortcut." }, { status: 400 });
   }
 
   const draft = parseCapture(input, todayEST());
@@ -77,7 +82,7 @@ export async function POST(req: Request) {
     .insert({ ...draft, dedupe_hash, user_id: OWNER_ID })
     .select("id")
     .single();
-  if (error) return NextResponse.json({ error: "Could not save draft" }, { status: 500 });
+  if (error) return NextResponse.json({ error: "Could not save draft", summary: "Not saved: server error, try again" }, { status: 500 });
 
   const summary = [
     draft.amount != null ? `${draft.currency ?? "?"} ${draft.amount.toFixed(2)}` : "Amount needed",
