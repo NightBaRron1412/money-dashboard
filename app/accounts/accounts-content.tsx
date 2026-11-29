@@ -479,7 +479,7 @@ export function AccountsContent() {
     <>
       <PageHeader
         title="Accounts"
-        description="Manage your financial accounts"
+        description="Balances in each account's currency, transfers, and what your bank or broker shows today."
         action={
           <div className="flex items-center gap-2">
             {accounts.length >= 2 && (

@@ -628,7 +628,7 @@ export function SubscriptionsContent() {
       <div data-tour="subscriptions-header">
       <PageHeader
         title="Subscriptions"
-        description="Track recurring subscriptions and memberships"
+        description="Upcoming renewals, what recurring bills cost, and which ones need a payment matched."
         action={
           <button
             onClick={openAdd}

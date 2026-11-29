@@ -220,7 +220,7 @@ export function ReportsContent() {
   if (transactions.length === 0) {
     return (
       <>
-        <PageHeader title="Reports" description="Financial reports and trends" />
+        <PageHeader title="Reports" description="How income, spending and savings changed. Tap a category to see its expenses." />
         <EmptyState
           icon={<BarChart3 className="h-6 w-6" />}
           title="No data yet"
@@ -235,7 +235,7 @@ export function ReportsContent() {
       <div data-tour="reports-header">
       <PageHeader
         title="Reports"
-        description="Financial reports and trends"
+        description="How income, spending and savings changed. Tap a category to see its expenses."
         action={
           <div className="flex items-center gap-2">
             {/* View toggle */}

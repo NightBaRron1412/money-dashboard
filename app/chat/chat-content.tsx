@@ -98,7 +98,7 @@ export function ChatContent({
     <>
       <PageHeader
         title="AI Assistant"
-        description="Ask questions about your money"
+        description="Ask about your balances, spending, goals or investments. Answers use your live data."
       />
 
       <div data-tour="chat-panel" className="money-chat-panel flex flex-col rounded-2xl border border-border-subtle bg-bg-secondary">

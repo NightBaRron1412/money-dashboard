@@ -38,9 +38,10 @@ import { useBalanceVisibility } from "../balance-visibility-provider";
 import { computeGoalProgress } from "@/lib/money/goal-allocation";
 import { predictGoalCompletion } from "@/lib/money/forecasting";
 import { convertCurrency } from "@/lib/money/fx";
+import { valueBalances } from "@/lib/money/net-worth";
 
 export function GoalsContent() {
-  const { accounts, goals, goalAccounts, plans, balances, transactions, settings, loading, refresh } =
+  const { accounts, goals, goalAccounts, plans, balances, holdings, transactions, settings, loading, refresh } =
     useMoneyData();
   const { fx } = useMoneyFx();
   const { showBalances } = useBalanceVisibility();
@@ -67,7 +68,17 @@ export function GoalsContent() {
   const [goalTargetDate, setGoalTargetDate] = useState("");
   const [formError, setFormError] = useState("");
 
-  const goalProgress = computeGoalProgress(goals, goalAccounts, balances, accounts, baseCurrency, fx);
+  // Investing accounts count at market value + cash, like net worth; prices load once.
+  const [quotes, setQuotes] = useState<Record<string, { price: number; currency?: string }>>({});
+  const holdingSymbols = [...new Set(holdings.map((h) => h.symbol.toUpperCase()))].join(",");
+  useEffect(() => {
+    if (!holdingSymbols) return;
+    fetch(`/api/stocks?symbols=${encodeURIComponent(holdingSymbols)}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => d?.results && setQuotes(d.results))
+      .catch(() => { /* goals fall back to ledger balances */ });
+  }, [holdingSymbols]);
+  const goalProgress = computeGoalProgress(goals, goalAccounts, valueBalances({ accounts, balances, holdings, quotes, convert: (n, from, to) => convertCurrency(n, from, to, fx) }), accounts, baseCurrency, fx);
 
   // Sum expense amounts linked to each goal, converted to base currency
   const spentByGoal: Record<string, number> = {};
@@ -578,7 +589,7 @@ export function GoalsContent() {
       <div data-tour="goals-header">
       <PageHeader
         title="Goals"
-        description="Track your financial goals"
+        description="Progress toward each goal. Investment accounts count at market value plus cash."
         action={
           <button
             onClick={openAdd}

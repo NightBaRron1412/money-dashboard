@@ -533,7 +533,7 @@ export function IncomeContent() {
       <div data-tour="income-header">
       <PageHeader
         title="Income"
-        description="Track your paychecks and income"
+        description="Paychecks and deposits. Refunds move cash but are kept out of earnings."
         action={
           <button
             data-tour="income-add"

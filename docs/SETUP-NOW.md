@@ -1,6 +1,6 @@
 # Setup checklist (29 Nov 2026)
 
-1. **Token to iPhone:** Vercel → money-dashboard → Settings → Environment Variables → `MONEY_CAPTURE_TOKEN` → reveal and copy. A local copy is in `~/.config/money-dashboard/capture-token`.
+1. **Token to iPhone:** on your iPhone, open the dashboard (signed in) → Inbox → "Capture from your iPhone" → **Copy token for Shortcuts**. Vercel can't reveal it because it's stored as a sensitive variable. A local copy is in `~/.config/money-dashboard/capture-token`.
 2. **Wallet tap:**
    - Shortcuts → Automation → + → Wallet/Transaction → your cards → Run Immediately.
    - Add Get Contents of URL: POST `https://money.amirshetaia.com/api/capture`, header `Authorization: Bearer <token>`, JSON `source=wallet, merchant=Merchant, amount=Amount, card=Card`.

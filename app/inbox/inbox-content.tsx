@@ -436,6 +436,19 @@ function IphoneHelp({ demo }: { demo: boolean }) {
   const [origin, setOrigin] = useState("https://<your-domain>");
   useEffect(() => setOrigin(window.location.origin), []);
   const [configured, setConfigured] = useState<boolean | null>(null);
+  const [copied, setCopied] = useState(false);
+  const copyToken = async () => {
+    try {
+      const r = await fetch("/api/capture?reveal=1", { cache: "no-store" });
+      const b = await r.json();
+      if (!b.token) throw new Error();
+      await navigator.clipboard.writeText(b.token);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 8000);
+    } catch {
+      toast.error("Couldn't copy the token. Make sure you're signed in.");
+    }
+  };
   useEffect(() => {
     if (demo) return;
     fetch("/api/capture").then((r) => (r.ok ? r.json() : null)).then((b) => setConfigured(b?.configured ?? null)).catch(() => setConfigured(null));
@@ -449,6 +462,11 @@ function IphoneHelp({ demo }: { demo: boolean }) {
           <p className={configured ? "money-status-positive" : "money-status-warning"}>
             {configured ? "Capture token is set on the server. Shortcuts can send drafts." : "MONEY_CAPTURE_TOKEN isn't set on the server yet, so Shortcuts will get 401."}
           </p>
+        )}
+        {configured && (
+          <button type="button" onClick={copyToken} className="money-secondary-action min-h-11 rounded-xl px-4 text-sm font-medium">
+            {copied ? "Token copied. Paste it after “Bearer ” in the Shortcut" : "Copy token for Shortcuts"}
+          </button>
         )}
         <ol className="list-decimal space-y-2 pl-5">
           <li><span className="text-text-primary">Wallet tap:</span> Shortcuts → Automation → Wallet/Transaction → pick cards → Run Immediately. Send Merchant, Amount and Card.</li>

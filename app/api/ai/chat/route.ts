@@ -6,7 +6,7 @@ import { getServerFxRates, convertToBase, getStockQuotes } from "@/lib/money/ser
 import { computeAccountBalance } from "@/lib/money/queries";
 import { computeGoalProgress } from "@/lib/money/goal-allocation";
 import type { CurrencyCode, RecurrenceFrequency } from "@/lib/money/database.types";
-import { computeInvestmentsBase, computeNetWorthBase } from "@/lib/money/net-worth";
+import { computeInvestmentsBase, computeNetWorthBase, valueBalances } from "@/lib/money/net-worth";
 import { isIncludedInMonthlyTotals, monthlyAmount } from "@/lib/money/transaction-filters";
 import {
   subscriptionMonthlyEquivalent,
@@ -132,7 +132,7 @@ export async function POST(request: NextRequest) {
     });
 
     // Goal progress
-    const goalProgress = computeGoalProgress(goals, goalAccounts, balances, accounts, base, fx);
+    const goalProgress = computeGoalProgress(goals, goalAccounts, valueBalances({ accounts, balances, holdings, quotes: stockQuotes, convert: (n, from, to) => convertToBase(n, from, to, fx) }), accounts, base, fx);
 
     // Dividend income
     const totalDividends6m = dividends.reduce((s, d) => s + toBase(d.amount, d.currency), 0);

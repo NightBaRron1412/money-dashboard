@@ -46,7 +46,7 @@ import { computeGoalProgress } from "@/lib/money/goal-allocation";
 import { detectSpendingAnomalies, forecastCashFlow, type CashFlowForecast } from "@/lib/money/forecasting";
 import { isIncludedInMonthlyTotals, monthlyAmount } from "@/lib/money/transaction-filters";
 import { TakeTourButton } from "./tour/take-tour-button";
-import { computeInvestmentsBase, computeNetWorthBase, isCashSymbol } from "@/lib/money/net-worth";
+import { computeInvestmentsBase, computeNetWorthBase, isCashSymbol, valueBalances } from "@/lib/money/net-worth";
 
 const AI_INSIGHTS_CACHE_KEY = "money:ai-insights:v2";
 
@@ -145,7 +145,14 @@ export function DashboardContent({
   const appBase = routeBase;
   const baseCurrency: CurrencyCode = settings?.base_currency ?? "CAD";
   const m = (v: number) => showBalances ? formatMoney(v, baseCurrency) : HIDDEN_BALANCE;
-  const goalProgress = computeGoalProgress(goals, goalAccounts, balances, accounts, baseCurrency, fx);
+  const savingsRate = (income: number, expenses: number) => {
+    if (income <= 0) return null;
+    return ((income - expenses) / income) * 100;
+  };
+
+  // Fetch stock quotes for portfolio summary
+  const [stockQuotes, setStockQuotes] = useState<Record<string, { price: number; change: number; changePercent: number; name: string; currency: string }>>({});
+  const goalProgress = computeGoalProgress(goals, goalAccounts, valueBalances({ accounts, balances, holdings, quotes: stockQuotes, convert: (n, from, to) => convertCurrency(n, from, to, fx) }), accounts, baseCurrency, fx);
   const getGoalCurrentInBase = (goalId: string) =>
     Object.entries(goalProgress.goalAccountCurrentByGoalId[goalId] ?? {}).reduce(
       (sum, [accountId, amount]) => {
@@ -155,13 +162,6 @@ export function DashboardContent({
       0
     );
 
-  const savingsRate = (income: number, expenses: number) => {
-    if (income <= 0) return null;
-    return ((income - expenses) / income) * 100;
-  };
-
-  // Fetch stock quotes for portfolio summary
-  const [stockQuotes, setStockQuotes] = useState<Record<string, { price: number; change: number; changePercent: number; name: string; currency: string }>>({});
   const uniqueSymbols = useMemo(
     () => [...new Set(holdings.map((h) => h.symbol.toUpperCase()))],
     [holdings]
@@ -647,7 +647,7 @@ export function DashboardContent({
     <>
       <PageHeader
         title="Overview"
-        description="Your money, clearly organized."
+        description="What you can spend, how your money is changing, and what needs you."
         action={demoMode ? <TakeTourButton /> : undefined}
       />
 
