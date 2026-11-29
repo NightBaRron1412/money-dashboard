@@ -21,6 +21,12 @@ export type GreetingTone = string;
 
 /* ---------- Row types ---------- */
 
+export interface AccountBalanceDetails {
+  investment_cash_source?: "ledger" | "holdings";
+  contributions?: { amount: number; currency: CurrencyCode; date: string };
+  available?: { amount: number; posted_balance: number; date: string };
+}
+
 export interface Account {
   id: string;
   user_id: string;
@@ -31,6 +37,7 @@ export interface Account {
   position: number | null;
   color: string | null;
   archived: boolean;
+  balance_details?: AccountBalanceDetails | null;
   created_at: string;
 }
 

@@ -32,6 +32,7 @@ import Link from "next/link";
 import { getMonthRange, createTransaction, updateTransaction, createLinkedCreditCardCharge, computeCreditCardBalance } from "@/lib/money/queries";
 import type { CurrencyCode, RecurrenceFrequency } from "@/lib/money/database.types";
 import { convertCurrency } from "@/lib/money/fx";
+import { getCurrentAvailableBalance, getInvestmentCash } from "@/lib/money/account-balances";
 import toast from "react-hot-toast";
 import {
   NetWorthChart,
@@ -338,6 +339,7 @@ export function DashboardContent({
 
 
   const today = nowEST();
+  const balanceDate = todayEST();
   const { from, to } = getMonthRange(today);
   const monthlyTransactions = useMemo(
     () => transactions.filter(isIncludedInMonthlyTotals),
@@ -1088,9 +1090,16 @@ export function DashboardContent({
         </div>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {accounts.map((acct) => {
-            const bal = balances[acct.id] || 0;
-            const isNative = acct.currency === baseCurrency;
-            const convertedBal = isNative ? bal : convertCurrency(bal, acct.currency, baseCurrency, fx);
+            const postedBalance = balances[acct.id] ?? 0;
+            const isInvesting = acct.type === "investing";
+            const investmentCash = isInvesting
+              ? Object.entries(getInvestmentCash(acct, postedBalance, holdings))
+              : [];
+            const available = getCurrentAvailableBalance(acct, postedBalance, balanceDate);
+            const balance = isInvesting
+              ? investmentCash.map(([code, amount]) => formatMoney(amount, code as CurrencyCode)).join(" + ")
+              : formatMoney(available ?? postedBalance, acct.currency);
+            const contributions = isInvesting ? acct.balance_details?.contributions : undefined;
             return (
               <div
                 key={acct.id}
@@ -1106,11 +1115,24 @@ export function DashboardContent({
                 </div>
                 <div className="text-right">
                   <span className="text-sm font-semibold text-text-primary">
-                    {showBalances ? formatMoney(bal, acct.currency) : HIDDEN_BALANCE}
+                    {showBalances ? balance || "Not tracked" : HIDDEN_BALANCE}
                   </span>
-                  {showBalances && !isNative && (
+                  <p className="text-[10px] text-text-secondary">
+                    {isInvesting ? "Uninvested cash" : available !== null ? "Available balance" : "Posted balance"}
+                  </p>
+                  {showBalances && available !== null && (
                     <p className="text-[10px] text-text-secondary">
-                      ≈ {formatMoney(convertedBal, baseCurrency)}
+                      Posted {formatMoney(postedBalance, acct.currency)}
+                    </p>
+                  )}
+                  {showBalances && !isInvesting && available === null && acct.currency !== baseCurrency && (
+                    <p className="text-[10px] text-text-secondary">
+                      ≈ {formatMoney(convertCurrency(postedBalance, acct.currency, baseCurrency, fx), baseCurrency)}
+                    </p>
+                  )}
+                  {showBalances && contributions && (
+                    <p className="text-[10px] text-text-secondary">
+                      Contributions {formatMoney(contributions.amount, contributions.currency)} as of {contributions.date}
                     </p>
                   )}
                 </div>

@@ -30,6 +30,7 @@ create table if not exists money_accounts (
   position         integer,
   color            text,
   archived         boolean not null default false,
+  balance_details  jsonb check (jsonb_typeof(balance_details) = 'object'),
   created_at       timestamptz not null default now()
 );
 
