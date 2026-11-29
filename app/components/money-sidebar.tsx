@@ -32,12 +32,16 @@ import {
   Scale,
   MessageSquare,
   CircleDollarSign,
+  Inbox,
 } from "lucide-react";
 
 const navSections = [
   {
     label: "Overview",
-    items: [{ href: "/", label: "Overview", icon: LayoutDashboard }],
+    items: [
+      { href: "/", label: "Overview", icon: LayoutDashboard },
+      { href: "/inbox", label: "Inbox", icon: Inbox },
+    ],
   },
   {
     label: "Everyday money",
@@ -92,12 +96,13 @@ export function MoneySidebar({
   }));
   const mobileNavItems = [
     { href: remapHref("/"), label: "Home", icon: LayoutDashboard },
+    { href: remapHref("/inbox"), label: "Inbox", icon: Inbox },
     { href: remapHref("/expenses"), label: "Expenses", icon: ArrowDownUp },
     { href: remapHref("/accounts"), label: "Accounts", icon: PiggyBank },
-    { href: remapHref("/stocks"), label: "Invest", icon: TrendingUp },
   ];
 
   const mobileOverflowItems = [
+    { href: remapHref("/stocks"), label: "Investments", icon: TrendingUp },
     { href: remapHref("/income"), label: "Income", icon: Wallet },
     { href: remapHref("/credit-cards"), label: "Credit Cards", icon: CreditCard },
     { href: remapHref("/goals"), label: "Goals", icon: Target },

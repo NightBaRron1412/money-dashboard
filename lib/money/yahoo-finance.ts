@@ -11,6 +11,8 @@ export interface QuoteResult {
   changePercent: number;
   name: string;
   currency: string;
+  /** ISO time of the last trade the price reflects; absent for local cash symbols. */
+  asOf?: string | null;
 }
 
 /* ---------- Yahoo crumb/cookie cache ---------- */
@@ -63,6 +65,7 @@ function parseQuotes(quotes: any[], results: Record<string, QuoteResult>) {
       changePercent: q.regularMarketChangePercent ?? 0,
       name: q.shortName ?? q.longName ?? sym,
       currency: q.currency ?? "USD",
+      asOf: typeof q.regularMarketTime === "number" ? new Date(q.regularMarketTime * 1000).toISOString() : null,
     };
   }
 }

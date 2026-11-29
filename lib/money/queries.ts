@@ -1,4 +1,5 @@
 import { validateRefund } from "./refunds";
+import { parseCapture } from "./capture";
 import { supabase } from "@/lib/supabase";
 import type {
   Account,
@@ -15,6 +16,7 @@ import type {
   CreditCardPayment,
   CurrencyCode,
   NetWorthSnapshot,
+  CaptureDraft,
 } from "./database.types";
 import { OWNER_ID } from "./constants";
 
@@ -36,6 +38,7 @@ import {
   demoCreateCreditCard, demoUpdateCreditCard, demoDeleteCreditCard,
   demoCreateCreditCardCharge, demoUpdateCreditCardCharge, demoDeleteCreditCardCharge,
   demoCreateCreditCardPayment, demoDeleteCreditCardPayment,
+  demoUpdateCaptureDraft, demoAddCaptureDraft, getDemoStore,
 } from "./demo-store";
 
 export function isDemoModeRoute(): boolean {
@@ -91,6 +94,7 @@ export async function updateAccount(
     color?: string | null;
     archived?: boolean;
     position?: number;
+    balance_details?: Account["balance_details"];
   }
 ) {
   if (isDemoModeRoute()) return demoUpdateAccount(id, updates);
@@ -1243,4 +1247,47 @@ export async function getNetWorthSnapshots(): Promise<NetWorthSnapshot[]> {
     .order("date", { ascending: true });
   if (error) return [] as NetWorthSnapshot[];
   return data as NetWorthSnapshot[];
+}
+
+/* ================================================================== */
+/*  Capture inbox                                                     */
+/* ================================================================== */
+
+export async function getCaptureDrafts(): Promise<CaptureDraft[]> {
+  if (isDemoModeRoute()) return getDemoStore().captureDrafts.filter((d) => d.status === "pending");
+  const { data, error } = await supabase
+    .from("money_capture_drafts")
+    .select("*")
+    .eq("status", "pending")
+    .order("created_at", { ascending: false });
+  if (error) throw error;
+  return data as CaptureDraft[];
+}
+
+/** Resolving a draft drops its excerpt; only the parsed fields are kept. */
+export async function resolveCaptureDraft(
+  id: string,
+  status: "confirmed" | "linked" | "dismissed",
+  transactionId: string | null,
+) {
+  const updates = { status, transaction_id: transactionId, excerpt: null, resolved_at: new Date().toISOString() };
+  if (isDemoModeRoute()) return demoUpdateCaptureDraft(id, updates);
+  const { error } = await supabase.from("money_capture_drafts").update(updates).eq("id", id);
+  if (error) throw error;
+}
+
+export async function captureText(text: string, source: string) {
+  if (isDemoModeRoute()) {
+    const d = parseCapture({ text, source }, new Intl.DateTimeFormat("en-CA", { timeZone: "America/Toronto" }).format(new Date()));
+    const item = demoAddCaptureDraft(d);
+    return { id: item.id, summary: "Added to inbox" };
+  }
+  const res = await fetch("/api/capture", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ text, source }),
+  });
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(body.error ?? "Could not capture");
+  return body as { id: string; summary: string; duplicate?: boolean };
 }

@@ -180,35 +180,10 @@ export function Modal({ open, onClose, title, children, className }: ModalProps)
 /* ------------------------------------------------------------------ */
 /*  Money formatter                                                   */
 /* ------------------------------------------------------------------ */
-export function formatMoney(amount: number, currency: CurrencyCode = "USD"): string {
-  return new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency,
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  }).format(Math.abs(amount) < 0.005 ? 0 : amount);
-}
+export { formatMoney, formatMoneyCompact } from "@/lib/money/format";
+export { formatMoney as formatMoneyExact } from "@/lib/money/format";
 
 export const HIDDEN_BALANCE = "••••••";
-
-export function formatMoneyExact(amount: number, currency: CurrencyCode = "USD"): string {
-  return new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency,
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  }).format(Math.abs(amount) < 0.005 ? 0 : amount);
-}
-
-export function formatMoneyCompact(amount: number, currency: CurrencyCode = "USD"): string {
-  return new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency,
-    notation: "compact",
-    compactDisplay: "short",
-    maximumFractionDigits: 1,
-  }).format(Math.abs(amount) < 0.005 ? 0 : amount);
-}
 
 /* ------------------------------------------------------------------ */
 /*  EST timezone helpers                                               */

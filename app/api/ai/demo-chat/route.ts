@@ -6,7 +6,7 @@ import { computeGoalProgress } from "@/lib/money/goal-allocation";
 import { getDemoMoneyData } from "../../../hooks/demo-data";
 import { checkDemoRateLimit } from "@/lib/money/demo-rate-limit";
 import type { CurrencyCode, RecurrenceFrequency } from "@/lib/money/database.types";
-import { computeNetWorthBase } from "@/lib/money/net-worth";
+import { computeInvestmentsBase, computeNetWorthBase } from "@/lib/money/net-worth";
 import { isIncludedInMonthlyTotals, monthlyAmount } from "@/lib/money/transaction-filters";
 import {
   subscriptionMonthlyEquivalent,
@@ -142,7 +142,7 @@ export async function POST(request: NextRequest) {
     const creditCardDebt = ccDetails.reduce((sum, card) => sum + card.balance, 0);
     const totalNetWorth = computeNetWorthBase({
       cashBase: cashNetWorth,
-      holdingsBase: portfolioValue,
+      holdingsBase: computeInvestmentsBase({ accounts, balances, holdings, quotes: stockQuotes, toBase }).totalBase,
       dividendsBase: totalDividends,
       creditCardDebtBase: creditCardDebt,
     });

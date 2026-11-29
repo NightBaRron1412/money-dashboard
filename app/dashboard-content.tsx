@@ -27,9 +27,10 @@ import {
   Repeat,
   Copy,
   X,
+  Inbox,
 } from "lucide-react";
 import Link from "next/link";
-import { getMonthRange, createTransaction, updateTransaction, createLinkedCreditCardCharge, computeCreditCardBalance } from "@/lib/money/queries";
+import { getCaptureDrafts, getMonthRange, createTransaction, updateTransaction, createLinkedCreditCardCharge, computeCreditCardBalance } from "@/lib/money/queries";
 import type { CurrencyCode, RecurrenceFrequency } from "@/lib/money/database.types";
 import { convertCurrency } from "@/lib/money/fx";
 import { getCurrentAvailableBalance, getInvestmentCash } from "@/lib/money/account-balances";
@@ -45,7 +46,7 @@ import { computeGoalProgress } from "@/lib/money/goal-allocation";
 import { detectSpendingAnomalies, forecastCashFlow, type CashFlowForecast } from "@/lib/money/forecasting";
 import { isIncludedInMonthlyTotals, monthlyAmount } from "@/lib/money/transaction-filters";
 import { TakeTourButton } from "./tour/take-tour-button";
-import { computeNetWorthBase } from "@/lib/money/net-worth";
+import { computeInvestmentsBase, computeNetWorthBase, isCashSymbol } from "@/lib/money/net-worth";
 
 const AI_INSIGHTS_CACHE_KEY = "money:ai-insights:v2";
 
@@ -280,16 +281,15 @@ export function DashboardContent({
     }
   }, [loading, error, settings?.rent_day, settings?.rent_reminder_days, settings?.bill_reminder_days, subscriptions]);
 
-  const portfolioPricesMissing = holdings.some(h => !["CASH", "CASHCAD"].includes(h.symbol.toUpperCase()) && !(stockQuotes[h.symbol.toUpperCase()]?.price > 0));
-  const portfolioMarketValueBase = holdings.reduce((sum, h) => {
-    const sym = h.symbol.toUpperCase();
-    const quote = stockQuotes[sym];
-    const rawCur = sym === "CASH" ? "USD" : sym === "CASHCAD" ? "CAD" : (quote?.currency ?? "USD");
-    const quoteCurrency: CurrencyCode =
-      rawCur === "CAD" || rawCur === "USD" || rawCur === "EGP" ? rawCur : "USD";
-    const price = sym === "CASH" || sym === "CASHCAD" ? 1 : (quote?.price ?? 0);
-    return sum + h.shares * convertCurrency(price, quoteCurrency, baseCurrency, fx);
-  }, 0);
+  const investments = computeInvestmentsBase({
+    accounts,
+    balances,
+    holdings,
+    quotes: stockQuotes,
+    toBase: (amount, from) => convertCurrency(amount, from, baseCurrency, fx),
+  });
+  const portfolioPricesMissing = investments.missingSymbols.length > 0;
+  const portfolioMarketValueBase = investments.totalBase;
 
   const totalDividendsBase = dividends
     .filter((d) => !d.reinvested)
@@ -298,12 +298,12 @@ export function DashboardContent({
       0
   );
 
-  const portfolioCostBase = holdings.reduce(
-    (s, h) => s + convertCurrency(h.cost_basis, h.cost_currency, baseCurrency, fx),
-    0
-  );
+  // Gains compare securities with their own cost; uninvested cash has no gain.
+  const portfolioCostBase = holdings
+    .filter((h) => !isCashSymbol(h.symbol))
+    .reduce((s, h) => s + convertCurrency(h.cost_basis, h.cost_currency, baseCurrency, fx), 0);
 
-  const portfolioGainBase = portfolioMarketValueBase - portfolioCostBase;
+  const portfolioGainBase = investments.securitiesBase - portfolioCostBase;
 
   const portfolioDayChangeBase = holdings.reduce((sum, h) => {
     const sym = h.symbol.toUpperCase();
@@ -340,6 +340,10 @@ export function DashboardContent({
 
   const today = nowEST();
   const balanceDate = todayEST();
+  const [inboxCount, setInboxCount] = useState(0);
+  useEffect(() => {
+    getCaptureDrafts().then((d) => setInboxCount(d.length)).catch(() => setInboxCount(0));
+  }, []);
   const { from, to } = getMonthRange(today);
   const monthlyTransactions = useMemo(
     () => transactions.filter(isIncludedInMonthlyTotals),
@@ -441,6 +445,15 @@ export function DashboardContent({
   const cashTotalBase = accounts
     .filter((a) => a.type === "checking")
     .reduce((sum, a) => sum + convertCurrency(balances[a.id] || 0, a.currency, baseCurrency, fx), 0);
+
+  // "How much can I spend": a bank's dated available balance wins over the posted ledger.
+  const spendableBase = accounts
+    .filter((a) => a.type === "checking" && !a.archived)
+    .reduce((sum, a) => {
+      const posted = balances[a.id] || 0;
+      const spendable = getCurrentAvailableBalance(a, posted, balanceDate) ?? posted;
+      return sum + convertCurrency(spendable, a.currency, baseCurrency, fx);
+    }, 0);
 
   // Credit card debt is a liability — subtract it from net worth.
   const ccDebtBase = creditCards.reduce(
@@ -691,9 +704,12 @@ export function DashboardContent({
             <div className="flex min-h-[250px] flex-col justify-between rounded-[1.75rem] border border-border-subtle bg-bg-elevated p-6 text-text-primary sm:p-8">
               <div>
                 <p className="text-xs font-semibold uppercase tracking-[0.14em] text-text-secondary">Total net worth</p>
-                <p className="mt-4 break-words text-4xl font-semibold leading-none tracking-[-0.065em] sm:text-5xl lg:text-6xl">
-                  {m(netWorthBase)}
+                <p className="mt-4 break-words text-4xl font-semibold leading-none tracking-[-0.065em] tabular-nums sm:text-5xl lg:text-6xl">
+                  {portfolioPricesMissing && showBalances ? "≈ " : ""}{m(netWorthBase)}
                 </p>
+                {portfolioPricesMissing && (
+                  <p className="mt-3 text-xs money-status-warning">Excludes {investments.missingSymbols.join(", ")} until a price is available.</p>
+                )}
               </div>
               <div className="mt-10 flex flex-wrap items-center gap-3 text-xs font-semibold">
                 <Link href={`${appBase}/reports` as any} className="rounded-full border border-border-subtle bg-[var(--card-bg)] px-4 py-2 text-text-primary transition hover:-translate-y-0.5">
@@ -706,15 +722,19 @@ export function DashboardContent({
             <div className="money-hero-accounts grid grid-cols-2 gap-3 lg:grid-cols-1">
               <Link href={`${appBase}/accounts` as any} className="money-interactive-surface flex min-h-[116px] items-center justify-between rounded-[1.5rem] bg-bg-elevated p-5">
                 <div>
-                  <p className="text-xs font-semibold uppercase tracking-[0.1em] text-text-secondary">Available cash</p>
-                  <p className="mt-2 text-2xl font-semibold tracking-[-0.04em] text-text-primary">{m(cashTotalBase)}</p>
+                  <p className="text-xs font-semibold uppercase tracking-[0.1em] text-text-secondary">Available to spend</p>
+                  <p className="mt-2 text-2xl font-semibold tracking-[-0.04em] text-text-primary tabular-nums">{m(spendableBase)}</p>
+                  {showBalances && Math.abs(spendableBase - cashTotalBase) >= 0.01 && (
+                    <p className="mt-1 text-[11px] text-text-secondary tabular-nums">Posted {formatMoney(cashTotalBase, baseCurrency)}</p>
+                  )}
                 </div>
                 <span className="flex h-11 w-11 items-center justify-center rounded-full bg-[var(--card-bg)] text-accent-purple"><Wallet className="h-5 w-5" /></span>
               </Link>
               <Link href={`${appBase}/stocks` as any} className="money-interactive-surface flex min-h-[116px] items-center justify-between rounded-[1.5rem] bg-bg-elevated p-5">
                 <div>
                   <p className="text-xs font-semibold uppercase tracking-[0.1em] text-text-secondary">Investments</p>
-                  <p className="mt-2 text-2xl font-semibold tracking-[-0.04em] text-text-primary">{m(portfolioMarketValueBase)}</p>
+                  <p className="mt-2 text-2xl font-semibold tracking-[-0.04em] text-text-primary tabular-nums">{portfolioPricesMissing ? "Awaiting prices" : m(portfolioMarketValueBase)}</p>
+                  <p className="mt-1 text-[11px] text-text-secondary">Market value + uninvested cash</p>
                 </div>
                 <span className="flex h-11 w-11 items-center justify-center rounded-full bg-[var(--card-bg)] text-accent-purple"><TrendingUp className="h-5 w-5" /></span>
               </Link>
@@ -744,6 +764,21 @@ export function DashboardContent({
               </div>
             </div>
           </div>
+
+          {(inboxCount > 0 || portfolioPricesMissing) && (
+            <nav aria-label="Needs attention" className="mt-4 flex flex-wrap gap-2">
+              {inboxCount > 0 && (
+                <Link href={`${appBase}/inbox` as any} className="inline-flex min-h-9 items-center gap-2 rounded-full bg-text-primary px-3.5 text-xs font-semibold text-bg-main">
+                  <Inbox className="h-3.5 w-3.5" aria-hidden /> {inboxCount} to review in Inbox
+                </Link>
+              )}
+              {portfolioPricesMissing && (
+                <Link href={`${appBase}/stocks` as any} className="inline-flex min-h-9 items-center gap-2 rounded-full border border-border-subtle bg-[var(--card-bg)] px-3.5 text-xs font-semibold text-text-primary">
+                  <AlertTriangle className="h-3.5 w-3.5 money-status-warning" aria-hidden /> Missing price: {investments.missingSymbols.join(", ")}
+                </Link>
+              )}
+            </nav>
+          )}
 
           <div className="mt-4 flex flex-wrap gap-2">
               {timelineChips.map((chip, index) => (

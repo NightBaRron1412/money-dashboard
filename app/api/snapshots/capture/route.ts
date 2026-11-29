@@ -8,7 +8,7 @@ import { OWNER_ID } from "@/lib/money/constants";
 import { computeAccountBalance } from "@/lib/money/queries";
 import { getServerFxRates, convertToBase, getStockQuotes } from "@/lib/money/server-fx";
 import type { CurrencyCode } from "@/lib/money/database.types";
-import { computeNetWorthBase } from "@/lib/money/net-worth";
+import { computeInvestmentsBase, computeNetWorthBase } from "@/lib/money/net-worth";
 
 /**
  * GET or POST /api/snapshots/capture
@@ -48,47 +48,27 @@ async function capture(req: Request) {
     const base: CurrencyCode = (settingsRes.data?.base_currency as CurrencyCode) ?? "CAD";
     const toBase = (amount: number, from: CurrencyCode) => convertToBase(amount, from, base, fx);
 
-    // Cash component — same as dashboard's cashTotalBase (checking accounts only)
+    // Spendable cash: bank (checking) accounts only. Broker cash is part of investments.
+    const balances: Record<string, number> = {};
     let cashBase = 0;
     for (const acct of accounts) {
-      if (acct.type !== "checking") continue;
-      const bal = computeAccountBalance(acct.id, allTxs, acct.starting_balance ?? 0, allPayments);
-      cashBase += toBase(bal, acct.currency);
+      balances[acct.id] = computeAccountBalance(acct.id, allTxs, acct.starting_balance ?? 0, allPayments);
+      if (acct.type === "checking") cashBase += toBase(balances[acct.id], acct.currency);
     }
 
-    // Holdings market value
     const symbols = [...new Set(holdings.map((h) => h.symbol))];
     const quotes = await getStockQuotes(symbols);
+    const investments = computeInvestmentsBase({ accounts, balances, holdings, quotes, toBase });
 
-    // Guard: if any real (non-cash) holding is missing a usable price, the
-    // quote provider failed for it. Writing the snapshot anyway would record
-    // a garbage (too-low) net worth and corrupt the chart. Bail instead —
-    // the next cron run or dashboard load will retry with good quotes.
-    const missingQuotes = holdings
-      .filter((h) => {
-        const sym = h.symbol.toUpperCase();
-        if (sym === "CASH" || sym === "CASHCAD") return false;
-        const price = quotes[sym]?.price;
-        return h.shares > 0 && (!price || price <= 0);
-      })
-      .map((h) => h.symbol);
-    if (missingQuotes.length > 0) {
+    // Guard: a missing price means the provider failed; writing anyway would
+    // record a too-low net worth. The next cron run or dashboard load retries.
+    if (investments.missingSymbols.length > 0) {
       return NextResponse.json(
-        { ok: false, skipped: true, reason: "missing_quotes", symbols: missingQuotes },
+        { ok: false, skipped: true, reason: "missing_quotes", symbols: investments.missingSymbols },
         { status: 200 }
       );
     }
-
-    let holdingsBase = 0;
-    for (const h of holdings) {
-      const sym = h.symbol.toUpperCase();
-      const quote = quotes[sym];
-      const rawCur = sym === "CASH" ? "USD" : sym === "CASHCAD" ? "CAD" : (quote?.currency ?? "USD");
-      const quoteCurrency: CurrencyCode =
-        rawCur === "CAD" || rawCur === "USD" || rawCur === "EGP" ? rawCur : "USD";
-      const price = sym === "CASH" || sym === "CASHCAD" ? 1 : (quote?.price ?? 0);
-      holdingsBase += h.shares * toBase(price, quoteCurrency);
-    }
+    const holdingsBase = investments.totalBase;
 
     // Non-reinvested dividends
     const dividendsBase = dividends

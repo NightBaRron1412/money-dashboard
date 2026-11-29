@@ -103,8 +103,7 @@ a,
 input,
 textarea,
 select,
-.section-card,
-.glass-panel {
+.section-card {
   transition:
     background-color 180ms ease,
     color 180ms ease,
@@ -151,23 +150,11 @@ button,
   border-radius: 999px;
 }
 
-.animate-noise {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.65' numOctaves='5' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.12'/%3E%3C/svg%3E");
-}
-
 .section-card {
   border: 1px solid var(--border-subtle);
   background: var(--panel-bg);
   border-radius: 1.75rem;
   box-shadow: var(--card-shadow);
-}
-
-.glass-panel {
-  border: 1px solid var(--border-subtle);
-  background: var(--glass-bg);
-  border-radius: 1.75rem;
-  box-shadow: var(--card-shadow);
-  backdrop-filter: blur(calc(var(--glass-blur) * 0.75));
 }
 
 .money-surface {
@@ -605,41 +592,12 @@ input[type="date"]::-webkit-calendar-picker-indicator {
     0 0 20px color-mix(in srgb, var(--accent-purple) 20%, transparent);
 }
 
-.loading-terminal {
-  box-shadow:
-    0 0 0 1px rgba(255, 255, 255, 0.03),
-    0 30px 100px -16px rgba(0, 0, 0, 0.75),
-    0 0 60px -24px rgba(49, 112, 142, 0.2);
-}
-
-/* ─── Interactive terminal cursor ─── */
-.terminal-cursor {
-  animation: terminalBlink 1s steps(1) infinite;
-}
-
-@keyframes terminalBlink {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0; }
-}
-
-/* ─── Spotify marquee scroll ─── */
-.animate-marquee {
-  display: inline-block;
-  animation: marquee 8s linear infinite;
-  animation-delay: 2s;
-}
-
-@keyframes marquee {
-  0%, 15% { transform: translateX(0); }
-  50%, 65% { transform: translateX(calc(-100% + 150px)); }
-  100% { transform: translateX(0); }
-}
 
 
 /* Money workspace: readable data, restrained surfaces, and deliberate interaction. */
 .money-content { animation: money-enter 220ms ease-out; }
 .money-content :is(h1,h2,h3) { text-wrap: balance; }
-.money-content :is(td, .money-stat) { font-variant-numeric: tabular-nums; }
+.money-content, [role=dialog] { font-variant-numeric: tabular-nums; }
 .money-page-header h1 { font-size: clamp(1.9rem, 3vw, 2.6rem); letter-spacing: -.045em; }
 .money-page-header p { max-width: 42rem; line-height: 1.65; }
 .money-stat > div > div > p:first-child { text-transform: none; letter-spacing: 0; font-size: .8rem; font-weight: 500; }
@@ -762,3 +720,11 @@ input[type="date"]::-webkit-calendar-picker-indicator {
  .money-subscription-list [data-field=date] { text-align: left; }
  .money-ledger-list [data-field=merchant] .truncate { white-space: normal; }
 }
+
+/* Shared form controls for new surfaces (inbox, balance details). */
+.money-label { display: block; margin-bottom: 6px; font-size: 12px; font-weight: 500; color: var(--text-secondary); }
+.money-input { display: block; min-height: 44px; border: 1px solid var(--border-subtle); border-radius: 12px; background: var(--bg-elevated); color: var(--text-primary); padding: 10px 13px; font-size: 14px; outline: none; }
+.money-input:not(.w-auto) { width: 100%; }
+.money-input:focus { border-color: var(--accent-blue); }
+.money-input[inputmode=decimal], .money-content dd { font-variant-numeric: tabular-nums; }
+@media (max-width: 639px) { .money-input { font-size: 16px; } }

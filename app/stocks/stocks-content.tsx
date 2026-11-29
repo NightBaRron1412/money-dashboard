@@ -6,6 +6,8 @@ import { useMoneyData } from "../hooks/use-money-data";
 import { useMoneyFx } from "../hooks/use-money-fx";
 import { useBalanceVisibility } from "../balance-visibility-provider";
 import { convertCurrency } from "@/lib/money/fx";
+import { computeInvestmentsBase } from "@/lib/money/net-worth";
+import { BrokerageSummary } from "./brokerage-summary";
 import {
   PageHeader,
   Modal,
@@ -61,6 +63,7 @@ interface Quote {
   changePercent: number;
   name: string;
   currency: string;
+  asOf?: string | null;
 }
 
 const COLORS = [
@@ -79,7 +82,7 @@ const CHART_CURSOR = "var(--bg-elevated)";
 /*  Component                                                         */
 /* ------------------------------------------------------------------ */
 export function StocksContent() {
-  const { accounts, holdings, dividends, loading, refresh } = useMoneyData();
+  const { accounts, balances, holdings, dividends, loading, refresh } = useMoneyData();
   const { fx, ready: fxReady } = useMoneyFx();
   const { showBalances } = useBalanceVisibility();
 
@@ -269,9 +272,14 @@ export function StocksContent() {
     });
   }, [holdings, quotes, currency, fx]);
 
-  const totalMarketValue = holdingsWithPrices.reduce(
-    (s, h) => s + h.marketValue, 0
-  );
+  // Same rule as net worth: securities plus each broker's uninvested cash, once.
+  const totalMarketValue = computeInvestmentsBase({
+    accounts,
+    balances,
+    holdings,
+    quotes,
+    toBase: (amount, from) => convertCurrency(amount, from, currency, fx),
+  }).totalBase;
   const totalCostBasis = holdingsWithPrices.reduce(
     (s, h) => s + h.costInCurrency, 0
   );
@@ -600,8 +608,8 @@ export function StocksContent() {
     <>
       <div data-tour="stocks-header">
       <PageHeader
-        title="Stocks & Holdings"
-        description="Track your investment portfolio"
+        title="Investments"
+        description="Each brokerage in its own currency; totals in the currency you pick."
         action={
           <div className="flex items-center gap-2">
             <div className="inline-flex rounded-xl border border-border-subtle overflow-hidden text-xs font-medium">
@@ -656,10 +664,19 @@ export function StocksContent() {
         </div>
       )}
 
+      <BrokerageSummary
+        accounts={accounts}
+        balances={balances}
+        holdings={holdings}
+        quotes={quotes}
+        fx={fx}
+        showBalances={showBalances}
+      />
+
       {/* Summary stats */}
       <div data-tour="stocks-holdings" className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard
-          title={`Portfolio Value (${currency})`}
+          title={`Portfolio incl. cash (${currency})`}
           value={missingPrices ? "Unavailable" : m(totalMarketValue)}
           subtitle={currency === "CAD" && fx.USDCAD !== 1 ? `1 USD = ${fx.USDCAD.toFixed(4)} CAD` : undefined}
           icon={<DollarSign className="h-5 w-5" />}
@@ -859,7 +876,7 @@ export function StocksContent() {
           {investingAccounts.map((acct) => {
             const acctHoldings = byAccount[acct.id];
             if (!acctHoldings || acctHoldings.length === 0) return null;
-            const tableCurrency = acct.currency === "EGP" ? "EGP" : currency;
+            const tableCurrency = acct.currency;
             const tableMoney = (value: number) =>
               formatMoney(convertCurrency(value, currency, tableCurrency, fx), tableCurrency);
             const sortedHoldings = [...acctHoldings].sort((a, b) => {

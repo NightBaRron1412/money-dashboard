@@ -1,360 +1,237 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import toast from "react-hot-toast";
+import { AlertTriangle, CheckCircle2, Inbox, Loader2, Scale, Trash2 } from "lucide-react";
+import type { CaptureDraft, CurrencyCode, Transaction } from "@/lib/money/database.types";
+import { createTransaction, deleteTransaction, getCaptureDrafts } from "@/lib/money/queries";
+import { effectOn, explainDifference } from "@/lib/money/reconcile";
+import { getCurrentAvailableBalance } from "@/lib/money/account-balances";
 import { useMoneyData } from "../hooks/use-money-data";
-import { PageHeader, formatMoney, HIDDEN_BALANCE } from "../components/money-ui";
 import { useBalanceVisibility } from "../balance-visibility-provider";
-import {
-  Loader2,
-  Scale,
-  Trash2,
-  Merge,
-  CheckCircle,
-  AlertTriangle,
-} from "lucide-react";
-import type { CurrencyCode, DuplicateCandidate } from "@/lib/money/database.types";
+import { formatMoney, HIDDEN_BALANCE, PageHeader, todayEST } from "../components/money-ui";
 
-interface ReconcileResult {
-  session: { id: string };
-  computed_balance: number;
-  delta: number | null;
-}
+const REASONS = ["Bank fee", "Interest earned", "Unrecorded cash", "FX or rounding", "Opening balance fix", "Other"];
 
 export function ReconcileContent() {
-  const { accounts, loading } = useMoneyData();
+  const pathname = usePathname();
+  const base = pathname.startsWith("/demo") ? "/demo" : "";
+  const { accounts, transactions, creditCardPayments, balances, loading, refresh } = useMoneyData();
   const { showBalances } = useBalanceVisibility();
+  const today = todayEST();
 
-  const [selectedAccount, setSelectedAccount] = useState("");
-  const [dateFrom, setDateFrom] = useState(() => {
-    const d = new Date();
-    d.setDate(d.getDate() - 30);
-    return d.toISOString().split("T")[0];
-  });
-  const [dateTo, setDateTo] = useState(() => new Date().toISOString().split("T")[0]);
-  const [expectedBalance, setExpectedBalance] = useState("");
-  const [running, setRunning] = useState(false);
-  const [result, setResult] = useState<ReconcileResult | null>(null);
-  const [duplicates, setDuplicates] = useState<DuplicateCandidate[]>([]);
-  const [searched, setSearched] = useState(false);
-  const [actionMsg, setActionMsg] = useState("");
+  const [accountId, setAccountId] = useState("");
+  const [statementDate, setStatementDate] = useState(today);
+  const [statementBalance, setStatementBalance] = useState("");
+  const [drafts, setDrafts] = useState<CaptureDraft[]>([]);
+  const [reason, setReason] = useState("");
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState("");
+  const [confirmDelete, setConfirmDelete] = useState("");
 
-  const acct = accounts.find((a) => a.id === selectedAccount);
+  useEffect(() => { getCaptureDrafts().then(setDrafts).catch(() => setDrafts([])); }, []);
+
+  const acct = accounts.find((a) => a.id === accountId);
   const currency: CurrencyCode = acct?.currency ?? "CAD";
   const m = (v: number) => (showBalances ? formatMoney(v, currency) : HIDDEN_BALANCE);
+  const statement = statementBalance.trim() === "" ? null : Number(statementBalance);
+  const valid = !!acct && statement !== null && Number.isFinite(statement);
 
-  const handleReconcile = async () => {
-    if (!selectedAccount) return;
-    setRunning(true);
-    setResult(null);
-    setDuplicates([]);
-    setSearched(false);
-    setActionMsg("");
+  const result = useMemo(() => valid && acct ? explainDifference({
+    accountId: acct.id,
+    startingBalance: acct.starting_balance ?? 0,
+    statementDate,
+    statementBalance: statement!,
+    transactions,
+    payments: creditCardPayments,
+  }) : null, [valid, acct, statementDate, statement, transactions, creditCardPayments]);
 
+  // Inbox drafts are alerts not yet in the ledger: the usual source of a missing entry.
+  const draftCandidates = result && result.difference !== 0
+    ? drafts.filter((d) => d.amount !== null && (d.currency === null || d.currency === currency) && d.occurred_on <= statementDate &&
+        Math.abs(Math.abs(result.difference) - d.amount) < 0.005)
+    : [];
+  const available = acct ? getCurrentAvailableBalance(acct, balances[acct.id] ?? 0, today) : null;
+
+  const describe = (t: Transaction) => `${t.date} · ${t.merchant ?? t.notes ?? t.category ?? t.type}`;
+
+  const remove = async (t: Transaction) => {
+    if (confirmDelete !== t.id) { setConfirmDelete(t.id); return; }
+    setBusy(t.id);
     try {
-      const [sessionRes, dupsRes] = await Promise.all([
-        fetch("/api/reconcile", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            account_id: selectedAccount,
-            date_from: dateFrom || null,
-            date_to: dateTo || null,
-            expected_balance: expectedBalance ? parseFloat(expectedBalance) : null,
-          }),
-        }),
-        fetch(
-          `/api/duplicates?${new URLSearchParams({
-            account_id: selectedAccount,
-            ...(dateFrom ? { date_from: dateFrom } : {}),
-            ...(dateTo ? { date_to: dateTo } : {}),
-          })}`
-        ),
-      ]);
-
-      const sessionData = await sessionRes.json();
-      if (!sessionRes.ok) throw new Error(sessionData.error);
-      setResult(sessionData);
-
-      const dupsData = await dupsRes.json();
-      if (dupsRes.ok) {
-        setDuplicates(dupsData.duplicates || []);
-      }
-
-      setSearched(true);
-    } catch (err: unknown) {
-      setActionMsg(err instanceof Error ? err.message : "Reconciliation failed");
-      setSearched(true);
+      await deleteTransaction(t.id);
+      await refresh();
+      toast.success("Duplicate removed");
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Could not delete");
     } finally {
-      setRunning(false);
+      setBusy(""); setConfirmDelete("");
     }
   };
 
-  const [dupActionRunning, setDupActionRunning] = useState(false);
-
-  const handleDupAction = async (
-    actionType: "merge" | "delete" | "keep_both",
-    txIds: string[]
-  ) => {
-    if (!result?.session?.id || dupActionRunning) return;
-    setDupActionRunning(true);
-    setActionMsg("");
+  const adjust = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!acct || !result || !reason) return;
+    const d = result.difference;
+    setBusy("adjust");
     try {
-      const res = await fetch("/api/reconcile/action", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          session_id: result.session.id,
-          action_type: actionType,
-          tx_ids: txIds,
-          keep_id: actionType === "merge" ? txIds[0] : undefined,
-          payload_json: { tx_ids: txIds },
-        }),
+      await createTransaction({
+        type: "correction",
+        date: statementDate,
+        amount: Math.abs(d),
+        currency: acct.currency,
+        category: "Reconciliation",
+        account_id: null,
+        from_account_id: d < 0 ? acct.id : null,
+        to_account_id: d > 0 ? acct.id : null,
+        merchant: null,
+        notes: `Reconciled to statement ${statementDate} (${formatMoney(statement!, acct.currency)}): ${reason}${note.trim() ? ` — ${note.trim()}` : ""}`,
+        is_recurring: false,
+        recurrence: null,
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error);
-
-      if (actionType === "delete" || actionType === "merge") {
-        setDuplicates((prev) =>
-          prev.filter(
-            (d) => !txIds.includes(d.tx_a_id) && !txIds.includes(d.tx_b_id)
-          )
-        );
-      } else {
-        setDuplicates((prev) =>
-          prev.filter(
-            (d) => !(d.tx_a_id === txIds[0] && d.tx_b_id === txIds[1])
-          )
-        );
-      }
-
-      setActionMsg(`Action "${actionType}" applied successfully.`);
-    } catch (err: unknown) {
-      setActionMsg(err instanceof Error ? err.message : "Action failed");
+      await refresh();
+      setReason(""); setNote("");
+      toast.success("Adjustment recorded");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not record adjustment");
     } finally {
-      setDupActionRunning(false);
+      setBusy("");
     }
   };
 
   if (loading) {
-    return (
-      <div className="flex min-h-[60vh] items-center justify-center">
-        <Loader2 className="h-8 w-8 animate-spin text-accent-purple" />
-      </div>
-    );
+    return <div className="flex min-h-[60vh] items-center justify-center"><Loader2 className="h-6 w-6 animate-spin text-text-secondary" aria-label="Loading" /></div>;
   }
 
+  const balanced = result && Math.round(result.difference * 100) === 0;
+
   return (
-    <>
-      <PageHeader
-        title="Reconciliation"
-        description="Compare balances and detect duplicate transactions"
-      />
+    <div className="mx-auto max-w-3xl">
+      <PageHeader title="Reconcile" description="Enter the balance on your statement or bank app. We'll find the exact difference and what probably caused it before anything changes." />
 
-      <div className="space-y-6">
-        <section className="rounded-2xl border border-border-subtle bg-bg-secondary p-6">
-          <h2 className="mb-4 flex items-center gap-2 text-base font-semibold text-text-primary">
-            <Scale className="h-4 w-4 text-accent-purple" />
-            Reconcile Account
-          </h2>
-
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <div>
-              <label className="mb-1 block text-xs font-medium text-text-secondary" htmlFor="reconcile-field-1">
-                Account
-              </label>
-              <select
-                value={selectedAccount}
-                onChange={(e) => {
-                  setSelectedAccount(e.target.value);
-                  setResult(null);
-                  setDuplicates([]);
-                  setSearched(false);
-                }}
-                className="w-full rounded-xl border border-border-subtle bg-bg-elevated px-4 py-2.5 text-sm text-text-primary outline-none focus:border-accent-purple" id="reconcile-field-1"
-              >
-                <option value="">Select account...</option>
-                {accounts.map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {a.name} ({a.currency})
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label className="mb-1 block text-xs font-medium text-text-secondary" htmlFor="reconcile-field-2">
-                From
-              </label>
-              <input
-                type="date"
-                value={dateFrom}
-                onChange={(e) => setDateFrom(e.target.value)}
-                className="w-full rounded-xl border border-border-subtle bg-bg-elevated px-4 py-2.5 text-sm text-text-primary outline-none focus:border-accent-purple" id="reconcile-field-2"
-              />
-            </div>
-            <div>
-              <label className="mb-1 block text-xs font-medium text-text-secondary" htmlFor="reconcile-field-3">
-                To
-              </label>
-              <input
-                type="date"
-                value={dateTo}
-                onChange={(e) => setDateTo(e.target.value)}
-                className="w-full rounded-xl border border-border-subtle bg-bg-elevated px-4 py-2.5 text-sm text-text-primary outline-none focus:border-accent-purple" id="reconcile-field-3"
-              />
-            </div>
-            <div>
-              <label className="mb-1 block text-xs font-medium text-text-secondary" htmlFor="reconcile-field-4">
-                Expected Balance (optional)
-              </label>
-              <input
-                type="number"
-                step="0.01"
-                value={expectedBalance}
-                onChange={(e) => setExpectedBalance(e.target.value)}
-                placeholder="From bank statement"
-                className="w-full rounded-xl border border-border-subtle bg-bg-elevated px-4 py-2.5 text-sm text-text-primary outline-none focus:border-accent-purple" id="reconcile-field-4"
-              />
-            </div>
+      <section className="money-surface p-4 sm:p-5" aria-label="Statement">
+        <div className="grid gap-3 sm:grid-cols-3">
+          <div>
+            <label className="money-label" htmlFor="rec-account">Account</label>
+            <select id="rec-account" className="money-input" value={accountId} onChange={(e) => setAccountId(e.target.value)}>
+              <option value="">Choose…</option>
+              {accounts.filter((a) => !a.archived).map((a) => <option key={a.id} value={a.id}>{a.name} · {a.currency}</option>)}
+            </select>
           </div>
-
-          <div className="mt-4">
-            <button
-              onClick={handleReconcile}
-              disabled={!selectedAccount || running}
-              className="inline-flex items-center gap-2 rounded-xl bg-accent-purple px-4 py-2 text-sm font-medium text-white shadow-glow transition hover:-translate-y-0.5 disabled:opacity-50"
-            >
-              {running ? <Loader2 className="h-4 w-4 animate-spin" /> : <Scale className="h-4 w-4" />}
-              Reconcile & Find Duplicates
-            </button>
+          <div>
+            <label className="money-label" htmlFor="rec-date">Statement date</label>
+            <input id="rec-date" type="date" className="money-input" value={statementDate} max={today} onChange={(e) => setStatementDate(e.target.value)} />
           </div>
-        </section>
-
-        {result && (
-          <section className="rounded-2xl border border-border-subtle bg-bg-secondary p-6">
-            <h3 className="mb-3 text-sm font-semibold text-text-primary">
-              Balance Check
-            </h3>
-            <div className="grid gap-4 sm:grid-cols-3">
-              <div className="rounded-xl border border-border-subtle bg-bg-elevated p-4">
-                <p className="text-xs text-text-secondary">Computed Balance</p>
-                <p className="mt-1 text-lg font-bold text-text-primary">
-                  {m(result.computed_balance)}
-                </p>
-              </div>
-              {result.delta !== null && (
-                <>
-                  <div className="rounded-xl border border-border-subtle bg-bg-elevated p-4">
-                    <p className="text-xs text-text-secondary">Expected Balance</p>
-                    <p className="mt-1 text-lg font-bold text-text-primary">
-                      {m(parseFloat(expectedBalance))}
-                    </p>
-                  </div>
-                  <div
-                    className={`rounded-xl border p-4 ${
-                      Math.abs(result.delta) < 0.01
-                        ? "border-emerald-500/30 bg-emerald-500/5"
-                        : "border-yellow-500/30 bg-yellow-500/5"
-                    }`}
-                  >
-                    <p className="text-xs text-text-secondary">Delta</p>
-                    <p
-                      className={`mt-1 text-lg font-bold ${
-                        Math.abs(result.delta) < 0.01
-                          ? "text-emerald-400"
-                          : "text-yellow-400"
-                      }`}
-                    >
-                      {Math.abs(result.delta) < 0.01 ? (
-                        <span className="flex items-center gap-1">
-                          <CheckCircle className="h-4 w-4" /> Balanced
-                        </span>
-                      ) : (
-                        <span className="flex items-center gap-1">
-                          <AlertTriangle className="h-4 w-4" /> {m(result.delta)}
-                        </span>
-                      )}
-                    </p>
-                  </div>
-                </>
-              )}
-            </div>
-          </section>
-        )}
-
-        {actionMsg && (
-          <div className="rounded-xl border border-accent-blue/30 bg-accent-blue/5 px-4 py-3 text-sm text-accent-blue">
-            {actionMsg}
+          <div>
+            <label className="money-label" htmlFor="rec-balance">Statement balance{acct ? ` (${acct.currency})` : ""}</label>
+            <input id="rec-balance" inputMode="decimal" className="money-input" value={statementBalance} onChange={(e) => setStatementBalance(e.target.value)} placeholder="0.00" />
           </div>
-        )}
-
-        {duplicates.length > 0 && (
-          <section className="rounded-2xl border border-border-subtle bg-bg-secondary p-6">
-            <h3 className="mb-3 text-sm font-semibold text-text-primary">
-              Potential Duplicates ({duplicates.length})
-            </h3>
-            <div className="space-y-3">
-              {duplicates.map((dup, i) => (
-                <div
-                  key={i}
-                  className="rounded-xl border border-border-subtle bg-bg-elevated p-4"
-                >
-                  <div className="flex flex-wrap items-start justify-between gap-2">
-                    <div className="space-y-1 text-xs">
-                      <p className="font-medium text-text-primary">
-                        Amount: {m(dup.amount)} &middot; Score: {dup.score}/100
-                      </p>
-                      <p className="text-text-secondary">
-                        A: {dup.date_a} &mdash; {dup.merchant_a || "(no merchant)"}
-                      </p>
-                      <p className="text-text-secondary">
-                        B: {dup.date_b} &mdash; {dup.merchant_b || "(no merchant)"}
-                      </p>
-                    </div>
-                    <div className="flex gap-2">
-                      <button
-                        onClick={() =>
-                          handleDupAction("merge", [dup.tx_a_id, dup.tx_b_id])
-                        }
-                        disabled={dupActionRunning}
-                        className="inline-flex items-center gap-1 rounded-lg bg-accent-purple/10 px-2.5 py-1.5 text-xs font-medium text-accent-purple transition hover:bg-accent-purple/20 disabled:opacity-50"
-                        title="Keep first, delete second"
-                      >
-                        <Merge className="h-3 w-3" /> Merge
-                      </button>
-                      <button
-                        onClick={() =>
-                          handleDupAction("delete", [dup.tx_b_id])
-                        }
-                        disabled={dupActionRunning}
-                        className="inline-flex items-center gap-1 rounded-lg bg-red-500/10 px-2.5 py-1.5 text-xs font-medium text-red-400 transition hover:bg-red-500/20 disabled:opacity-50"
-                        title="Delete duplicate B"
-                      >
-                        <Trash2 className="h-3 w-3" /> Delete B
-                      </button>
-                      <button
-                        onClick={() =>
-                          handleDupAction("keep_both", [dup.tx_a_id, dup.tx_b_id])
-                        }
-                        disabled={dupActionRunning}
-                        className="inline-flex items-center gap-1 rounded-lg border border-border-subtle px-2.5 py-1.5 text-xs font-medium text-text-secondary transition hover:bg-bg-secondary disabled:opacity-50"
-                        title="Keep both"
-                      >
-                        <CheckCircle className="h-3 w-3" /> Keep Both
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </section>
-        )}
-
-        {duplicates.length === 0 && !running && searched && (
-          <p className="text-sm text-text-secondary">
-            No duplicate transactions found for the selected range.
+        </div>
+        {acct && available !== null && (
+          <p className="mt-2 text-xs text-text-secondary">
+            Today&apos;s available balance (recorded {acct.balance_details?.available?.date}) is {m(available)}. Use the <em>posted</em> or statement figure here; pending items are what separate the two.
           </p>
         )}
-      </div>
-    </>
+      </section>
+
+      {result && (
+        <>
+          <section className="money-surface mt-4 p-4 sm:p-5" aria-live="polite" aria-label="Difference">
+            <dl className="grid grid-cols-3 gap-2 text-center">
+              <div><dt className="text-xs text-text-secondary">Statement</dt><dd className="mt-1 font-semibold text-text-primary">{m(statement!)}</dd></div>
+              <div><dt className="text-xs text-text-secondary">Dashboard on {statementDate}</dt><dd className="mt-1 font-semibold text-text-primary">{m(result.ledgerBalance)}</dd></div>
+              <div><dt className="text-xs text-text-secondary">Difference</dt><dd className={`mt-1 text-lg font-semibold ${balanced ? "money-status-positive" : "money-status-warning"}`}>{balanced ? "None" : `${result.difference > 0 ? "+" : ""}${m(result.difference)}`}</dd></div>
+            </dl>
+            {balanced ? (
+              <p className="mt-4 flex items-center justify-center gap-2 text-sm money-status-positive"><CheckCircle2 className="h-4 w-4" aria-hidden /> Balanced. Nothing to change.</p>
+            ) : (
+              <p className="mt-4 text-center text-xs text-text-secondary">
+                {result.difference > 0 ? "The bank shows more than the dashboard." : "The dashboard shows more than the bank."}{" "}
+                {result.laterEntries.length > 0 && `${result.laterEntries.length} entr${result.laterEntries.length === 1 ? "y is" : "ies are"} dated after the statement and not included.`}
+              </p>
+            )}
+          </section>
+
+          {!balanced && (result.likelyCauses.length > 0 || draftCandidates.length > 0) && (
+            <section className="money-surface mt-4 p-4 sm:p-5" aria-labelledby="rec-causes">
+              <h2 id="rec-causes" className="text-sm font-semibold text-text-primary">Likely causes</h2>
+              <ul className="mt-3 space-y-2">
+                {result.likelyCauses.map(({ tx, why }) => (
+                  <li key={tx.id} className="flex items-start gap-3 rounded-xl bg-bg-elevated p-3 text-sm">
+                    <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 money-status-warning" aria-hidden />
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-text-primary">{describe(tx)} · <span className="tabular-nums">{m(effectOn(acct!.id, tx))}</span></p>
+                      <p className="text-xs text-text-secondary">{why}. If it&apos;s pending, leave it; the difference clears when it posts.</p>
+                    </div>
+                  </li>
+                ))}
+                {draftCandidates.map((d) => (
+                  <li key={d.id} className="flex items-start gap-3 rounded-xl bg-bg-elevated p-3 text-sm">
+                    <Inbox className="mt-0.5 h-4 w-4 shrink-0 text-text-secondary" aria-hidden />
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-text-primary">Inbox draft: {d.merchant ?? d.source_label ?? d.source} · {d.occurred_on}</p>
+                      <p className="text-xs text-text-secondary">Matches the difference and isn&apos;t in the ledger yet. <Link className="text-accent-blue underline" href={`${base}/inbox` as never}>Review in Inbox</Link></p>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          {result.duplicates.length > 0 && (
+            <section className="money-surface mt-4 p-4 sm:p-5" aria-labelledby="rec-dups">
+              <h2 id="rec-dups" className="text-sm font-semibold text-text-primary">Possible duplicates</h2>
+              <p className="mt-1 text-xs text-text-secondary">Same amount within three days. Remove a copy only if the bank shows it once.</p>
+              <ul className="mt-3 space-y-2">
+                {result.duplicates.map(([a, b]) => (
+                  <li key={a.id + b.id} className="rounded-xl bg-bg-elevated p-3 text-sm">
+                    {[a, b].map((t) => (
+                      <div key={t.id} className="flex items-center justify-between gap-3 py-1">
+                        <span className="min-w-0 truncate text-text-primary">{describe(t)} · <span className="tabular-nums">{m(effectOn(acct!.id, t))}</span></span>
+                        <button type="button" onClick={() => remove(t)} disabled={!!busy}
+                          className="inline-flex min-h-9 shrink-0 items-center gap-1 rounded-lg px-2 text-xs font-medium money-status-negative hover:bg-red-500/10">
+                          {busy === t.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" aria-hidden />}
+                          {confirmDelete === t.id ? "Confirm delete" : "Delete this copy"}
+                        </button>
+                      </div>
+                    ))}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          {!balanced && (
+            <form onSubmit={adjust} className="money-surface mt-4 p-4 sm:p-5" aria-labelledby="rec-adjust">
+              <h2 id="rec-adjust" className="flex items-center gap-2 text-sm font-semibold text-text-primary"><Scale className="h-4 w-4" aria-hidden /> Record an adjustment</h2>
+              <p className="mt-1 text-xs text-text-secondary">Use this only once the causes above are ruled out. It adds one dated correction; the reason stays visible in the ledger.</p>
+              <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="money-label" htmlFor="rec-reason">Reason</label>
+                  <select id="rec-reason" required className="money-input" value={reason} onChange={(e) => setReason(e.target.value)}>
+                    <option value="">Choose…</option>
+                    {REASONS.map((r) => <option key={r}>{r}</option>)}
+                  </select>
+                </div>
+                <div>
+                  <label className="money-label" htmlFor="rec-note">Note (optional)</label>
+                  <input id="rec-note" className="money-input" value={note} onChange={(e) => setNote(e.target.value)} maxLength={120} />
+                </div>
+              </div>
+              <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+                <p className="text-xs text-text-secondary tabular-nums">
+                  Adds {result.difference > 0 ? "+" : ""}{m(result.difference)} to {acct!.name} on {statementDate}
+                </p>
+                <button type="submit" disabled={!reason || !!busy} className="money-primary-action inline-flex min-h-11 items-center gap-2 rounded-xl px-4 text-sm font-medium disabled:opacity-50">
+                  {busy === "adjust" && <Loader2 className="h-4 w-4 animate-spin" />} Record adjustment
+                </button>
+              </div>
+            </form>
+          )}
+        </>
+      )}
+    </div>
   );
 }

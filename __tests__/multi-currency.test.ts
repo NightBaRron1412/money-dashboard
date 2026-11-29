@@ -1,3 +1,4 @@
+import { formatMoney, formatMoneyCompact } from "@/lib/money/format";
 import { describe, it, expect } from "vitest";
 import { convertCurrency, DEFAULT_FX } from "@/lib/money/fx";
 import type { FxRates } from "@/lib/money/fx";
@@ -68,43 +69,19 @@ describe("convertCurrency", () => {
 });
 
 describe("formatMoney multi-currency", () => {
-  // Test formatMoney using the same Intl.NumberFormat approach used in money-ui
-  function formatMoney(amount: number, currency: CurrencyCode = "USD"): string {
-    return new Intl.NumberFormat("en-US", {
-      style: "currency",
-      currency,
-      minimumFractionDigits: 0,
-      maximumFractionDigits: 0,
-    }).format(amount);
-  }
-
-  it("formats USD with $ symbol", () => {
-    const result = formatMoney(1234, "USD");
-    expect(result).toContain("1,234");
-    expect(result).toMatch(/\$/);
+  it("labels every currency unambiguously", () => {
+    expect(formatMoney(1234, "USD")).toBe("US$1,234.00");
+    expect(formatMoney(5000, "CAD")).toBe("CA$5,000.00");
+    expect(formatMoney(10000, "EGP")).toMatch(/^EGP\s?10,000\.00$/);
   });
 
-  it("formats CAD with CA$ or $ symbol", () => {
-    const result = formatMoney(5000, "CAD");
-    expect(result).toContain("5,000");
-    // Intl can format CAD as CA$ or $
-    expect(result).toMatch(/CA\$|\$/);
+  it("keeps the sign and the label on negatives", () => {
+    expect(formatMoney(-500, "USD")).toBe("-US$500.00");
+    expect(formatMoney(-0.001, "CAD")).toBe("CA$0.00");
   });
 
-  it("formats EGP with EGP symbol", () => {
-    const result = formatMoney(10000, "EGP");
-    expect(result).toContain("10,000");
-    expect(result).toMatch(/EGP|E£/);
-  });
-
-  it("formats negative amounts", () => {
-    const result = formatMoney(-500, "USD");
-    expect(result).toContain("500");
-  });
-
-  it("formats zero", () => {
-    const result = formatMoney(0, "USD");
-    expect(result).toContain("0");
+  it("labels compact values too", () => {
+    expect(formatMoneyCompact(1_250_000, "USD")).toBe("US$1.3M");
   });
 });
 

@@ -25,6 +25,10 @@ export interface AccountBalanceDetails {
   investment_cash_source?: "ledger" | "holdings";
   contributions?: { amount: number; currency: CurrencyCode; date: string };
   available?: { amount: number; posted_balance: number; date: string };
+  /** Broker cash held for open orders; a subset of the wallet cash, not extra money. */
+  reserved?: { amount: number; date: string };
+  /** Value shown in the broker's own app, kept to compare with the dashboard feed. */
+  broker_value?: { amount: number; currency: CurrencyCode; date: string };
 }
 
 export interface Account {
@@ -406,4 +410,25 @@ export interface ParsedVoiceTransaction {
   transcript: string;
   confidence: number;
   unclear_fields: string[];
+}
+
+export interface CaptureDraft {
+  id: string;
+  user_id: string;
+  status: "pending" | "confirmed" | "linked" | "dismissed";
+  source: "sms" | "notification" | "email" | "receipt" | "screenshot" | "wallet" | "manual";
+  source_label: string | null;
+  kind: "expense" | "income" | "refund" | "transfer" | "card_payment";
+  amount: number | null;
+  currency: CurrencyCode | null;
+  merchant: string | null;
+  occurred_on: string;
+  card_hint: string | null;
+  pending: boolean;
+  uncertain: string[];
+  excerpt: string | null;
+  dedupe_hash: string;
+  transaction_id: string | null;
+  created_at: string;
+  resolved_at: string | null;
 }

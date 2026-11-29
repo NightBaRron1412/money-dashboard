@@ -55,6 +55,7 @@ import {
 } from "@dnd-kit/core";
 import { SortableContext, arrayMove, rectSortingStrategy } from "@dnd-kit/sortable";
 import { SortableCard } from "../components/sortable-card";
+import { BalanceDetailsDialog } from "./balance-details-dialog";
 import { CARD_COLORS, cardColorClasses } from "../components/card-colors";
 
 export function AccountsContent() {
@@ -93,6 +94,7 @@ export function AccountsContent() {
   const baseCurrency: CurrencyCode = settings?.base_currency ?? "CAD";
   const m = (v: number) => showBalances ? formatMoney(v, baseCurrency) : HIDDEN_BALANCE;
   const balanceDate = todayEST();
+  const [balanceAccount, setBalanceAccount] = useState<Account | null>(null);
   const [showAdd, setShowAdd] = useState(false);
   const [saving, setSaving] = useState(false);
   const [name, setName] = useState("");
@@ -584,6 +586,13 @@ export function AccountsContent() {
                   </div>
                 </div>
                 <div className="mt-4">
+                  <button
+                    type="button"
+                    onClick={() => setBalanceAccount(acct)}
+                    className="float-right -mt-1 min-h-9 rounded-lg px-2 text-xs font-medium text-accent-blue hover:bg-accent-blue/10"
+                    aria-label={`Update balances for ${acct.name}`}>
+                    Update balances
+                  </button>
                   {cash ? (
                     <>
                       <p className="text-xs text-text-secondary">Uninvested cash</p>
@@ -871,6 +880,14 @@ export function AccountsContent() {
           </section>
         );
       })()}
+
+      <BalanceDetailsDialog
+        account={balanceAccount}
+        postedBalance={balanceAccount ? balances[balanceAccount.id] ?? 0 : 0}
+        today={balanceDate}
+        onClose={() => setBalanceAccount(null)}
+        onSaved={refresh}
+      />
 
       {/* Add Account Modal */}
 <TransactionEditDialog open={!!editingTransferId} title="Edit Transfer" saving={saving} onClose={() => setEditingTransferId(null)} onSave={async () => {if(editingTransferId) await handleSaveTransfer(editingTransferId);}}>

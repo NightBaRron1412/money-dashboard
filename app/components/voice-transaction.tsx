@@ -2,7 +2,7 @@
 
 import { useState, useCallback, useEffect, useMemo, useRef } from "react";
 import { Mic, Square, Loader2, X, AlertTriangle, Check } from "lucide-react";
-import { Modal, todayEST } from "./money-ui";
+import { Modal, todayEST, formatMoney } from "./money-ui";
 import { useVoiceRecorder } from "../hooks/use-voice-recorder";
 import { createTransaction, createLinkedCreditCardCharge } from "@/lib/money/queries";
 import type { Account, CreditCard, Settings, CurrencyCode, RecurrenceFrequency, ParsedVoiceTransaction } from "@/lib/money/database.types";
@@ -521,7 +521,7 @@ export function VoiceTransaction({ accounts, creditCards, settings, refresh, dem
               const converted = convertCurrency(amt, currency, paymentCurrency, fx);
               return (
                 <p className="text-[11px] text-text-secondary -mt-2">
-                  ≈ {new Intl.NumberFormat("en-US", { style: "currency", currency: paymentCurrency, minimumFractionDigits: 2 }).format(converted)} in account currency
+                  ≈ {formatMoney(converted, paymentCurrency)} in account currency
                 </p>
               );
             })()}

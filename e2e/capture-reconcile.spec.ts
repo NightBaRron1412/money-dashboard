@@ -1,0 +1,102 @@
+import { test, expect, type Page } from "@playwright/test";
+
+// Demo data only: sanitized sample alerts and accounts, reset on every page load.
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("demo-tour-completed", "true"));
+});
+
+const draft = (page: Page, source: string, nth = 0) => page.getByRole("form", { name: `Draft from ${source}` }).nth(nth);
+
+test("a bank SMS becomes an expense in a few taps", async ({ page }) => {
+  await page.goto("/demo/inbox");
+  const card = draft(page, "SMS");
+  await expect(card.getByText("CARREFOUR MAADI", { exact: false }).filter({ visible: true }).first()).toBeVisible();
+  await card.getByLabel("Paid with").selectOption({ label: "EGP Bank (sample) · EGP" });
+  await card.getByRole("button", { name: "Add expense" }).click();
+  await expect(page.getByText("Added to your ledger").filter({ visible: true }).first()).toBeVisible();
+  await expect(page.getByRole("form", { name: "Draft from SMS" })).toHaveCount(1);
+
+  await page.goto("/demo/accounts");
+  await expect(page.getByText("EGP Bank (sample)").filter({ visible: true }).first()).toBeVisible();
+});
+
+test("a posted screenshot links to its pending entry and corrects the amount without a duplicate", async ({ page }) => {
+  await page.goto("/demo/inbox");
+  const card = draft(page, "Screenshot");
+  await expect(card.getByText("Check currency, card", { exact: false })).toBeVisible();
+  await card.getByLabel("Currency").selectOption("CAD");
+  await card.getByRole("radio", { name: /Corner Cafe/ }).check();
+  await expect(card.getByLabel(/Update the recorded amount/)).toBeChecked();
+  await card.getByRole("button", { name: "Link, don't add" }).click();
+  await expect(page.getByText("Linked and amount updated").filter({ visible: true }).first()).toBeVisible();
+
+  // Navigate in-app: a reload would reset the in-memory demo data.
+  await page.getByRole("link", { name: "Expenses" }).first().click();
+  await page.getByRole("searchbox", { name: "Search expenses" }).fill("Corner Cafe");
+  await expect(page.locator("tbody tr")).toHaveCount(1);
+  await expect(page.locator("tbody tr").first()).toContainText("57.50");
+});
+
+test("a transfer alert matches the transfer already recorded at the broker", async ({ page }) => {
+  await page.goto("/demo/inbox");
+  const card = draft(page, "SMS", 1);
+  await card.getByRole("radio", { name: /To EGP Brokerage/ }).check();
+  await card.getByRole("button", { name: "Link, don't add" }).click();
+  await expect(page.getByText("Linked to existing record").filter({ visible: true }).first()).toBeVisible();
+});
+
+test("a refund alert is linked to the original purchase", async ({ page }) => {
+  await page.goto("/demo/inbox");
+  const card = draft(page, "Notification");
+  await card.getByLabel("Refunded to").selectOption({ label: "Everyday Checking · CAD" });
+  await card.getByRole("radio", { name: /Metro/ }).first().check();
+  await card.getByRole("button", { name: "Record refund" }).click();
+  await expect(page.getByText("Added to your ledger").filter({ visible: true }).first()).toBeVisible();
+});
+
+test("pasted text with a bare dollar sign asks for the currency", async ({ page }) => {
+  await page.goto("/demo/inbox");
+  await page.getByLabel("Paste a bank alert, SMS or receipt").fill("Purchase $12.34 at Sample Bakery");
+  await page.getByRole("button", { name: "Create draft" }).click();
+  const card = draft(page, "SMS");
+  await expect(card.getByText(/Check .*currency/)).toBeVisible();
+  await card.getByLabel("Paid with").selectOption({ label: "Visa Infinite (card) · CAD" });
+  await card.getByRole("button", { name: "Add expense" }).click();
+  await expect(page.getByText("Added to your ledger").filter({ visible: true }).first()).toBeVisible();
+});
+
+test("reconcile walks from statement balance to the pending transfer and an explained adjustment", async ({ page }) => {
+  await page.goto("/demo/reconcile");
+  await page.getByLabel("Account").selectOption({ label: "EGP Bank (sample) · EGP" });
+  // The bank has not posted today's 5,000 transfer yet.
+  await page.getByLabel(/Statement balance/).fill("50000");
+  await expect(page.getByRole("region", { name: "Difference" })).toContainText("5,000.00");
+  await expect(page.getByText(/not on the statement yet/)).toBeVisible();
+  await page.getByLabel("Reason").selectOption("Other");
+  await expect(page.getByRole("button", { name: "Record adjustment" })).toBeEnabled();
+  await page.getByLabel(/Statement balance/).fill("45000");
+  await expect(page.getByText("Balanced. Nothing to change.")).toBeVisible();
+});
+
+test("investments show contributions apart from cash and flag broker cash for open orders", async ({ page }) => {
+  await page.goto("/demo/stocks");
+  const tfsa = page.getByRole("article", { name: "TFSA (sample) summary" });
+  await expect(tfsa).toContainText("Contributions");
+  await expect(tfsa).toContainText("not cash");
+  await expect(tfsa).toContainText("CA$12.40 + US$3.15");
+  const espp = page.getByRole("article", { name: "ESPP (sample) summary" });
+  await expect(espp).toContainText("US$0.00");
+  const egp = page.getByRole("article", { name: "EGP Brokerage (sample) summary" });
+  await expect(egp).toContainText("Held for open orders");
+  await expect(egp).toContainText("EGP 7,000.00");
+});
+
+test("balances dialog records an available balance without touching the ledger", async ({ page }) => {
+  await page.goto("/demo/accounts");
+  await page.getByRole("button", { name: "Update balances for Everyday Checking" }).click();
+  const dialog = page.getByRole("dialog", { name: /Update balances/ });
+  await dialog.getByLabel(/Available balance today/).fill("100.00");
+  await dialog.getByRole("button", { name: "Save balances" }).click();
+  await expect(page.getByText("Balances updated").filter({ visible: true }).first()).toBeVisible();
+  await expect(page.getByText("Available balance").filter({ visible: true }).first()).toBeVisible();
+});

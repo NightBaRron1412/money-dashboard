@@ -38,6 +38,8 @@ import {
   createTransaction,
   createLinkedCreditCardCharge,
 } from "@/lib/money/queries";
+import { findCaptureMatches } from "@/lib/money/capture";
+import toast from "react-hot-toast";
 import type {
   Subscription,
   RecurrenceFrequency,
@@ -95,7 +97,7 @@ const DEMO_DETECTED_SUBS: DetectedSubscription[] = [
 export function SubscriptionsContent() {
   const pathname = usePathname();
   const isDemoMode = pathname.startsWith("/demo");
-  const { subscriptions, accounts, creditCards, settings, loading, refresh } = useMoneyData();
+  const { subscriptions, accounts, creditCards, transactions, creditCardCharges, settings, loading, refresh } = useMoneyData();
   const { fx, ready: fxReady } = useMoneyFx();
   const { showBalances } = useBalanceVisibility();
   const baseCurrency: CurrencyCode = settings?.base_currency ?? "CAD";
@@ -118,6 +120,7 @@ export function SubscriptionsContent() {
 
   /* Payment modal state */
   const [showPaymentModal, setShowPaymentModal] = useState(false);
+  const [matchedTxId, setMatchedTxId] = useState("");
   const [payingSub, setPayingSub] = useState<Subscription | null>(null);
   const [paymentAccountId, setPaymentAccountId] = useState("");
   const [paymentError, setPaymentError] = useState("");
@@ -379,13 +382,40 @@ export function SubscriptionsContent() {
     setPayingSub(sub);
     setPaymentAccountId(sub.payment_account_id ?? "");
     setPaymentError("");
+    setMatchedTxId("");
     setShowPaymentModal(true);
   };
+
+  // Charges that are probably this renewal, so it can be matched instead of entered twice.
+  const renewalMatches = payingSub
+    ? findCaptureMatches(
+        { kind: "expense", amount: payingSub.amount, currency: payingSub.currency ?? baseCurrency, merchant: payingSub.name, occurred_on: payingSub.next_billing, pending: false },
+        transactions,
+        creditCardCharges,
+      )
+    : [];
 
   const handleMarkAsPaid = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!payingSub) return;
     setPaymentError("");
+
+    if (matchedTxId) {
+      setSaving(true);
+      try {
+        await updateSubscription(payingSub.id, { next_billing: advanceNextBilling(payingSub.next_billing, payingSub.frequency) });
+        await refresh();
+        toast.success("Renewal matched to the existing charge");
+        setShowPaymentModal(false);
+        setPayingSub(null);
+        setMatchedTxId("");
+      } catch (err: unknown) {
+        setPaymentError(err instanceof Error ? err.message : "Failed to update renewal");
+      } finally {
+        setSaving(false);
+      }
+      return;
+    }
 
     if (!paymentAccountId) {
       setPaymentError("Please select an account or credit card");
@@ -1034,6 +1064,30 @@ export function SubscriptionsContent() {
               })()}
             </div>
 
+            {renewalMatches.length > 0 && (
+              <fieldset className="min-w-0 rounded-xl border border-border-subtle p-3">
+                <legend className="px-1 text-xs font-semibold text-text-primary">Already charged?</legend>
+                <label className="flex min-h-10 cursor-pointer items-center gap-3 rounded-lg px-2 text-sm hover:bg-bg-elevated">
+                  <input type="radio" name="renewal-match" checked={matchedTxId === ""} onChange={() => setMatchedTxId("")} />
+                  <span>No, record a new payment</span>
+                </label>
+                {renewalMatches.map((match) => {
+                  const t = transactions.find((x) => x.id === match.transactionId);
+                  if (!t) return null;
+                  return (
+                    <label key={t.id} className="flex min-h-10 cursor-pointer items-center gap-3 rounded-lg px-2 text-sm hover:bg-bg-elevated">
+                      <input type="radio" name="renewal-match" checked={matchedTxId === t.id} onChange={() => setMatchedTxId(t.id)} />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate tabular-nums text-text-primary">{t.date} · {t.merchant ?? t.notes} · {formatMoney(t.amount, t.currency)}</span>
+                        <span className="block text-[11px] text-text-secondary">{match.reason}</span>
+                      </span>
+                    </label>
+                  );
+                })}
+              </fieldset>
+            )}
+
+            {!matchedTxId && (
             <div>
               <label className="mb-1 block text-xs font-medium text-text-secondary">
                 Pay from {payingSub.payment_account_id ? "(change if needed)" : ""}
@@ -1070,6 +1124,7 @@ export function SubscriptionsContent() {
                 </select>
               )}
             </div>
+            )}
 
             {paymentError && (
               <p className="rounded-lg bg-red-500/10 px-3 py-2 text-xs text-red-400">
@@ -1078,7 +1133,7 @@ export function SubscriptionsContent() {
             )}
 
             <div className="rounded-lg border border-accent-blue/20 bg-accent-blue/5 px-4 py-2.5 text-xs text-text-secondary">
-              This will {paymentAccountId.startsWith("cc:") ? "add a credit card charge" : "create an expense transaction"} and advance the next billing date to{" "}
+              This will {matchedTxId ? "keep the existing charge (no new transaction)" : paymentAccountId.startsWith("cc:") ? "add a credit card charge" : "create an expense transaction"} and advance the next billing date to{" "}
               <span className="font-semibold text-text-primary">
                 {new Date(advanceNextBilling(payingSub.next_billing, payingSub.frequency) + "T00:00:00").toLocaleDateString("en-US", {
                   month: "short",
@@ -1108,7 +1163,7 @@ export function SubscriptionsContent() {
                 className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-emerald-500 px-4 py-2.5 text-sm font-medium text-white shadow-glow transition hover:-translate-y-0.5 disabled:opacity-60"
               >
                 {saving && <Loader2 className="h-4 w-4 animate-spin" />}
-                Mark as Paid
+                {matchedTxId ? "Match renewal" : "Mark as Paid"}
               </button>
             </div>
           </form>
