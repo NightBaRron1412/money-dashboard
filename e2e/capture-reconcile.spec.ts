@@ -132,3 +132,10 @@ test("a month chosen in Expenses carries to Reports, and a category leads back t
   await expect(page.getByLabel("Filter by month")).toHaveValue(value!);
   await expect(page.getByLabel("Filter by category")).not.toHaveValue("");
 });
+
+test("a card with a statement cycle shows what's due and offers to pay the statement", async ({ page }) => {
+  await page.goto("/demo/credit-cards");
+  await expect(page.getByText(/^Due |^Statement paid$/).first()).toBeVisible();
+  await expect(page.getByText(/^Statement [A-Z][a-z]{2} \d+/).first()).toBeVisible();
+  await expect(page.getByRole("button", { name: "Add statement and due dates" }).first()).toBeVisible();
+});

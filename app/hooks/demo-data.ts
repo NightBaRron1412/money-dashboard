@@ -633,6 +633,8 @@ export function getDemoMoneyData(): DemoMoneyData {
       position: 0,
       color: null,
       archived: false,
+      statement_day: 15,
+      due_day: 8,
       created_at: isoOffset(-150),
     },
     {

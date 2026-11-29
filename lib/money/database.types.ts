@@ -206,6 +206,10 @@ export interface CreditCard {
   position: number | null;
   color: string | null;
   archived: boolean;
+  /** Day of month the statement closes (1–31; short months clamp). */
+  statement_day?: number | null;
+  /** Day of month the statement payment is due. */
+  due_day?: number | null;
   created_at: string;
 }
 

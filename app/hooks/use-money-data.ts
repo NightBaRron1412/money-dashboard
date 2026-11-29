@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import type {
   Account,
@@ -74,9 +74,12 @@ export function useMoneyData(options?: { demoMode?: boolean }): MoneyData {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  // Only the first load shows a spinner; later refreshes (after a save) keep the
+  // current content on screen and swap in fresh data, so lists don't blank or jump.
+  const loadedOnce = useRef(false);
   const refresh = useCallback(async () => {
     try {
-      setLoading(true);
+      if (!loadedOnce.current) setLoading(true);
       setError(null);
       if (demoMode) {
         const demo = getDemoStore();
@@ -127,6 +130,7 @@ export function useMoneyData(options?: { demoMode?: boolean }): MoneyData {
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Failed to load data");
     } finally {
+      loadedOnce.current = true;
       setLoading(false);
     }
   }, [demoMode]);

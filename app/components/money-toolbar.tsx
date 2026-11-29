@@ -133,7 +133,7 @@ export function MoneyToolbar({ routeBase = "", demoMode = false, children }: { r
         <button data-tour="privacy-anchor" onClick={toggleBalances} aria-label={showBalances ? "Hide balances" : "Show balances"} title={showBalances ? "Hide balances" : "Show balances"} className="money-tool-button">
           {showBalances ? <Eye className="h-[18px] w-[18px]" /> : <EyeOff className="h-[18px] w-[18px]" />}
         </button>
-        <button onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")} aria-label="Toggle theme" title="Toggle theme" className="money-tool-button">
+        <button onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")} aria-label="Toggle theme" title="Toggle theme" className="money-tool-button max-sm:hidden">
           <Sun className="hidden h-[18px] w-[18px] dark:block" /><Moon className="h-[18px] w-[18px] dark:hidden" />
         </button>
       </div>
