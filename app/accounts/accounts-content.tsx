@@ -2,6 +2,8 @@
 import { TransactionEditDialog, EditField } from "../components/transaction-edit-dialog";
 
 import { useState, useMemo, useCallback, useEffect } from "react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useMoneyData } from "../hooks/use-money-data";
 import { useMoneyFx } from "../hooks/use-money-fx";
 import {
@@ -40,6 +42,7 @@ import {
 } from "@/lib/money/queries";
 import type { AccountType, Account, CurrencyCode, TransactionWithBalance } from "@/lib/money/database.types";
 import { convertCurrency } from "@/lib/money/fx";
+import { getCurrentAvailableBalance, getInvestmentCash } from "@/lib/money/account-balances";
 import { format } from "date-fns";
 import { useBalanceVisibility } from "../balance-visibility-provider";
 import {
@@ -55,7 +58,9 @@ import { SortableCard } from "../components/sortable-card";
 import { CARD_COLORS, cardColorClasses } from "../components/card-colors";
 
 export function AccountsContent() {
-  const { accounts, transactions, balances, creditCards, creditCardCharges, creditCardPayments, settings, loading, refresh } = useMoneyData();
+  const pathname = usePathname();
+  const stocksHref = pathname.startsWith("/demo") ? "/demo/stocks" : "/stocks";
+  const { accounts, transactions, balances, holdings, creditCards, creditCardCharges, creditCardPayments, settings, loading, refresh } = useMoneyData();
   // Mirror server-provided order locally so drag-end can update optimistically.
   useEffect(() => { setOrderedAccounts(accounts); }, [accounts]);
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
@@ -87,6 +92,7 @@ export function AccountsContent() {
   const { showBalances } = useBalanceVisibility();
   const baseCurrency: CurrencyCode = settings?.base_currency ?? "CAD";
   const m = (v: number) => showBalances ? formatMoney(v, baseCurrency) : HIDDEN_BALANCE;
+  const balanceDate = todayEST();
   const [showAdd, setShowAdd] = useState(false);
   const [saving, setSaving] = useState(false);
   const [name, setName] = useState("");
@@ -231,12 +237,15 @@ export function AccountsContent() {
       const bal = balances[a.id] || 0;
       return sum + convertCurrency(bal, a.currency, baseCurrency, fx);
     }, 0);
-  const investTotalBase = accounts
+  const investmentCashByAccount = new Map(accounts
     .filter((a) => a.type === "investing")
-    .reduce((sum, a) => {
-      const bal = balances[a.id] || 0;
-      return sum + convertCurrency(bal, a.currency, baseCurrency, fx);
-    }, 0);
+    .map((a) => [a.id, Object.entries(getInvestmentCash(a, balances[a.id] ?? 0, holdings))]));
+  let investmentCashTotal = 0;
+  for (const cash of investmentCashByAccount.values()) {
+    for (const [currency, amount] of cash) {
+      investmentCashTotal += convertCurrency(amount, currency as CurrencyCode, baseCurrency, fx);
+    }
+  }
 
   const handleAdd = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -489,13 +498,13 @@ export function AccountsContent() {
 
       <div className="mb-6 grid gap-4 sm:grid-cols-3">
         <StatCard
-          title={`Checking Total (≈ ${baseCurrency})`}
+          title={`Posted Checking Cash (≈ ${baseCurrency})`}
           value={m(cashTotalBase)}
           icon={<Wallet className="h-5 w-5" />}
         />
         <StatCard
-          title={`Investing Total (≈ ${baseCurrency})`}
-          value={m(investTotalBase)}
+          title={`Tracked Investment Cash (≈ ${baseCurrency})`}
+          value={m(investmentCashTotal)}
           icon={<TrendingUp className="h-5 w-5" />}
         />
         <StatCard
@@ -517,6 +526,10 @@ export function AccountsContent() {
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {orderedAccounts.map((acct) => {
             const bal = balances[acct.id] || 0;
+            const cash = investmentCashByAccount.get(acct.id);
+            const contributions = acct.balance_details?.contributions;
+            const available = acct.balance_details?.available;
+            const currentAvailable = getCurrentAvailableBalance(acct, bal, balanceDate);
             const txCount = transactions.filter(
               (t) =>
                 t.account_id === acct.id ||
@@ -571,9 +584,44 @@ export function AccountsContent() {
                   </div>
                 </div>
                 <div className="mt-4">
-                  <p className="text-2xl font-bold text-text-primary">
-                    {showBalances ? formatMoney(bal, acct.currency) : HIDDEN_BALANCE}
-                  </p>
+                  {cash ? (
+                    <>
+                      <p className="text-xs text-text-secondary">Uninvested cash</p>
+                      <p className="text-lg font-bold text-text-primary">
+                        {cash.length
+                          ? showBalances ? cash.map(([currency, amount]) => (
+                            formatMoney(amount, currency as CurrencyCode)
+                          )).join(" + ") : HIDDEN_BALANCE
+                          : "Not tracked"}
+                      </p>
+                      {contributions && (
+                        <p className="mt-1 text-xs text-text-secondary">
+                          Contributions as of {contributions.date}{" "}
+                          <span className="font-semibold text-text-primary">
+                            {showBalances ? formatMoney(contributions.amount, contributions.currency) : HIDDEN_BALANCE}
+                          </span>
+                        </p>
+                      )}
+                      <Link href={stocksHref} className="mt-1 inline-block text-xs text-accent-blue">
+                        View market value in Stocks
+                      </Link>
+                    </>
+                  ) : (
+                    <>
+                      <p className="text-xs text-text-secondary">
+                        {currentAvailable !== null ? "Available balance" : "Posted balance"}
+                      </p>
+                      <p className="text-2xl font-bold text-text-primary">
+                        {showBalances ? formatMoney(currentAvailable ?? bal, acct.currency) : HIDDEN_BALANCE}
+                      </p>
+                      {available && (
+                        <p className="mt-1 text-xs text-text-secondary">
+                          {currentAvailable !== null ? "Posted balance" : `Available as of ${available.date}`}{" "}
+                          {showBalances ? formatMoney(currentAvailable !== null ? bal : available.amount, acct.currency) : HIDDEN_BALANCE}
+                        </p>
+                      )}
+                    </>
+                  )}
                   {(() => {
                     // Pending CC payments for this account
                     const pendingCC = creditCards
@@ -596,7 +644,7 @@ export function AccountsContent() {
                     <p className="text-xs text-text-secondary">
                       {txCount} transaction{txCount !== 1 ? "s" : ""}
                     </p>
-                    {(acct.starting_balance ?? 0) > 0 && (
+                    {acct.type === "checking" && (acct.starting_balance ?? 0) > 0 && (
                       <p className="text-xs text-text-secondary">
                         Starting: {showBalances ? formatMoney(acct.starting_balance ?? 0, acct.currency) : HIDDEN_BALANCE}
                       </p>
@@ -763,7 +811,7 @@ export function AccountsContent() {
                       <th className="px-3 py-3 text-left text-xs font-medium text-text-secondary sm:px-4 cursor-pointer select-none hover:text-text-primary" onClick={() => toggleLedgerSort("type")}>Type<LedgerSortIcon col="type" /></th>
                       <th className="px-3 py-3 text-left text-xs font-medium text-text-secondary sm:px-4 cursor-pointer select-none hover:text-text-primary" onClick={() => toggleLedgerSort("description")}>Description<LedgerSortIcon col="description" /></th>
                       <th className="px-3 py-3 text-right text-xs font-medium text-text-secondary sm:px-4 cursor-pointer select-none hover:text-text-primary" onClick={() => toggleLedgerSort("amount")}>Amount<LedgerSortIcon col="amount" /></th>
-                      <th className="px-3 py-3 text-right text-xs font-medium text-text-secondary sm:px-4 cursor-pointer select-none hover:text-text-primary" onClick={() => toggleLedgerSort("balance")}>Balance<LedgerSortIcon col="balance" /></th>
+                      <th className="px-3 py-3 text-right text-xs font-medium text-text-secondary sm:px-4 cursor-pointer select-none hover:text-text-primary" onClick={() => toggleLedgerSort("balance")}>{acct.type === "investing" && acct.balance_details?.investment_cash_source !== "ledger" ? "Ledger total" : "Balance"}<LedgerSortIcon col="balance" /></th>
                     </tr>
                   </thead>
                   <tbody>
