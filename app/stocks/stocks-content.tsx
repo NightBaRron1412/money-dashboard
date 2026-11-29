@@ -608,6 +608,7 @@ export function StocksContent() {
               {(["USD", "CAD", "EGP"] as const).map((code) => (
                 <button
                   key={code}
+                  type="button"
                   aria-pressed={currency === code}
                   onClick={() => setCurrency(code)}
                   className={`px-3 py-2 transition ${
@@ -773,7 +774,7 @@ export function StocksContent() {
                       cursor={{ fill: CHART_CURSOR }}
                       formatter={(value) => [
                         showBalances
-                          ? `$${Number(value ?? 0).toLocaleString()}`
+                          ? formatMoney(Number(value ?? 0), currency)
                           : HIDDEN_BALANCE,
                         "",
                       ]}
