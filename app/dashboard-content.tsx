@@ -630,7 +630,7 @@ export function DashboardContent({
   if (accounts.length === 0) {
     return (
       <>
-        <PageHeader title="Dashboard" description="Your personal finance overview" />
+        <PageHeader title="Overview" description="Add your first account to see where your money is." />
         <EmptyState
           icon={<Wallet className="h-6 w-6" />}
           title="Welcome to your Finance Dashboard"
@@ -648,23 +648,7 @@ export function DashboardContent({
       <PageHeader
         title="Overview"
         description="Your money, clearly organized."
-        action={
-          <div className="flex flex-wrap items-center gap-2">
-            {demoMode && <TakeTourButton />}
-            <Link
-              href={`${appBase}/income` as any}
-              className="money-primary-action inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold transition"
-            >
-              <Wallet className="h-4 w-4" /> Income
-            </Link>
-            <Link
-              href={`${appBase}/expenses` as any}
-              className="money-secondary-action inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold transition"
-            >
-              <ArrowDownUp className="h-4 w-4" /> Expenses
-            </Link>
-          </div>
-        }
+        action={demoMode ? <TakeTourButton /> : undefined}
       />
 
       <section data-tour="greeting" className={`relative mb-7 overflow-hidden rounded-[2rem] border ${greetingTheme.card}`}>
@@ -742,19 +726,19 @@ export function DashboardContent({
           </div>
 
           <div className="money-month-summary mt-4 grid overflow-hidden rounded-[1.5rem] border border-border-subtle bg-[var(--card-bg)] sm:grid-cols-3">
-            <div className="p-5 sm:border-r sm:border-border-subtle">
+            <Link href={`${appBase}/income` as any} className="block p-5 transition hover:bg-bg-elevated sm:border-r sm:border-border-subtle">
               <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.1em] text-text-secondary">
                 <span className="h-2 w-2 rounded-full bg-[var(--status-positive)]" /> Income this month
               </div>
               <p className="mt-2 text-xl font-semibold tracking-[-0.035em] text-text-primary">{m(monthIncomeBase)}</p>
-            </div>
-            <div className="border-t border-border-subtle p-5 sm:border-r sm:border-t-0">
+            </Link>
+            <Link href={`${appBase}/expenses` as any} className="block border-t border-border-subtle p-5 transition hover:bg-bg-elevated sm:border-r sm:border-t-0">
               <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.1em] text-text-secondary">
                 <span className="h-2 w-2 rounded-full bg-[var(--status-negative)]" /> Spending this month
               </div>
               <p className="mt-2 text-xl font-semibold tracking-[-0.035em] text-text-primary">{m(monthExpensesBase)}</p>
-            </div>
-            <div className="border-t border-border-subtle p-5 sm:border-t-0">
+            </Link>
+            <Link href={`${appBase}/reports` as any} className="block border-t border-border-subtle p-5 transition hover:bg-bg-elevated sm:border-t-0">
               <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.1em] text-text-secondary">
                 <span className="h-2 w-2 rounded-full bg-accent-purple" /> Saved this month
               </div>
@@ -762,7 +746,7 @@ export function DashboardContent({
                 <p className="text-xl font-semibold tracking-[-0.035em] text-text-primary">{m(monthSavingsBase)}</p>
                 {showBalances && monthSavingsRate !== null && <span className="text-xs font-semibold text-accent-purple">{monthSavingsRate.toFixed(0)}%</span>}
               </div>
-            </div>
+            </Link>
           </div>
 
           {(inboxCount > 0 || portfolioPricesMissing) && (

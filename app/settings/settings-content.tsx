@@ -787,7 +787,8 @@ export function SettingsContent() {
                         Object.values(planAllocations).reduce(
                           (s, v) => s + (parseFloat(v) || 0),
                           0
-                        )
+                        ),
+                        baseCurrency
                       )}
                     </span>
                   </p>

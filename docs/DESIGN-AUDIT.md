@@ -19,6 +19,13 @@ Covers every route in the demo workspace (the same components the signed-in app 
 | 11 | Page title "Stocks & Holdings" vs nav "Investments" | Investments | Renamed |
 | 12 | Hydration mismatch from reading `window` during render | Inbox | Fixed |
 
+| 13 | Logging needed navigating to a page first | Everywhere | Global **Add** (toolbar button, **N** key, command palette) → Expense, Income, Transfer, Paste an alert; opens the form directly |
+| 14 | Card summary showed counts ("Cards 2", "Charges 6") | Credit cards | Owed on cards, Paid this month (from bank), Available credit |
+| 15 | Base-currency totals formatted as USD (subscriptions by category, goal pacing, plan total) | Subscriptions, Goals, Settings | Fixed; `formatMoney` now requires a currency so this can't recur |
+| 16 | Month figures on Overview were dead ends | Overview | Income, spending and savings link to their records |
+| 17 | Toasts covered the toolbar on phones | Global | Bottom-centred above the tab bar |
+| 18 | No way to tell whether Shortcuts can authenticate | Inbox | Shows whether the server's capture token is set |
+
 ## Navigation
 
 Inbox joins Overview at the top of the sidebar and takes a phone tab. Investments moves to More on phone. Inbox is also reachable from the command palette, the overview attention row, Reconcile and Subscriptions.

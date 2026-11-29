@@ -730,7 +730,7 @@ export function GoalsContent() {
                       return (
                         <div className="mt-2 flex items-center gap-1.5 text-xs text-text-secondary">
                           <CalendarClock className="h-3 w-3" />
-                          <span>Target: {new Date(goal.target_date + "T00:00:00").toLocaleDateString("en-US", { month: "short", year: "numeric" })} — need {showBalances ? formatMoney(neededPerMonth) : HIDDEN_BALANCE}/mo</span>
+                          <span>Target: {new Date(goal.target_date + "T00:00:00").toLocaleDateString("en-US", { month: "short", year: "numeric" })} — need {showBalances ? formatMoney(neededPerMonth, baseCurrency) : HIDDEN_BALANCE}/mo</span>
                         </div>
                       );
                     }
@@ -1005,7 +1005,7 @@ export function GoalsContent() {
         <div className="space-y-4">
           <p className="text-sm text-text-secondary">
             Congratulations! Your emergency fund has reached its target of{" "}
-            {formatMoney(emergencyGoal?.target_amount || 20000)}.
+            {formatMoney(emergencyGoal?.target_amount || 20000, baseCurrency)}.
           </p>
           <p className="text-sm text-text-secondary">
             Would you like to switch to <strong>Phase 2</strong> allocation plan?

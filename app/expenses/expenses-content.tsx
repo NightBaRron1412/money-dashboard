@@ -1,5 +1,6 @@
 "use client";
 import { TransactionEditDialog, EditField } from "../components/transaction-edit-dialog";
+import { useAddIntent } from "../hooks/use-add-intent";
 import { MonthlyExclusion } from "../components/monthly-exclusion";
 
 import { useEffect, useMemo, useState, useCallback } from "react";
@@ -85,6 +86,7 @@ export function ExpensesContent() {
   const [editSharePercent, setEditSharePercent] = useState(100);
   const [editSharedWith, setEditSharedWith] = useState("");
   const [showAdd, setShowAdd] = useState(false);
+  useAddIntent("expense", () => setShowAdd(true), !loading);
   const [saving, setSaving] = useState(false);
   const [filterCategory, setFilterCategory] = useState<string>("");
   const [filterMonth, setFilterMonth] = useState<string>("");

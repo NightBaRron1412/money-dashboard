@@ -295,6 +295,18 @@ export function CreditCardsContent() {
     [creditCards, cardBalances, baseCurrency, fx]
   );
 
+  const monthPrefix = todayEST().slice(0, 7);
+  // Money actually sent from a bank account; cashback and refund credits are separate.
+  const paidThisMonthBase = creditCardPayments
+    .filter((p) => p.account_id && p.date.startsWith(monthPrefix))
+    .reduce((sum, p) => {
+      const card = creditCards.find((c) => c.id === p.card_id);
+      return sum + (card ? convertCurrency(p.amount, card.currency, baseCurrency, fx) : 0);
+    }, 0);
+  const availableCreditBase = creditCards
+    .filter((c) => !c.archived && c.credit_limit > 0)
+    .reduce((sum, c) => sum + convertCurrency(Math.max(0, c.credit_limit - (cardBalances[c.id] || 0)), c.currency, baseCurrency, fx), 0);
+
   // Available months for charges
   const chargeMonths = useMemo(() => {
     const set = new Set<string>();
@@ -729,18 +741,20 @@ export function CreditCardsContent() {
       {/* Stats */}
       <div className="mb-6 grid gap-4 sm:grid-cols-3">
         <StatCard
-          title="Total CC Debt"
+          title={`Owed on cards (≈ ${baseCurrency})`}
           value={m(totalCCDebtBase)}
+          subtitle={`${creditCards.filter((c) => !c.archived).length} active cards`}
           icon={<CreditCardIcon className="h-5 w-5" />}
         />
         <StatCard
-          title="Cards"
-          value={creditCards.length.toString()}
+          title="Paid this month"
+          value={m(paidThisMonthBase)}
+          subtitle="From bank accounts"
           icon={<Wallet className="h-5 w-5" />}
         />
         <StatCard
-          title="Charges"
-          value={creditCardCharges.length.toString()}
+          title="Available credit"
+          value={m(availableCreditBase)}
           icon={<ShoppingCart className="h-5 w-5" />}
         />
       </div>
