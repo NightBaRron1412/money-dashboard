@@ -438,7 +438,8 @@ export function getDemoMoneyData(): DemoMoneyData {
       notes: "Product return refund",
       recurrence: null,
       is_recurring: false,
-      exclude_from_monthly: false,
+      // Mirrors the database trigger: refund deposits are never earnings.
+      exclude_from_monthly: true,
       goal_id: null,
       linked_charge_id: null,
       idempotency_key: null,

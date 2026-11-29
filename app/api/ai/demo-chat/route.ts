@@ -247,6 +247,7 @@ ${Object.entries(topMerchants).sort((a, b) => b[1] - a[1]).slice(0, 15).map(([m,
       : "";
 
     const systemPrompt = `You are a knowledgeable personal finance advisor built into a money management app. This is a demo with sample data — the user is exploring the app's AI chat feature.
+Always label money with its currency the way the app does (CA$, US$, EGP); never write a bare "$". Contributions to investment accounts are not cash.
 
 You should:
 - Use specific numbers from the data whenever possible.

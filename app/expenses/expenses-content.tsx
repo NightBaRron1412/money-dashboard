@@ -1,6 +1,7 @@
 "use client";
 import { TransactionEditDialog, EditField } from "../components/transaction-edit-dialog";
 import { useAddIntent } from "../hooks/use-add-intent";
+import { useSharedMonth } from "../hooks/use-shared-month";
 import { MonthlyExclusion } from "../components/monthly-exclusion";
 
 import { useEffect, useMemo, useState, useCallback } from "react";
@@ -89,7 +90,11 @@ export function ExpensesContent() {
   useAddIntent("expense", () => setShowAdd(true), !loading);
   const [saving, setSaving] = useState(false);
   const [filterCategory, setFilterCategory] = useState<string>("");
-  const [filterMonth, setFilterMonth] = useState<string>("");
+  useEffect(() => {
+    const category = new URLSearchParams(window.location.search).get("category");
+    if (category) setFilterCategory(category);
+  }, []);
+  const [filterMonth, setFilterMonth] = useSharedMonth();
   const [search, setSearch] = useState("");
   const [filterBankId, setFilterBankId] = useState<string>("");
 
@@ -582,6 +587,7 @@ export function ExpensesContent() {
           )}
         </select>
         <select
+          aria-label="Filter by category"
           value={filterCategory}
           onChange={(e) => setFilterCategory(e.target.value)}
           className="rounded-xl border border-border-subtle bg-bg-elevated px-3 py-2 text-xs text-text-primary outline-none focus:border-accent-purple"
@@ -594,6 +600,7 @@ export function ExpensesContent() {
           ))}
         </select>
         <select
+          aria-label="Filter by month"
           value={filterMonth}
           onChange={(e) => setFilterMonth(e.target.value)}
           className="rounded-xl border border-border-subtle bg-bg-elevated px-3 py-2 text-xs text-text-primary outline-none focus:border-accent-purple"

@@ -1,5 +1,6 @@
 "use client";
 import { TransactionEditDialog, EditField } from "../components/transaction-edit-dialog";
+import { useSharedMonth } from "../hooks/use-shared-month";
 import { validateRefund } from "@/lib/money/refunds";
 import { RefundExpensePicker } from "../components/refund-expense-picker";
 import { MonthlyExclusion } from "../components/monthly-exclusion";
@@ -242,7 +243,7 @@ export function CreditCardsContent() {
   // Charge filters
   const [filterChargeCard, setFilterChargeCard] = useState("");
   const [filterChargeCategory, setFilterChargeCategory] = useState("");
-  const [filterChargeMonth, setFilterChargeMonth] = useState("");
+  const [filterChargeMonth, setFilterChargeMonth] = useSharedMonth();
 
   // Payment filters
   const [filterPayCard, setFilterPayCard] = useState("");
@@ -944,6 +945,7 @@ export function CreditCardsContent() {
               ))}
             </select>
             <select
+              aria-label="Filter by month"
               value={filterChargeMonth}
               onChange={(e) => setFilterChargeMonth(e.target.value)}
               className="rounded-xl border border-border-subtle bg-bg-elevated px-3 py-2 text-xs text-text-primary outline-none focus:border-accent-purple"

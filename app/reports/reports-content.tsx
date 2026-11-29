@@ -1,6 +1,9 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useEffect, useState, useMemo } from "react";
+import { useSharedMonth } from "../hooks/use-shared-month";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useMoneyData } from "../hooks/use-money-data";
 import { useMoneyFx } from "../hooks/use-money-fx";
 import {
@@ -63,15 +66,21 @@ export function ReportsContent() {
   const baseCurrency: CurrencyCode = settings?.base_currency ?? "CAD";
   const m = (v: number) => (showBalances ? formatMoney(v, baseCurrency) : HIDDEN_BALANCE);
 
+  const base = usePathname().startsWith("/demo") ? "/demo" : "";
   const today = nowEST();
   const currentYear = today.getFullYear();
   const currentMonth = today.getMonth(); // 0-indexed
 
   const [view, setView] = useState<View>("year");
   const [selectedYear, setSelectedYear] = useState(currentYear.toString());
-  const [selectedMonth, setSelectedMonth] = useState(
-    `${currentYear}-${String(currentMonth + 1).padStart(2, "0")}`
-  );
+  const thisMonth = `${currentYear}-${String(currentMonth + 1).padStart(2, "0")}`;
+  const [sharedMonth, setSharedMonth] = useSharedMonth();
+  const selectedMonth = sharedMonth || thisMonth;
+  const setSelectedMonth = setSharedMonth;
+  // Arriving with a month chosen elsewhere (Expenses, Credit cards) opens the month view.
+  useEffect(() => {
+    if (sharedMonth) setView("month");
+  }, [sharedMonth]);
 
   /* ---------------------------------------------------------------- */
   /*  Available years & months                                        */
@@ -118,9 +127,12 @@ export function ReportsContent() {
         if (tx.type === "expense") map[day].expenses += amt;
       }
     } else if (view === "year") {
-      // Monthly breakdown for selected year
-      // Pre-fill all 12 months with zero-padded keys for correct sort
-      for (let i = 0; i < 12; i++) {
+      // Months from the first with data up to today (never future months), so
+      // empty history and the rest of this year don't read as 0% savings.
+      const dataMonths = filteredTxs.map((tx) => parseInt(tx.date.slice(5, 7), 10) - 1);
+      const last = selectedYear === String(currentYear) ? currentMonth : 11;
+      const first = dataMonths.length ? Math.min(...dataMonths) : last;
+      for (let i = first; i <= last; i++) {
         map[String(i).padStart(2, "0")] = { income: 0, expenses: 0 };
       }
       for (const tx of filteredTxs) {
@@ -145,8 +157,9 @@ export function ReportsContent() {
       .sort(([a], [b]) => a.localeCompare(b))
       .map(([key, values]) => {
         const savings = values.income - values.expenses;
+        // No income means no rate, not 0%: the chart leaves a gap.
         const savingsRate =
-          values.income > 0 ? Math.round((savings / values.income) * 100) : 0;
+          values.income > 0 ? Math.round((savings / values.income) * 100) : null;
         let label: string;
         if (view === "month") {
           label = key; // day number
@@ -157,7 +170,7 @@ export function ReportsContent() {
         }
         return { period: label, ...values, savings, savingsRate };
       });
-  }, [filteredTxs, view, baseCurrency, fx]);
+  }, [filteredTxs, view, baseCurrency, fx, selectedYear, currentYear, currentMonth]);
 
   /* ---------------------------------------------------------------- */
   /*  Top spending categories                                         */
@@ -412,10 +425,15 @@ export function ReportsContent() {
               const maxAmt = topCategories[0]?.amount || 1;
               const pct = (amount / maxAmt) * 100;
               return (
-                <div key={name}>
+                <Link
+                  key={name}
+                  href={`${base}/expenses?${new URLSearchParams({ category: name, month: view === "month" ? selectedMonth : "" })}` as never}
+                  className="-mx-2 block rounded-xl px-2 py-1.5 transition hover:bg-bg-elevated"
+                  aria-label={`See ${name} expenses for ${periodLabel}`}
+                >
                   <div className="flex items-center justify-between text-xs mb-1">
                     <span className="text-text-primary font-medium">{name}</span>
-                    <span className="text-text-secondary">{m(amount)}</span>
+                    <span className="text-text-secondary tabular-nums">{m(amount)} ›</span>
                   </div>
                   <div className="h-2 overflow-hidden rounded-full bg-bg-elevated">
                     <div
@@ -423,7 +441,7 @@ export function ReportsContent() {
                       style={{ width: `${pct}%` }}
                     />
                   </div>
-                </div>
+                </Link>
               );
             })}
           </div>
@@ -475,7 +493,7 @@ export function ReportsContent() {
                   {m(row.savings)}
                 </td>
                 <td className="px-4 py-3 text-right text-text-secondary">
-                  {showBalances ? `${row.savingsRate}%` : HIDDEN_BALANCE}
+                  {row.savingsRate === null ? "—" : showBalances ? `${row.savingsRate}%` : HIDDEN_BALANCE}
                 </td>
               </tr>
             ))}

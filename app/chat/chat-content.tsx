@@ -97,7 +97,7 @@ export function ChatContent({
   return (
     <>
       <PageHeader
-        title="AI Finance Chat"
+        title="AI Assistant"
         description="Ask questions about your money"
       />
 

@@ -504,10 +504,22 @@ export function IncomeContent() {
   }
 
   const countedIncome = filteredIncomeTransactions.filter(t=>!t.exclude_from_monthly && !t.refund_of_transaction_id);
-  const totalIncomeBase = filteredIncomeTransactions.reduce(
-    (s, t) => s + convertCurrency(monthlyAmount(t), t.currency, baseCurrency, fx),
-    0
-  );
+  // Earnings only: refunds and excluded deposits move cash but aren't income.
+  const toBase = (t: (typeof countedIncome)[number]) => convertCurrency(monthlyAmount(t), t.currency, baseCurrency, fx);
+  const sumBase = (list: typeof countedIncome) => list.reduce((s, t) => s + toBase(t), 0);
+  const nowMonth = todayEST().slice(0, 7);
+  const monthsBack = (n: number) => {
+    const d = new Date(`${nowMonth}-01T00:00:00Z`);
+    d.setUTCMonth(d.getUTCMonth() - n);
+    return d.toISOString().slice(0, 7);
+  };
+  const thisMonthBase = sumBase(countedIncome.filter((t) => t.date.startsWith(nowMonth)));
+  const prior3 = [1, 2, 3].map(monthsBack);
+  const avg3Base = sumBase(countedIncome.filter((t) => prior3.includes(t.date.slice(0, 7)))) / 3;
+  const ytdBase = sumBase(countedIncome.filter((t) => t.date.startsWith(nowMonth.slice(0, 4))));
+  const notEarningsBase = filteredIncomeTransactions
+    .filter((t) => t.exclude_from_monthly || t.refund_of_transaction_id)
+    .reduce((s, t) => s + convertCurrency(t.amount, t.currency, baseCurrency, fx), 0);
 
   // Other accounts for split (exclude the selected deposit account)
   const depositCurrency: CurrencyCode =
@@ -536,23 +548,20 @@ export function IncomeContent() {
 
       <div className="mb-6 grid gap-4 sm:grid-cols-3">
         <StatCard
-          title="Total Income"
-          value={m(totalIncomeBase)}
-          subtitle={filterBankId ? "Filtered" : "All time"}
+          title="Earned this month"
+          value={m(thisMonthBase)}
+          subtitle={notEarningsBase > 0 ? `Excludes ${m(notEarningsBase)} refunds and excluded deposits` : filterBankId ? "Filtered" : undefined}
           icon={<Wallet className="h-5 w-5" />}
         />
         <StatCard
-          title="Entries"
-          value={filteredIncomeTransactions.length.toString()}
+          title="Monthly average"
+          value={m(avg3Base)}
+          subtitle="Previous 3 months"
           icon={<Calendar className="h-5 w-5" />}
         />
         <StatCard
-          title="Avg Income"
-          value={m(
-            countedIncome.length > 0
-              ? totalIncomeBase / countedIncome.length
-              : 0
-          )}
+          title="Year to date"
+          value={m(ytdBase)}
           icon={<Zap className="h-5 w-5" />}
         />
       </div>

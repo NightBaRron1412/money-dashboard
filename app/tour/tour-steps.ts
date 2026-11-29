@@ -231,7 +231,7 @@ export const demoTourSteps: Tour[] = [
       // ── AI Chat (/demo/chat) ──────────────────────────────────────
       {
         icon: "💬",
-        title: "AI Finance Chat",
+        title: "AI Assistant",
         content:
           "Ask questions about your finances in plain English — " +
           "\"How much did I spend on food?\" or \"Am I on track with my goals?\"",
