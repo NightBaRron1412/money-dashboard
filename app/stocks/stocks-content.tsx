@@ -28,6 +28,7 @@ import {
   DollarSign,
   ArrowUp,
   ArrowDown,
+  ChevronDown,
   Check,
   X,
 } from "lucide-react";
@@ -70,6 +71,14 @@ const COLORS = [
   "#4f6edb", "#6581c3", "#4f8f7e", "#d4875f", "#c45f5f",
   "#bc7297", "#6879ad", "#478596", "#b66f7f", "#568ba1",
 ];
+const MAX_ALLOCATION_SLICES = 7;
+const OTHER_HOLDINGS_COLOR = "var(--text-secondary)";
+
+function formatAllocationShare(value: number, total: number) {
+  const percent = (value / total) * 100;
+  return percent < 0.1 ? "<0.1%" : `${percent.toFixed(1)}%`;
+}
+
 const CHART_AXIS_COLOR = "var(--text-secondary)";
 const CHART_GRID_COLOR = "color-mix(in srgb, var(--text-secondary) 28%, transparent)";
 const CHART_TOOLTIP_BG = "var(--bg-secondary)";
@@ -310,12 +319,28 @@ export function StocksContent() {
       : holdingsWithPrices;
     const map: Record<string, number> = {};
     for (const h of source) {
+      if (!h.hasPrice || !Number.isFinite(h.marketValue) || h.marketValue <= 0) continue;
       map[h.sym] = (map[h.sym] || 0) + h.marketValue;
     }
     return Object.entries(map)
-      .map(([name, value]) => ({ name, value: Math.round(value * 100) / 100 }))
+      .map(([name, value]) => ({ name, value }))
       .sort((a, b) => b.value - a.value);
   }, [holdingsWithPrices, pieAccountFilter]);
+
+  const allocationTotal = pieData.reduce((sum, holding) => sum + holding.value, 0);
+  const hasOtherHoldings = pieData.length > MAX_ALLOCATION_SLICES;
+  const largestHoldings = hasOtherHoldings ? pieData.slice(0, MAX_ALLOCATION_SLICES - 1) : pieData;
+  const smallerHoldings = pieData.slice(largestHoldings.length);
+  const otherHoldings = {
+    name: "Other holdings",
+    value: smallerHoldings.reduce((sum, holding) => sum + holding.value, 0),
+    color: OTHER_HOLDINGS_COLOR,
+  };
+  const allocationSlices = largestHoldings.map((holding, index) => ({
+    ...holding,
+    color: COLORS[index % COLORS.length],
+  }));
+  if (hasOtherHoldings) allocationSlices.push(otherHoldings);
 
   // Performance bar: separate account filter
   const [perfAccountFilter, setPerfAccountFilter] = useState<string>("");
@@ -735,13 +760,13 @@ export function StocksContent() {
           {/* Charts */}
           <div className="mb-6 grid gap-6 lg:grid-cols-2">
             {/* Allocation pie */}
-            {pieData.length > 0 && (
-              <div className="rounded-2xl border border-border-subtle bg-bg-secondary p-5">
-                <div className="mb-4 flex items-center justify-between gap-2">
-                  <h3 className="text-sm font-semibold text-text-primary">
+              <section aria-labelledby="portfolio-allocation-heading" className="min-w-0 rounded-2xl border border-border-subtle bg-bg-secondary p-5">
+                <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+                  <h3 id="portfolio-allocation-heading" className="text-sm font-semibold text-text-primary">
                     Portfolio Allocation
                   </h3>
                   <select
+                    aria-label="Portfolio allocation account"
                     value={pieAccountFilter}
                     onChange={(e) => setPieAccountFilter(e.target.value)}
                     className="rounded-lg border border-border-subtle bg-bg-elevated px-2 py-1 text-xs text-text-primary outline-none focus:border-accent-purple"
@@ -752,54 +777,86 @@ export function StocksContent() {
                     ))}
                   </select>
                 </div>
-                <ResponsiveContainer width="100%" height={280}>
-                  <PieChart>
-                    <Pie
-                      data={pieData}
-                      cx="50%"
-                      cy="50%"
-                      innerRadius={60}
-                      outerRadius={100}
-                      paddingAngle={2}
-                      dataKey="value"
-                      stroke="none"
-                      label={({ name, percent }) =>
-                        showBalances
-                          ? `${name} ${((percent ?? 0) * 100).toFixed(0)}%`
-                          : name
-                      }
-                      labelLine={false}
-                    >
-                      {pieData.map((entry, idx) => (
-                        <Cell
-                          key={entry.name}
-                          fill={COLORS[idx % COLORS.length]}
-                          stroke="none"
-                        />
-                      ))}
-                    </Pie>
-                    <Tooltip
-                      contentStyle={{
-                        background: CHART_TOOLTIP_BG,
-                        border: CHART_TOOLTIP_BORDER,
-                        borderRadius: 12,
-                        fontSize: 12,
-                        color: CHART_TOOLTIP_TEXT,
-                      }}
-                      itemStyle={{ color: CHART_TOOLTIP_TEXT }}
-                      labelStyle={{ color: CHART_TOOLTIP_LABEL }}
-                      cursor={{ fill: CHART_CURSOR }}
-                      formatter={(value) => [
-                        showBalances
-                          ? formatMoney(Number(value ?? 0), currency)
-                          : HIDDEN_BALANCE,
-                        "",
-                      ]}
-                    />
-                  </PieChart>
-                </ResponsiveContainer>
-              </div>
-            )}
+                {allocationSlices.length > 0 ? (
+                  <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,11rem),1fr))] items-center gap-4">
+                    <div aria-hidden="true" className="min-w-0">
+                      <ResponsiveContainer width="100%" height={184}>
+                        <PieChart accessibilityLayer={false}>
+                          <Pie
+                            data={allocationSlices}
+                            innerRadius="57%"
+                            outerRadius="92%"
+                            paddingAngle={2}
+                            dataKey="value"
+                            stroke="none"
+                          >
+                            {allocationSlices.map(({ name, color }) => (
+                              <Cell key={name} fill={color} />
+                            ))}
+                          </Pie>
+                          <Tooltip
+                            contentStyle={{
+                              background: CHART_TOOLTIP_BG,
+                              border: CHART_TOOLTIP_BORDER,
+                              borderRadius: 12,
+                              fontSize: 12,
+                            }}
+                            itemStyle={{ color: CHART_TOOLTIP_TEXT }}
+                            labelStyle={{ color: CHART_TOOLTIP_LABEL }}
+                            formatter={(value) => [
+                              showBalances ? formatMoney(Number(value ?? 0), currency) : HIDDEN_BALANCE,
+                              "",
+                            ]}
+                          />
+                        </PieChart>
+                      </ResponsiveContainer>
+                    </div>
+                    <div className="min-w-0 text-xs">
+                      <ul aria-label="Allocation by holding" className="space-y-1.5">
+                        {allocationSlices.slice(0, largestHoldings.length).map(({ name, value, color }) => (
+                          <li key={name} className="flex items-center justify-between gap-3">
+                            <span className="flex min-w-0 items-center gap-2">
+                              <span aria-hidden="true" className="size-2 shrink-0 rounded-full" style={{ backgroundColor: color }} />
+                              <span className="break-all font-medium text-text-primary">{name}</span>
+                            </span>
+                            <span className="shrink-0 tabular-nums text-text-secondary">
+                              {showBalances ? formatAllocationShare(value, allocationTotal) : HIDDEN_BALANCE}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                      {hasOtherHoldings && (
+                        <details key={pieAccountFilter} className="group mt-2 border-t border-border-subtle pt-2">
+                          <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-text-secondary focus-visible:outline focus-visible:outline-accent-purple">
+                            <span className="flex items-center gap-2">
+                              <span aria-hidden="true" className="size-2 shrink-0 rounded-full" style={{ backgroundColor: otherHoldings.color }} />
+                              Other holdings ({smallerHoldings.length})
+                            </span>
+                            <span className="flex shrink-0 items-center gap-1 tabular-nums">
+                              {showBalances ? formatAllocationShare(otherHoldings.value, allocationTotal) : HIDDEN_BALANCE}
+                              <ChevronDown aria-hidden="true" className="size-3 group-open:rotate-180" />
+                            </span>
+                          </summary>
+                          <ul aria-label="Smaller holdings" className="mt-2 space-y-1.5 pl-4 text-text-secondary">
+                            {smallerHoldings.map(({ name, value }) => (
+                              <li key={name} className="flex items-center justify-between gap-3">
+                                <span className="break-all">{name}</span>
+                                <span className="shrink-0 tabular-nums">
+                                  {showBalances ? formatAllocationShare(value, allocationTotal) : HIDDEN_BALANCE}
+                                </span>
+                              </li>
+                            ))}
+                          </ul>
+                        </details>
+                      )}
+                    </div>
+                  </div>
+                ) : (
+                  <p className="py-8 text-center text-sm text-text-secondary">
+                    {quotesLoading ? "Loading allocation…" : "No priced holdings for this selection."}
+                  </p>
+                )}
+              </section>
 
             {/* Performance bar */}
             {perfData.length > 0 && (
