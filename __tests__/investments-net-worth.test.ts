@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Account, CurrencyCode, Holding } from "@/lib/money/database.types";
-import { computeInvestmentsBase, computeNetWorthBase } from "@/lib/money/net-worth";
+import { computeInvestmentsBase, computeNetWorthBase, valueBalances } from "@/lib/money/net-worth";
 
 const acct = (id: string, currency: CurrencyCode, details?: Account["balance_details"]): Account => ({
   id, user_id: "o", name: id, type: "investing", currency, starting_balance: 0,
@@ -51,5 +51,27 @@ describe("computeInvestmentsBase", () => {
     const r = computeInvestmentsBase({ accounts, balances, holdings, quotes, toBase });
     const total = computeNetWorthBase({ cashBase: 1000, holdingsBase: r.totalBase, dividendsBase: 0, creditCardDebtBase: 200 });
     expect(total).toBeCloseTo(800 + r.totalBase);
+  });
+});
+
+describe("valueBalances", () => {
+  const conv = (n: number, from: CurrencyCode, to: CurrencyCode) => (toBase(n, from) / toBase(1, to));
+  it("values investing accounts at market value plus cash in their own currency", () => {
+    const tfsa = acct("tfsa", "CAD", { investment_cash_source: "holdings" });
+    const bank = { ...acct("bank", "CAD"), type: "checking" as const };
+    const out = valueBalances({
+      accounts: [tfsa, bank],
+      balances: { tfsa: 21000, bank: 500 },
+      holdings: [hold("tfsa", "XEQT", 10), hold("tfsa", "CASHCAD", 5)],
+      quotes: { XEQT: { price: 30, currency: "CAD" } },
+      convert: conv,
+    });
+    expect(out).toEqual({ tfsa: 305, bank: 500 });
+  });
+
+  it("keeps the ledger figure when a price is missing", () => {
+    const tfsa = acct("tfsa", "CAD", { investment_cash_source: "holdings" });
+    const out = valueBalances({ accounts: [tfsa], balances: { tfsa: 21000 }, holdings: [hold("tfsa", "XEQT", 10)], quotes: {}, convert: conv });
+    expect(out.tfsa).toBe(21000);
   });
 });

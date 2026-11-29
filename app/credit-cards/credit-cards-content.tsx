@@ -717,7 +717,7 @@ export function CreditCardsContent() {
       <div data-tour="credit-cards-header">
       <PageHeader
         title="Credit Cards"
-        description="Manage cards, charges, and payments"
+        description="What you owe on each card, plus purchases, payments, refunds and credits."
         action={
           <div className="flex items-center gap-2">
             {creditCards.length > 0 && (

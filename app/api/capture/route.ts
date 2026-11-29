@@ -87,10 +87,17 @@ export async function POST(req: Request) {
   return NextResponse.json({ ok: true, id: data.id, summary }, { status: 201 });
 }
 
-/** GET /api/capture: tells the signed-in app whether Shortcuts can authenticate. Never returns the token. */
-export async function GET() {
+/** GET /api/capture: tells the signed-in app whether Shortcuts can authenticate. */
+export async function GET(req: Request) {
   const authErr = await requireAuth();
   if (authErr) return authErr;
   const secret = process.env.MONEY_CAPTURE_TOKEN;
-  return NextResponse.json({ configured: !!secret && secret.length >= 24 }, { headers: { "Cache-Control": "no-store" } });
+  const configured = !!secret && secret.length >= 24;
+  // ?reveal=1 lets the PIN-signed-in owner copy the token into a Shortcut. The session
+  // already has full data access; the token itself can only create drafts.
+  const reveal = new URL(req.url).searchParams.get("reveal") === "1";
+  return NextResponse.json(
+    reveal && configured ? { configured, token: secret } : { configured },
+    { headers: { "Cache-Control": "no-store, private" } },
+  );
 }

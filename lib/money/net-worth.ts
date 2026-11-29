@@ -80,3 +80,31 @@ export function computeInvestmentsBase(input: {
     missingSymbols: [...missing],
   };
 }
+
+/**
+ * Balances for goal progress: investing accounts count what they're worth
+ * (securities + uninvested cash, in the account's currency), never contributions.
+ * Falls back to the ledger for an account with a missing price rather than undercounting.
+ */
+export function valueBalances(input: {
+  accounts: Account[];
+  balances: Record<string, number>;
+  holdings: Holding[];
+  quotes: Record<string, { price: number; currency?: string } | undefined>;
+  convert: (amount: number, from: CurrencyCode, to: CurrencyCode) => number;
+}): Record<string, number> {
+  const out = { ...input.balances };
+  for (const acct of input.accounts) {
+    if (acct.type !== "investing") continue;
+    const own = input.holdings.filter((h) => h.account_id === acct.id);
+    const r = computeInvestmentsBase({
+      accounts: [acct],
+      balances: input.balances,
+      holdings: own,
+      quotes: input.quotes,
+      toBase: (amount, from) => input.convert(amount, from, acct.currency),
+    });
+    if (r.missingSymbols.length === 0 && (own.length > 0 || acct.balance_details?.investment_cash_source)) out[acct.id] = r.totalBase;
+  }
+  return out;
+}

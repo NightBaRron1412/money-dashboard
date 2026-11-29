@@ -197,7 +197,7 @@ export function SettingsContent() {
     <>
       <PageHeader
         title="Settings"
-        description="Configure your finance dashboard"
+        description="Currency, categories, reminders, budget and notifications."
         action={
           <button
             onClick={handleSave}

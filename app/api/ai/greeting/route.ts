@@ -6,7 +6,7 @@ import { getMonthRange, computeAccountBalance } from "@/lib/money/queries";
 import { getServerFxRates, convertToBase, getStockQuotes } from "@/lib/money/server-fx";
 import { computeGoalProgress } from "@/lib/money/goal-allocation";
 import type { CurrencyCode } from "@/lib/money/database.types";
-import { computeInvestmentsBase, computeNetWorthBase } from "@/lib/money/net-worth";
+import { computeInvestmentsBase, computeNetWorthBase, valueBalances } from "@/lib/money/net-worth";
 import { isIncludedInMonthlyTotals, monthlyAmount } from "@/lib/money/transaction-filters";
 
 export const maxDuration = 30;
@@ -126,7 +126,7 @@ export async function GET() {
     });
 
     // Goal progress
-    const goalProgress = computeGoalProgress(goals, goalAccounts, balances, accounts, base, fx);
+    const goalProgress = computeGoalProgress(goals, goalAccounts, valueBalances({ accounts, balances, holdings, quotes: stockQuotes, convert: (n, from, to) => convertToBase(n, from, to, fx) }), accounts, base, fx);
     const closestGoal = goals
       .filter((g) => g.target_amount && g.target_amount > 0 && !g.completed_at)
       .map((g) => ({

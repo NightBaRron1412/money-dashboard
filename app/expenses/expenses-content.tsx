@@ -520,7 +520,7 @@ export function ExpensesContent() {
       <div data-tour="expenses-header">
       <PageHeader
         title="Expenses"
-        description="Track and categorize your spending"
+        description="Everything you spent from bank accounts and cards, with refunds and shared costs applied."
         action={
           <button
             onClick={() => setShowAdd(true)}
