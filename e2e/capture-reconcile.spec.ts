@@ -11,13 +11,15 @@ test("a bank SMS becomes an expense in a few taps", async ({ page }) => {
   await page.goto("/demo/inbox");
   const card = draft(page, "SMS");
   await expect(card.getByText("CARREFOUR MAADI", { exact: false }).filter({ visible: true }).first()).toBeVisible();
-  await card.getByLabel("Paid with").selectOption({ label: "EGP Bank (sample) · EGP" });
+  // The only EGP bank account is pre-selected from the alert's currency.
+  await expect(card.getByLabel("Paid with")).toHaveValue("acct:demo-acct-egp-bank");
   await card.getByRole("button", { name: "Add expense" }).click();
   await expect(page.getByText("Added to your ledger").filter({ visible: true }).first()).toBeVisible();
   await expect(page.getByRole("form", { name: "Draft from SMS" })).toHaveCount(1);
 
-  await page.goto("/demo/accounts");
-  await expect(page.getByText("EGP Bank (sample)").filter({ visible: true }).first()).toBeVisible();
+  // The alert's available balance is now the account's dated available balance.
+  await page.getByRole("link", { name: "Accounts" }).filter({ visible: true }).first().click();
+  await expect(page.getByText("EGP 38,749.50").filter({ visible: true }).first()).toBeVisible();
 });
 
 test("a posted screenshot links to its pending entry and corrects the amount without a duplicate", async ({ page }) => {

@@ -754,7 +754,7 @@ export function getDemoMoneyData(): DemoMoneyData {
   });
   // Sanitized sample alerts for the transaction inbox.
   const captureDrafts: CaptureDraft[] = [
-    draft({ id: "demo-capture-1", source: "sms", source_label: "Sample Bank", amount: 1250.5, currency: "EGP", merchant: "CARREFOUR MAADI", card_hint: "•4821", excerpt: "Your card ending 4821 was charged EGP 1,250.50 at CARREFOUR MAADI. Available balance EGP 9,400.00" }),
+    draft({ id: "demo-capture-1", source: "sms", source_label: "Sample Bank", amount: 1250.5, currency: "EGP", merchant: "CARREFOUR MAADI", card_hint: "•4821", excerpt: "Your card ending 4821 was charged EGP 1,250.50 at CARREFOUR MAADI. Available balance EGP 38,749.50", available_balance: 38749.5 }),
     draft({ id: "demo-capture-2", source: "screenshot", amount: 57.5, currency: null, merchant: "Corner Cafe", occurred_on: dateOffset(-1), uncertain: ["currency", "card"], excerpt: "Corner Cafe  Total $57.50  Thank you!" }),
     draft({ id: "demo-capture-3", source: "sms", source_label: "Sample Bank", kind: "transfer", amount: 5000, currency: "EGP", merchant: "EGP Brokerage", excerpt: "InstaPay transfer of EGP 5,000 to EGP Brokerage has been debited" }),
     draft({ id: "demo-capture-4", source: "notification", kind: "refund", amount: 20, currency: "CAD", merchant: "Metro", card_hint: null, excerpt: "Refund of CAD 20.00 from Metro credited to your account" }),

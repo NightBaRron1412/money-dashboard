@@ -427,6 +427,7 @@ export interface CaptureDraft {
   pending: boolean;
   uncertain: string[];
   excerpt: string | null;
+  available_balance?: number | null;
   dedupe_hash: string;
   transaction_id: string | null;
   created_at: string;

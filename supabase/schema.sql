@@ -327,6 +327,7 @@ create table if not exists public.money_capture_drafts (
   pending        boolean not null default false,
   uncertain      text[] not null default '{}',
   excerpt        text check (excerpt is null or char_length(excerpt) <= 280),
+  available_balance numeric(14,2),
   dedupe_hash    text not null,
   transaction_id uuid references public.money_transactions(id) on delete set null,
   created_at     timestamptz not null default now(),
