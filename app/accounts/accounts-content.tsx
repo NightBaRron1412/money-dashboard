@@ -16,6 +16,7 @@ import {
   StatCard,
   todayEST,
   PageSkeleton,
+  Skeleton,
 } from "../components/money-ui";
 import {
   PiggyBank,
@@ -58,6 +59,7 @@ import {
 import { SortableContext, arrayMove, rectSortingStrategy } from "@dnd-kit/sortable";
 import { SortableCard } from "../components/sortable-card";
 import { BalanceDetailsDialog } from "./balance-details-dialog";
+import { buildLedger } from "@/lib/money/ledger";
 import { AmountField, DateField } from "../components/form-fields";
 import { CARD_COLORS, cardColorClasses } from "../components/card-colors";
 
@@ -147,22 +149,20 @@ export function AccountsContent() {
   // Transfer sorting
   // Running balance ledger state
   const [ledgerAccountId, setLedgerAccountId] = useState<string>("");
-  const [ledgerTxs, setLedgerTxs] = useState<TransactionWithBalance[]>([]);
-  const [ledgerLoading, setLedgerLoading] = useState(false);
-
-  const loadLedger = useCallback(async (accountId: string) => {
-    if (!accountId) return;
-    setLedgerAccountId(accountId);
-    setLedgerLoading(true);
-    try {
-      const res = await fetch(`/api/running-balance?account_id=${accountId}`);
-      const data = await res.json();
-      if (res.ok) {
-        setLedgerTxs(data.transactions || []);
-      }
-    } catch { /* ignore */ }
-    finally { setLedgerLoading(false); }
-  }, []);
+  // Built from the loaded data: works in the demo, and updates as soon as an entry changes.
+  const ledgerTxs = useMemo<TransactionWithBalance[]>(() => {
+    const acct = accounts.find((x) => x.id === ledgerAccountId);
+    return acct ? buildLedger(acct, transactions, creditCardPayments, creditCards) : [];
+  }, [ledgerAccountId, accounts, transactions, creditCardPayments, creditCards]);
+  const ledgerLoading = false;
+  const loadLedger = useCallback((accountId: string) => { if (accountId) setLedgerAccountId(accountId); }, []);
+  // The ledger renders below the cards: bring it into view once it's on the page.
+  useEffect(() => {
+    if (!ledgerAccountId) return;
+    const el = document.getElementById("account-ledger");
+    el?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
+    el?.focus({ preventScroll: true });
+  }, [ledgerAccountId]);
 
   const [txSortKey, setTxSortKey] = useState<"date" | "from" | "to" | "amount">("date");
   const [txSortDir, setTxSortDir] = useState<"asc" | "desc">("desc");
@@ -548,7 +548,8 @@ export function AccountsContent() {
               <SortableCard key={acct.id} id={acct.id}>
                 {({ Handle }) => (
               <div
-                className={`rounded-2xl border border-border-subtle bg-bg-secondary p-5 transition hover:border-accent-blue/30 ${acct.archived ? "opacity-60" : ""}`}
+                id={`account-card-${acct.id}`}
+                className={`rounded-2xl border bg-bg-secondary p-5 transition-colors hover:border-accent-blue/30 ${ledgerAccountId === acct.id ? "border-accent-blue ring-1 ring-accent-blue" : "border-border-subtle"} ${acct.archived ? "opacity-60" : ""}`}
               >
                 <div className="flex items-start justify-between">
                   <div className="flex items-center gap-3">
@@ -664,9 +665,11 @@ export function AccountsContent() {
                   <div className="mt-2 flex gap-2">
                     <button
                       onClick={() => loadLedger(acct.id)}
-                      className="flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-border-subtle px-3 py-1.5 text-xs text-text-secondary transition hover:border-accent-blue hover:text-accent-blue"
+                      aria-pressed={ledgerAccountId === acct.id}
+                      aria-controls="account-ledger"
+                      className={`flex flex-1 items-center justify-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs transition-colors ${ledgerAccountId === acct.id ? "border-transparent bg-text-primary text-bg-main" : "border-border-subtle text-text-secondary hover:border-accent-blue hover:text-accent-blue"}`}
                     >
-                      <BookOpen className="h-3 w-3" /> Ledger
+                      <BookOpen className="h-3 w-3" /> {ledgerAccountId === acct.id ? "Viewing ledger ↓" : "Ledger"}
                     </button>
                     <button
                       onClick={() => openCorrection(acct.id)}
@@ -792,22 +795,33 @@ export function AccountsContent() {
         const acct = accounts.find((a) => a.id === ledgerAccountId);
         if (!acct) return null;
         return (
-          <section className="mt-8">
-            <div className="mb-3 flex items-center justify-between">
-              <h2 className="text-base font-semibold text-text-primary flex items-center gap-2">
-                <BookOpen className="h-4 w-4 text-accent-purple" />
-                Ledger — {acct.name}
-              </h2>
+          <section id="account-ledger" tabIndex={-1} aria-labelledby="account-ledger-title" className="mt-8 scroll-mt-4 outline-none">
+            <div className="sticky top-0 z-10 -mx-1 mb-3 flex items-center justify-between gap-3 rounded-xl bg-bg-main/95 px-1 py-2 backdrop-blur">
+              <div className="min-w-0">
+                <h2 id="account-ledger-title" className="flex items-center gap-2 text-base font-semibold text-text-primary">
+                  <BookOpen className="h-4 w-4 text-text-secondary" aria-hidden />
+                  <span className="truncate">Ledger · {acct.name}</span>
+                </h2>
+                <p className="mt-0.5 text-xs text-text-secondary">{acct.currency} · every entry with the running balance after it</p>
+              </div>
               <button
-                onClick={() => { setLedgerAccountId(""); setLedgerTxs([]); }}
-                className="rounded-lg p-1 text-text-secondary hover:bg-bg-elevated hover:text-text-primary"
-               aria-label="Close" title="Close">
-                <X className="h-4 w-4" />
+                onClick={() => {
+                  setLedgerAccountId("");
+                  document.getElementById(`account-card-${acct.id}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+                }}
+                className="money-secondary-action inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-[10px] px-3 text-xs font-medium"
+              >
+                <X className="h-3.5 w-3.5" aria-hidden /> Back to accounts
               </button>
             </div>
             {ledgerLoading ? (
-              <div className="flex justify-center py-8">
-                <Loader2 className="h-6 w-6 animate-spin text-accent-purple" />
+              <div role="status" aria-label="Loading ledger" className="money-surface divide-y divide-[color:var(--border-subtle)]">
+                {[0, 1, 2, 3, 4].map((i) => (
+                  <div key={i} className="flex items-center justify-between gap-4 px-4 py-4">
+                    <div className="min-w-0 flex-1"><Skeleton className="h-4 w-40 max-w-full" /><Skeleton className="mt-2 h-3 w-24" /></div>
+                    <Skeleton className="h-4 w-20" />
+                  </div>
+                ))}
               </div>
             ) : ledgerTxs.length === 0 ? (
               <p className="rounded-2xl border border-border-subtle bg-bg-secondary p-6 text-center text-sm text-text-secondary">
@@ -815,7 +829,7 @@ export function AccountsContent() {
               </p>
             ) : (
               <div className="overflow-x-auto rounded-2xl border border-border-subtle">
-                <table className="w-full min-w-[600px] text-sm [&_th]:whitespace-nowrap [&_td]:whitespace-nowrap">
+                <table className="money-ledger-list w-full min-w-[600px] text-sm [&_th]:whitespace-nowrap [&_td]:whitespace-nowrap">
                   <thead>
                     <tr className="border-b border-border-subtle bg-bg-secondary">
                       <th className="px-3 py-3 text-left text-xs font-medium text-text-secondary sm:px-4 cursor-pointer select-none hover:text-text-primary" onClick={() => toggleLedgerSort("date")}>Date<LedgerSortIcon col="date" /></th>
@@ -833,10 +847,10 @@ export function AccountsContent() {
                           key={tx.id}
                           className="border-b border-border-subtle last:border-0 hover:bg-bg-elevated/50"
                         >
-                          <td className="px-3 py-2.5 text-text-secondary sm:px-4">
+                          <td data-field="date" className="px-3 py-2.5 text-text-secondary sm:px-4">
                             {format(new Date(tx.date + "T00:00:00"), "MMM d, yyyy")}
                           </td>
-                          <td className="px-3 py-2.5 sm:px-4">
+                          <td data-field="category" className="px-3 py-2.5 sm:px-4">
                             <span className={`inline-flex rounded-lg px-2 py-0.5 text-[11px] font-medium ${
                               tx.category === "CC Payment"
                                 ? "bg-accent-purple/10 text-accent-purple"
@@ -851,10 +865,10 @@ export function AccountsContent() {
                               {tx.category === "CC Payment" ? "cc payment" : tx.type}
                             </span>
                           </td>
-                          <td className="px-3 py-2.5 text-text-primary sm:px-4">
+                          <td data-field="merchant" className="px-3 py-2.5 text-text-primary sm:px-4">
                             <span className="block max-w-[200px] truncate" title={tx.merchant || tx.category || tx.notes || undefined}>{tx.merchant || tx.category || tx.notes || "—"}</span>
                           </td>
-                          <td className={`px-3 py-2.5 text-right font-medium sm:px-4 ${
+                          <td data-field="amount" className={`px-3 py-2.5 text-right font-medium sm:px-4 ${
                             isPositive ? "text-emerald-400" : "text-red-400"
                           }`}>
                             {showBalances ? (
@@ -866,7 +880,7 @@ export function AccountsContent() {
                               </span>
                             ) : HIDDEN_BALANCE}
                           </td>
-                          <td className="px-3 py-2.5 text-right font-semibold text-text-primary sm:px-4">
+                          <td data-field="balance" className="px-3 py-2.5 text-right font-semibold text-text-primary sm:px-4">
                             {showBalances
                               ? formatMoney(tx.running_balance, acct.currency)
                               : HIDDEN_BALANCE
