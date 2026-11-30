@@ -40,6 +40,10 @@ Covers every route in the demo workspace (the same components the signed-in app 
 | 29 | "$" favicon off-centre (font-dependent); generic logo | Global | Geometric "m." mark for all icons, sidebar and phone toolbar |
 | 30 | Bank alerts: "@MERCHANT" with no space missed; Paid-with not guessed; available balance ignored | Inbox | Parsed; Paid-with guessed (remembered → card digits → only account in that currency); same-day available balance saved to the account |
 
+| 31 | Phone Overview ran about 11 screens | Overview | Goals, Portfolio and the 90-day forecast collapse to one-line summaries on phones (expand on tap); about a third shorter |
+| 32 | Phone ledger rows took 4 lines each | Expenses, Income, Accounts, Cards | Two lines: merchant + amount, then date · category · account with actions; lists about 25% shorter |
+| 33 | Logo blank on phones (duplicate SVG gradient ids with the hidden sidebar copy) | Toolbar | Unique ids per instance |
+
 ## Navigation
 
 Inbox joins Overview at the top of the sidebar and takes a phone tab. Investments moves to More on phone. Inbox is also reachable from the command palette, the overview attention row, Reconcile and Subscriptions.
