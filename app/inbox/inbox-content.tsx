@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import toast from "react-hot-toast";
 import { Bell, Camera, CheckCircle2, ClipboardPaste, CreditCard, Inbox, Link2, Loader2, Mail, MessageSquare, Smartphone, Wallet } from "lucide-react";
-import type { CaptureDraft, CurrencyCode } from "@/lib/money/database.types";
+import type { CaptureDraft, CurrencyCode, RecurrenceFrequency } from "@/lib/money/database.types";
 import { findCaptureMatches, type CaptureKind } from "@/lib/money/capture";
 import {
   captureText,
@@ -22,6 +22,8 @@ import { useAddIntent } from "../hooks/use-add-intent";
 import { useBalanceVisibility } from "../balance-visibility-provider";
 import { EmptyState, formatMoney, HIDDEN_BALANCE, PageHeader, Skeleton, todayEST } from "../components/money-ui";
 import { cn } from "@/lib/utils";
+import { ExpenseShare } from "../components/expense-share";
+import { MonthlyExclusion } from "../components/monthly-exclusion";
 
 const SOURCE_META: Record<CaptureDraft["source"], { label: string; icon: typeof Inbox }> = {
   sms: { label: "SMS", icon: MessageSquare },
@@ -173,7 +175,7 @@ export function InboxContent() {
 }
 
 function DraftCard({ draft, data, onDone }: { draft: CaptureDraft; data: ReturnType<typeof useMoneyData>; onDone: () => Promise<void> }) {
-  const { accounts, creditCards, transactions, creditCardCharges, creditCardPayments, settings, balances } = data;
+  const { accounts, creditCards, transactions, creditCardCharges, creditCardPayments, settings, balances, goals } = data;
   const { showBalances } = useBalanceVisibility();
   const meta = SOURCE_META[draft.source];
   const Icon = meta.icon;
@@ -187,6 +189,14 @@ function DraftCard({ draft, data, onDone }: { draft: CaptureDraft; data: ReturnT
   const [payFrom, setPayFrom] = useState("");
   const [toAccount, setToAccount] = useState("");
   const [category, setCategory] = useState("");
+  const [categoryFrom, setCategoryFrom] = useState<"" | "history" | "ai">("");
+  const [notes, setNotes] = useState("");
+  const [excludeMonthly, setExcludeMonthly] = useState(false);
+  const [sharePercent, setSharePercent] = useState(100);
+  const [sharedWith, setSharedWith] = useState("");
+  const [goalId, setGoalId] = useState("");
+  const [recurring, setRecurring] = useState(false);
+  const [recurrence, setRecurrence] = useState<RecurrenceFrequency>("monthly");
   const [match, setMatch] = useState<string>("");
   const [updateAmount, setUpdateAmount] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -235,7 +245,30 @@ function DraftCard({ draft, data, onDone }: { draft: CaptureDraft; data: ReturnT
     setMatch(top && !top.amountDiffers && top.days <= 1 ? top.transactionId : "");
   }, [matches, kind]);
   const selectedMatch = matches.find((m) => m.transactionId === match);
-  const categories = settings?.expense_categories ?? [];
+  const categories = useMemo(() => settings?.expense_categories ?? [], [settings?.expense_categories]);
+
+  // Category: what you used last time for this merchant, else the AI suggestion.
+  const pathnameIsDemo = typeof window !== "undefined" && window.location.pathname.startsWith("/demo");
+  useEffect(() => {
+    if (kind !== "expense" || category || !merchant.trim() || categories.length === 0) return;
+    const key = merchant.trim().toLowerCase();
+    const past = transactions.find((t) => t.type === "expense" && t.category && categories.includes(t.category) && t.merchant?.trim().toLowerCase() === key);
+    if (past?.category) { setCategory(past.category); setCategoryFrom("history"); return; }
+    if (pathnameIsDemo) return;
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => {
+      fetch("/api/ai/categorize", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ merchant: merchant.trim(), categories }),
+        signal: ctrl.signal,
+      })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => { if (d?.category && categories.includes(d.category)) { setCategory((c) => c || d.category); setCategoryFrom("ai"); } })
+        .catch(() => undefined);
+    }, 400);
+    return () => { clearTimeout(timer); ctrl.abort(); };
+  }, [kind, merchant, category, categories, transactions, pathnameIsDemo]);
 
   const flag = (f: string) => (flagged.has(f) ? "ring-2 ring-[color:var(--status-warning)] ring-offset-1 ring-offset-[var(--card-bg)]" : "");
   const describe = (id: string) => {
@@ -304,11 +337,19 @@ function DraftCard({ draft, data, onDone }: { draft: CaptureDraft; data: ReturnT
     if (chosen.currency !== effectiveCurrency && kind !== "transfer") return setErr(`${chosen.label} uses ${chosen.currency}. Change the currency or pick another account.`);
     const [srcType, srcId] = payFrom.split(":") as ["acct" | "card", string];
     const value = Math.round(amt * 100) / 100;
+    const captured = `Captured from ${meta.label.toLowerCase()}${draft.source_label ? ` (${draft.source_label})` : ""}`;
+    const extras = {
+      exclude_from_monthly: excludeMonthly,
+      personal_share_percent: kind === "expense" ? sharePercent : 100,
+      shared_with: kind === "expense" && sharedWith.trim() ? sharedWith.trim() : null,
+      goal_id: goalId || null,
+    };
     const base = {
       date, amount: value, currency: effectiveCurrency, merchant: merchant || null, from_account_id: null, to_account_id: null,
       // Same draft confirmed twice (e.g. after a dropped connection) can't create two records.
       idempotency_key: draft.id,
-      is_recurring: false, recurrence: null, notes: `Captured from ${meta.label.toLowerCase()}${draft.source_label ? ` (${draft.source_label})` : ""}`,
+      is_recurring: recurring, recurrence: recurring ? recurrence : null,
+      notes: notes.trim() ? `${notes.trim()} · ${captured}` : captured,
     };
 
     setBusy(true);
@@ -319,15 +360,15 @@ function DraftCard({ draft, data, onDone }: { draft: CaptureDraft; data: ReturnT
           const card = creditCards.find((c) => c.id === srcId)!;
           const charge = await createLinkedCreditCardCharge(
             { card_id: srcId, date, amount: value, merchant: merchant || null, category: category || null, notes: base.notes },
-            { currency: card.currency, cardName: card.name },
+            { currency: card.currency, cardName: card.name, ...extras, is_recurring: recurring, recurrence: recurring ? recurrence : null },
           );
           txId = charge.linked_transaction_id;
         } else {
-          txId = (await createTransaction({ ...base, type: "expense", category: category || null, account_id: srcId })).id;
+          txId = (await createTransaction({ ...base, ...extras, type: "expense", category: category || null, account_id: srcId })).id;
         }
       } else if (kind === "income") {
         if (srcType !== "acct") throw new Error("Income goes to a bank or broker account.");
-        txId = (await createTransaction({ ...base, type: "income", category: category || "Other", account_id: srcId })).id;
+        txId = (await createTransaction({ ...base, exclude_from_monthly: excludeMonthly, goal_id: goalId || null, type: "income", category: category || "Other", account_id: srcId })).id;
       } else if (kind === "refund") {
         if (!match) throw new Error("Choose the original purchase so spending reports stay correct.");
         if (srcType === "card") {
@@ -460,11 +501,47 @@ function DraftCard({ draft, data, onDone }: { draft: CaptureDraft; data: ReturnT
         {!linkMode && kind === "expense" && categories.length > 0 && (
           <div className="col-span-2 sm:col-span-3">
             <label className="money-label" htmlFor={`${draft.id}-cat`}>Category</label>
-            <select id={`${draft.id}-cat`} value={category} onChange={(e) => setCategory(e.target.value)} className="money-input">
+            <select id={`${draft.id}-cat`} value={category} onChange={(e) => { setCategory(e.target.value); setCategoryFrom(""); }} className="money-input">
               <option value="">Uncategorized</option>
               {categories.map((c) => <option key={c} value={c}>{c}</option>)}
             </select>
+            {categoryFrom && <p className="mt-1 text-[11px] text-text-secondary">{categoryFrom === "history" ? `Same as last time at ${merchant}` : "Suggested from the merchant"}</p>}
           </div>
+        )}
+        {!linkMode && (kind === "expense" || kind === "income") && (
+          <div className="col-span-2 sm:col-span-6">
+            <label className="money-label" htmlFor={`${draft.id}-notes`}>Notes</label>
+            <input id={`${draft.id}-notes`} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Optional" className="money-input" />
+          </div>
+        )}
+        {!linkMode && (kind === "expense" || kind === "income") && (
+          <details className="col-span-2 rounded-xl border border-border-subtle px-3 py-2 sm:col-span-6">
+            <summary className="flex min-h-9 cursor-pointer items-center text-sm font-medium text-text-primary">More options</summary>
+            <div className="mt-2 space-y-3 pb-2">
+              <MonthlyExclusion checked={excludeMonthly} onChange={setExcludeMonthly} />
+              {kind === "expense" && (
+                <ExpenseShare percent={sharePercent} onPercentChange={setSharePercent} sharedWith={sharedWith} onSharedWithChange={setSharedWith}
+                  amount={amt} currency={(effectiveCurrency ?? "CAD") as CurrencyCode} excluded={excludeMonthly} />
+              )}
+              <label className="flex min-h-11 items-center gap-2 text-sm text-text-primary">
+                <input type="checkbox" checked={recurring} onChange={(e) => setRecurring(e.target.checked)} className="h-4 w-4 accent-[var(--accent-blue)]" /> Recurring
+                {recurring && (
+                  <select aria-label="Frequency" value={recurrence} onChange={(e) => setRecurrence(e.target.value as RecurrenceFrequency)} className="money-input ml-2 w-auto py-1.5">
+                    <option value="weekly">Weekly</option><option value="bi-weekly">Bi-weekly</option><option value="monthly">Monthly</option><option value="yearly">Yearly</option>
+                  </select>
+                )}
+              </label>
+              {goals.length > 0 && (
+                <div>
+                  <label className="money-label" htmlFor={`${draft.id}-goal`}>Link to goal</label>
+                  <select id={`${draft.id}-goal`} value={goalId} onChange={(e) => setGoalId(e.target.value)} className="money-input">
+                    <option value="">No goal</option>
+                    {goals.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
+                  </select>
+                </div>
+              )}
+            </div>
+          </details>
         )}
       </div>
 
