@@ -199,6 +199,8 @@ export interface CaptureMatch {
   transactionId: string;
   score: number;
   amountDiffers: boolean;
+  /** Days between the draft and the record. */
+  days: number;
   reason: string;
 }
 
@@ -237,6 +239,7 @@ export function findCaptureMatches(
         transactionId: t.id,
         score: overlap * 3 + (Math.abs(t.amount - amt) < 0.005 ? 2 : 0) - dayDiff(t.date, draft.occurred_on) / 30,
         amountDiffers: false,
+        days: dayDiff(t.date, draft.occurred_on),
         reason: overlap ? "Same merchant, refundable amount left" : "Same amount",
       });
       continue;
@@ -256,6 +259,7 @@ export function findCaptureMatches(
       transactionId: t.id,
       score: (exact ? 5 : 2) + overlap * 2 - days * 0.5,
       amountDiffers: !exact,
+      days,
       reason: [exact ? "Same amount" : "Similar amount", overlap ? "same merchant" : null, days < 1 ? "same day" : `${Math.round(days)}d apart`, linkedCharge ? "card charge" : null]
         .filter(Boolean)
         .join(", "),

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import toast from "react-hot-toast";
 import { Bell, Camera, CheckCircle2, ClipboardPaste, CreditCard, Inbox, Link2, Loader2, Mail, MessageSquare, Smartphone, Wallet } from "lucide-react";
@@ -216,6 +216,14 @@ function DraftCard({ draft, data, onDone }: { draft: CaptureDraft; data: ReturnT
     [kind, amt, effectiveCurrency, merchant, date, draft.pending, transactions, creditCardCharges],
   );
   const txById = useMemo(() => new Map(transactions.map((t) => [t.id, t])), [transactions]);
+  // The same purchase often arrives twice (Wallet tap, then the bank SMS). An exact
+  // match within a day is pre-selected so the default action links instead of adding.
+  const userPickedMatch = useRef(false);
+  useEffect(() => {
+    if (userPickedMatch.current || kind === "refund") return;
+    const top = matches[0];
+    setMatch(top && !top.amountDiffers && top.days <= 1 ? top.transactionId : "");
+  }, [matches, kind]);
   const selectedMatch = matches.find((m) => m.transactionId === match);
   const categories = settings?.expense_categories ?? [];
 
@@ -385,7 +393,7 @@ function DraftCard({ draft, data, onDone }: { draft: CaptureDraft; data: ReturnT
 
       <div role="radiogroup" aria-label="Type" className="mt-4 flex flex-wrap gap-1.5">
         {KINDS.map((k) => (
-          <button key={k.value} type="button" role="radio" aria-checked={kind === k.value} onClick={() => { setKind(k.value); setMatch(""); }}
+          <button key={k.value} type="button" role="radio" aria-checked={kind === k.value} onClick={() => { setKind(k.value); setMatch(""); userPickedMatch.current = false; }}
             className={cn("min-h-9 rounded-full px-3 text-xs font-medium transition", kind === k.value ? "bg-text-primary text-bg-main" : "bg-bg-elevated text-text-secondary hover:text-text-primary", flagged.has("kind") && kind === k.value && "ring-2 ring-[color:var(--status-warning)]")}>
             {k.label}
           </button>
@@ -458,13 +466,13 @@ function DraftCard({ draft, data, onDone }: { draft: CaptureDraft; data: ReturnT
           <div className="space-y-1.5">
             {kind !== "refund" && (
               <label className="flex min-h-10 cursor-pointer items-center gap-3 rounded-xl px-2 text-sm hover:bg-bg-elevated">
-                <input type="radio" name={`${draft.id}-match`} checked={match === ""} onChange={() => setMatch("")} />
+                <input type="radio" name={`${draft.id}-match`} checked={match === ""} onChange={() => { userPickedMatch.current = true; setMatch(""); }} />
                 <span>No, this is new</span>
               </label>
             )}
             {matches.map((m) => (
               <label key={m.transactionId} className="flex min-h-10 cursor-pointer items-center gap-3 rounded-xl px-2 text-sm hover:bg-bg-elevated">
-                <input type="radio" name={`${draft.id}-match`} checked={match === m.transactionId} onChange={() => setMatch(m.transactionId)} />
+                <input type="radio" name={`${draft.id}-match`} checked={match === m.transactionId} onChange={() => { userPickedMatch.current = true; setMatch(m.transactionId); }} />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate tabular-nums text-text-primary">{describe(m.transactionId)}</span>
                   <span className="block text-[11px] text-text-secondary">{m.reason}</span>
