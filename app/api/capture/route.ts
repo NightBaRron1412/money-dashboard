@@ -3,9 +3,12 @@ import { NextResponse } from "next/server";
 import { getServerSupabase, requireAuth } from "@/lib/supabase-server";
 import { OWNER_ID } from "@/lib/money/constants";
 import { parseCapture, type CaptureInput } from "@/lib/money/capture";
+import { needsReceiptHelp, refineReceipt } from "@/lib/money/capture-ai";
+import { generateJSON, isGeminiConfigured } from "@/lib/money/ai";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+export const maxDuration = 30;
 
 const MAX_BODY_BYTES = 16_000;
 
@@ -17,6 +20,11 @@ function hasCaptureToken(req: Request): boolean {
   const a = Buffer.from(header.slice(7));
   const b = Buffer.from(secret);
   return a.length === b.length && timingSafeEqual(a, b);
+}
+
+// A slow model must not stall the Shortcut: past the limit, keep the rule-based reading.
+function withTimeout<T>(ms: number, p: Promise<T>): Promise<T> {
+  return Promise.race([p, new Promise<T>((_, reject) => setTimeout(() => reject(new Error("timeout")), ms))]);
 }
 
 function summaryOf(draft: ReturnType<typeof parseCapture>): string {
@@ -68,10 +76,21 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Nothing to capture", summary: "Not saved: no text was sent. Share text or a screenshot to the shortcut." }, { status: 400 });
   }
 
-  const draft = parseCapture(input, todayEST());
+  let draft = parseCapture(input, todayEST());
+  const text = (input.text ?? "").replace(/\s+/g, " ").trim();
+  if (text && isGeminiConfigured() && needsReceiptHelp(input.text ?? "", draft)) {
+    // Receipts vary too much for rules alone; the model's answer is checked against the text.
+    draft = await refineReceipt(input.text ?? "", draft, (t) => withTimeout(8_000,
+      generateJSON(
+        'You read OCR text from a purchase receipt. Reply with JSON {"merchant": string|null, "total": number|null, "currency": "CAD"|"USD"|"EGP"|null}. merchant is the store name exactly as written in the text, or null if it is not written. total is the final amount paid, including tax. Never guess values that are not in the text.',
+        t.slice(0, 4000),
+      ),
+    ));
+  }
   // The same alert shared twice (or a Shortcut retry) must not create two drafts.
+  // Same text = same capture; fields only identify text-less captures (AI output can vary).
   const dedupe_hash = createHash("sha256")
-    .update(JSON.stringify([draft.source, (input.text ?? "").replace(/\s+/g, " ").trim(), draft.amount, draft.merchant, draft.occurred_on, draft.card_hint]))
+    .update(JSON.stringify(text ? [draft.source, text] : [draft.source, draft.amount, draft.merchant, draft.occurred_on, draft.card_hint]))
     .digest("hex");
 
   const supabase = getServerSupabase();
