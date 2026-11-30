@@ -26,6 +26,12 @@ test("a posted screenshot links to its pending entry and corrects the amount wit
   await page.goto("/demo/inbox");
   const card = draft(page, "Screenshot");
   await expect(card.getByText("Check currency, card", { exact: false })).toBeVisible();
+  // Category comes from the last time you paid this merchant; notes and options are available.
+  await expect(card.getByLabel("Category")).toHaveValue("Food");
+  await expect(card.getByText("Same as last time at Corner Cafe")).toBeVisible();
+  await expect(card.getByLabel("Notes")).toBeVisible();
+  await card.getByText("More options").click();
+  await expect(card.getByText("Exclude from monthly totals")).toBeVisible();
   await card.getByLabel("Currency").selectOption("CAD");
   await card.getByRole("radio", { name: /Corner Cafe/ }).check();
   await expect(card.getByLabel(/Update the recorded amount/)).toBeChecked();
