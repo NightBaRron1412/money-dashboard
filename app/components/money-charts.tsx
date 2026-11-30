@@ -18,7 +18,9 @@ import {
 } from "recharts";
 import type { Transaction, CurrencyCode, NetWorthSnapshot } from "@/lib/money/database.types";
 import type { FxRates } from "@/lib/money/fx";
-import { getCategoryColorHex } from "./money-ui";
+import { getCategoryColorHex, HIDDEN_BALANCE, todayEST } from "./money-ui";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { convertCurrency } from "@/lib/money/fx";
 import { isIncludedInMonthlyTotals, monthlyAmount } from "@/lib/money/transaction-filters";
 import { format, parseISO } from "date-fns";
@@ -129,71 +131,60 @@ export function ExpensesByCategoryChart({
   fx: FxRates;
 }) {
   const { showBalances } = useBalanceVisibility();
+  const base = usePathname().startsWith("/demo") ? "/demo" : "";
+  const month = todayEST().slice(0, 7);
+  // A ranked list reads at any number of categories; a donut's labels collide.
   const data = useMemo(() => {
     const map: Record<string, number> = {};
-    for (const tx of transactions.filter(
-      (t) => t.type === "expense" && isIncludedInMonthlyTotals(t)
-    )) {
+    for (const tx of transactions) {
+      if (tx.type !== "expense" || !isIncludedInMonthlyTotals(tx) || !tx.date.startsWith(month)) continue;
       const cat = tx.category || "Other";
       map[cat] = (map[cat] || 0) + convertCurrency(monthlyAmount(tx), tx.currency, baseCurrency, fx);
     }
     return Object.entries(map)
-      .map(([name, value]) => ({ name, value: Math.round(value) }))
+      .map(([name, value]) => ({ name, value }))
+      .filter((d) => d.value > 0)
       .sort((a, b) => b.value - a.value);
-  }, [transactions, baseCurrency, fx]);
+  }, [transactions, baseCurrency, fx, month]);
 
-  if (data.length === 0) return <EmptyChart label="No expenses yet" />;
+  if (data.length === 0) return <EmptyChart label="No spending this month yet" />;
+  const total = data.reduce((s, d) => s + d.value, 0);
+  const max = data[0].value;
 
   return (
-    <ChartCard title="Expenses by category">
-      <ResponsiveContainer width="100%" height={280}>
-        <PieChart>
-          <Pie
-            data={data}
-            cx="50%"
-            cy="50%"
-            innerRadius={60}
-            outerRadius={100}
-            paddingAngle={2}
-            dataKey="value"
-            stroke="none"
-            label={({ name, percent }) =>
-              showBalances ? `${name} ${((percent ?? 0) * 100).toFixed(0)}%` : `${name}`
-            }
-            labelLine={false}
-          >
-            {data.map((entry, idx) => (
-              <Cell
-                key={entry.name}
-                fill={getCategoryColorHex(entry.name)}
-                stroke="none"
-              />
-            ))}
-          </Pie>
-          <Tooltip
-            contentStyle={{
-              background: CHART_TOOLTIP_BG,
-              border: CHART_TOOLTIP_BORDER,
-              borderRadius: 12,
-              fontSize: 12,
-              color: CHART_TOOLTIP_TEXT,
-              boxShadow: CHART_TOOLTIP_SHADOW,
-              backdropFilter: "blur(8px)",
-            }}
-            itemStyle={{ color: CHART_TOOLTIP_TEXT }}
-            labelStyle={{ color: CHART_TOOLTIP_LABEL }}
-            cursor={{ fill: CHART_CURSOR }}
-            formatter={(value) => [showBalances ? formatMoney(Number(value ?? 0), baseCurrency) : HIDDEN, ""]}
-          />
-        </PieChart>
-      </ResponsiveContainer>
+    <ChartCard title="Spending by category, this month">
+      <ul className="space-y-1">
+        {data.map((d) => (
+          <li key={d.name}>
+            <Link
+              href={`${base}/expenses?${new URLSearchParams({ category: d.name, month })}` as never}
+              className="-mx-2 block rounded-xl px-2 py-2 transition-colors hover:bg-bg-elevated"
+            >
+              <div className="flex items-baseline justify-between gap-3 text-sm">
+                <span className="flex min-w-0 items-center gap-2 text-text-primary">
+                  <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: getCategoryColorHex(d.name) }} aria-hidden />
+                  <span className="truncate">{d.name}</span>
+                </span>
+                <span className="shrink-0 tabular-nums text-text-primary">
+                  {showBalances ? formatMoney(d.value, baseCurrency) : HIDDEN_BALANCE}
+                  <span className="ml-2 inline-block w-10 text-right text-xs text-text-secondary">{((d.value / total) * 100).toFixed(0)}%</span>
+                </span>
+              </div>
+              <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-bg-elevated">
+                <div className="h-full rounded-full" style={{ width: `${(d.value / max) * 100}%`, background: getCategoryColorHex(d.name) }} />
+              </div>
+            </Link>
+          </li>
+        ))}
+      </ul>
+      <p className="mt-3 flex justify-between border-t border-border-subtle pt-3 text-sm">
+        <span className="text-text-secondary">Total</span>
+        <span className="font-medium tabular-nums text-text-primary">{showBalances ? formatMoney(total, baseCurrency) : HIDDEN_BALANCE}</span>
+      </p>
     </ChartCard>
   );
 }
 
-/* ------------------------------------------------------------------ */
-/*  Income vs Expenses per Month                                      */
-/* ------------------------------------------------------------------ */
 export function IncomeVsExpensesChart({
   transactions,
   baseCurrency,

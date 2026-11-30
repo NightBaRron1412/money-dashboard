@@ -9,6 +9,7 @@ import { MonthlyExclusion } from "../components/monthly-exclusion";
 import { useState, useMemo, useCallback, useEffect } from "react";
 import { ExpenseShare } from "../components/expense-share";
 import { GoalOption, OptionGroup } from "../components/option-rows";
+import { AmountField, DateField } from "../components/form-fields";
 import { MerchantInput } from "../components/merchant-input";
 import { useMoneyData } from "../hooks/use-money-data";
 import { useMoneyFx } from "../hooks/use-money-fx";
@@ -1308,7 +1309,7 @@ export function CreditCardsContent() {
       >
         <form onSubmit={handleAddCard} className="space-y-4">
           <div>
-            <label className="mb-1 block text-xs font-medium text-text-secondary" htmlFor="credit-cards-field-1">
+            <label className="money-label" htmlFor="credit-cards-field-1">
               Card Name
             </label>
             <input
@@ -1316,12 +1317,12 @@ export function CreditCardsContent() {
               value={cardName}
               onChange={(e) => setCardName(e.target.value)}
               placeholder="e.g., Visa Gold"
-              className="w-full rounded-xl border border-border-subtle bg-bg-elevated px-4 py-2.5 text-sm text-text-primary outline-none focus:border-accent-purple" id="credit-cards-field-1"
+              className="money-input" id="credit-cards-field-1"
             />
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <label className="mb-1 block text-xs font-medium text-text-secondary" htmlFor="credit-cards-field-2">
+              <label className="money-label" htmlFor="credit-cards-field-2">
                 Currency
               </label>
               <select
@@ -1329,7 +1330,7 @@ export function CreditCardsContent() {
                 onChange={(e) =>
                   setCardCurrency(e.target.value as CurrencyCode)
                 }
-                className="w-full rounded-xl border border-border-subtle bg-bg-elevated px-4 py-2.5 text-sm text-text-primary outline-none focus:border-accent-purple" id="credit-cards-field-2"
+                className="money-input" id="credit-cards-field-2"
               >
                 <option value="CAD">CAD</option>
                 <option value="USD">USD</option>
@@ -1337,7 +1338,7 @@ export function CreditCardsContent() {
               </select>
             </div>
             <div>
-              <label className="mb-1 block text-xs font-medium text-text-secondary" htmlFor="credit-cards-field-3">
+              <label className="money-label" htmlFor="credit-cards-field-3">
                 Credit Limit
               </label>
               <input
@@ -1346,19 +1347,19 @@ export function CreditCardsContent() {
                 value={cardLimit}
                 onChange={(e) => setCardLimit(e.target.value)}
                 placeholder="0.00"
-                className="w-full rounded-xl border border-border-subtle bg-bg-elevated px-4 py-2.5 text-sm text-text-primary outline-none focus:border-accent-purple" id="credit-cards-field-3"
+                className="money-input" id="credit-cards-field-3"
               />
             </div>
           </div>
           <CycleFields idPrefix="new-card" statementDay={cardStatementDay} dueDay={cardDueDay} onStatementDay={setCardStatementDay} onDueDay={setCardDueDay} />
           <div>
-            <label className="mb-1 block text-xs font-medium text-text-secondary" htmlFor="credit-cards-field-4">
+            <label className="money-label" htmlFor="credit-cards-field-4">
               Linked Account (payments come from here)
             </label>
             <select
               value={cardLinkedAccount}
               onChange={(e) => setCardLinkedAccount(e.target.value)}
-              className="w-full rounded-xl border border-border-subtle bg-bg-elevated px-4 py-2.5 text-sm text-text-primary outline-none focus:border-accent-purple" id="credit-cards-field-4"
+              className="money-input" id="credit-cards-field-4"
             >
               <option value="">None</option>
               {accounts.map((a) => (
@@ -1377,14 +1378,14 @@ export function CreditCardsContent() {
             <button
               type="button"
               onClick={() => setShowAddCard(false)}
-              className="flex-1 rounded-xl border border-border-subtle px-4 py-2.5 text-sm text-text-primary transition hover:bg-bg-elevated"
+              className="money-secondary-action flex-1 min-h-11 rounded-[10px] px-4 text-sm font-medium"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={saving}
-              className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-accent-purple px-4 py-2.5 text-sm font-medium text-white shadow-glow transition disabled:opacity-60"
+              className="money-primary-action flex flex-1 min-h-11 items-center justify-center gap-2 rounded-[10px] px-4 text-sm font-medium disabled:opacity-60"
             >
               {saving && <Loader2 className="h-4 w-4 animate-spin" />}
               Create
@@ -1401,19 +1402,19 @@ export function CreditCardsContent() {
       >
         <form onSubmit={handleEditCard} className="space-y-4">
           <div>
-            <label className="mb-1 block text-xs font-medium text-text-secondary" htmlFor="credit-cards-field-5">
+            <label className="money-label" htmlFor="credit-cards-field-5">
               Card Name
             </label>
             <input
               type="text"
               value={editCardName}
               onChange={(e) => setEditCardName(e.target.value)}
-              className="w-full rounded-xl border border-border-subtle bg-bg-elevated px-4 py-2.5 text-sm text-text-primary outline-none focus:border-accent-purple" id="credit-cards-field-5"
+              className="money-input" id="credit-cards-field-5"
             />
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <label className="mb-1 block text-xs font-medium text-text-secondary" htmlFor="credit-cards-field-6">
+              <label className="money-label" htmlFor="credit-cards-field-6">
                 Currency
               </label>
               <select
@@ -1421,7 +1422,7 @@ export function CreditCardsContent() {
                 onChange={(e) =>
                   setEditCardCurrency(e.target.value as CurrencyCode)
                 }
-                className="w-full rounded-xl border border-border-subtle bg-bg-elevated px-4 py-2.5 text-sm text-text-primary outline-none focus:border-accent-purple" id="credit-cards-field-6"
+                className="money-input" id="credit-cards-field-6"
               >
                 <option value="CAD">CAD</option>
                 <option value="USD">USD</option>
@@ -1429,7 +1430,7 @@ export function CreditCardsContent() {
               </select>
             </div>
             <div>
-              <label className="mb-1 block text-xs font-medium text-text-secondary" htmlFor="credit-cards-field-7">
+              <label className="money-label" htmlFor="credit-cards-field-7">
                 Credit Limit
               </label>
               <input
@@ -1437,19 +1438,19 @@ export function CreditCardsContent() {
                 step="0.01"
                 value={editCardLimit}
                 onChange={(e) => setEditCardLimit(e.target.value)}
-                className="w-full rounded-xl border border-border-subtle bg-bg-elevated px-4 py-2.5 text-sm text-text-primary outline-none focus:border-accent-purple" id="credit-cards-field-7"
+                className="money-input" id="credit-cards-field-7"
               />
             </div>
           </div>
           <CycleFields idPrefix="edit-card" statementDay={editStatementDay} dueDay={editDueDay} onStatementDay={setEditStatementDay} onDueDay={setEditDueDay} />
           <div>
-            <label className="mb-1 block text-xs font-medium text-text-secondary" htmlFor="credit-cards-field-8">
+            <label className="money-label" htmlFor="credit-cards-field-8">
               Linked Account
             </label>
             <select
               value={editCardLinkedAccount}
               onChange={(e) => setEditCardLinkedAccount(e.target.value)}
-              className="w-full rounded-xl border border-border-subtle bg-bg-elevated px-4 py-2.5 text-sm text-text-primary outline-none focus:border-accent-purple" id="credit-cards-field-8"
+              className="money-input" id="credit-cards-field-8"
             >
               <option value="">None</option>
               {accounts.map((a) => (
@@ -1460,7 +1461,7 @@ export function CreditCardsContent() {
             </select>
           </div>
           <div>
-            <label className="mb-1 block text-xs font-medium text-text-secondary">
+            <label className="money-label">
               Color
             </label>
             <div className="flex flex-wrap gap-2">
@@ -1496,14 +1497,14 @@ export function CreditCardsContent() {
             <button
               type="button"
               onClick={() => setEditCard(null)}
-              className="flex-1 rounded-xl border border-border-subtle px-4 py-2.5 text-sm text-text-primary transition hover:bg-bg-elevated"
+              className="money-secondary-action flex-1 min-h-11 rounded-[10px] px-4 text-sm font-medium"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={saving}
-              className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-accent-purple px-4 py-2.5 text-sm font-medium text-white shadow-glow transition disabled:opacity-60"
+              className="money-primary-action flex flex-1 min-h-11 items-center justify-center gap-2 rounded-[10px] px-4 text-sm font-medium disabled:opacity-60"
             >
               {saving && <Loader2 className="h-4 w-4 animate-spin" />}
               Save changes
@@ -1520,25 +1521,15 @@ export function CreditCardsContent() {
       >
         <form onSubmit={handleAddCharge} className="space-y-4">
           <div className="grid gap-4 sm:grid-cols-2">
-            <div className="min-w-0">
-              <label className="mb-1 block text-xs font-medium text-text-secondary" htmlFor="credit-cards-field-9">
-                Date
-              </label>
-              <input
-                type="date"
-                value={chargeDate}
-                onChange={(e) => setChargeDate(e.target.value)}
-                className="w-full max-w-full rounded-xl border border-border-subtle bg-bg-elevated px-4 py-2.5 text-sm text-text-primary outline-none focus:border-accent-purple [&::-webkit-datetime-edit]:min-w-0" id="credit-cards-field-9"
-              />
-            </div>
+            <DateField id="credit-cards-field-9" value={chargeDate} onChange={setChargeDate} />
             <div>
-              <label className="mb-1 block text-xs font-medium text-text-secondary" htmlFor="credit-cards-field-10">
+              <label className="money-label" htmlFor="credit-cards-field-10">
                 Card
               </label>
               <select
                 value={chargeCardId}
                 onChange={(e) => setChargeCardId(e.target.value)}
-                className="w-full rounded-xl border border-border-subtle bg-bg-elevated px-4 py-2.5 text-sm text-text-primary outline-none focus:border-accent-purple" id="credit-cards-field-10"
+                className="money-input" id="credit-cards-field-10"
               >
                 <option value="">Select card…</option>
                 {creditCards.map((c) => (
@@ -1550,27 +1541,15 @@ export function CreditCardsContent() {
             </div>
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
+            <AmountField id="credit-cards-field-11" value={chargeAmount} onChange={setChargeAmount} currency={(creditCards.find((c) => c.id === chargeCardId)?.currency ?? baseCurrency) as CurrencyCode} />
             <div>
-              <label className="mb-1 block text-xs font-medium text-text-secondary" htmlFor="credit-cards-field-11">
-                Amount
-              </label>
-              <input
-                type="number"
-                step="0.01"
-                value={chargeAmount}
-                onChange={(e) => setChargeAmount(e.target.value)}
-                placeholder="0.00"
-                className="w-full rounded-xl border border-border-subtle bg-bg-elevated px-4 py-2.5 text-sm text-text-primary outline-none focus:border-accent-purple" id="credit-cards-field-11"
-              />
-            </div>
-            <div>
-              <label className="mb-1 block text-xs font-medium text-text-secondary" htmlFor="credit-cards-field-12">
+              <label className="money-label" htmlFor="credit-cards-field-12">
                 Category
               </label>
               <select
                 value={chargeCategory}
                 onChange={(e) => setChargeCategory(e.target.value)}
-                className="w-full rounded-xl border border-border-subtle bg-bg-elevated px-4 py-2.5 text-sm text-text-primary outline-none focus:border-accent-purple" id="credit-cards-field-12"
+                className="money-input" id="credit-cards-field-12"
               >
                 {categories.map((c) => (
                   <option key={c} value={c}>
@@ -1581,14 +1560,14 @@ export function CreditCardsContent() {
             </div>
           </div>
           <div>
-            <label className="mb-1 block text-xs font-medium text-text-secondary">
+            <label className="money-label">
               Merchant
             </label>
             <MerchantInput id="charge-merchant" value={chargeMerchant} onChange={setChargeMerchant} records={merchantHistory} onSelectCategory={value => { if (categories.includes(value)) setChargeCategory(value); }} onNewMerchant={value => autoCategorize(value, chargeNotes)} />
             <p aria-live="polite" className="mt-1 min-h-4 text-[11px] text-accent-purple">{autoCategorizePending ? "Suggesting category…" : ""}</p>
           </div>
           <div>
-            <label className="mb-1 block text-xs font-medium text-text-secondary">
+            <label className="money-label">
               Notes <span className="text-text-secondary/50">(optional)</span>
             </label>
             <input
@@ -1602,7 +1581,7 @@ export function CreditCardsContent() {
                 autoCategorize(merchantEl?.value || "", e.target.value);
               }}
               placeholder="Add a note..."
-              className="w-full rounded-xl border border-border-subtle bg-bg-elevated px-4 py-2.5 text-sm text-text-primary outline-none focus:border-accent-purple"
+              className="money-input"
             />
           </div>
           <OptionGroup title="Options">
@@ -1619,14 +1598,14 @@ export function CreditCardsContent() {
             <button
               type="button"
               onClick={() => setShowAddCharge(false)}
-              className="flex-1 rounded-xl border border-border-subtle px-4 py-2.5 text-sm text-text-primary transition hover:bg-bg-elevated"
+              className="money-secondary-action flex-1 min-h-11 rounded-[10px] px-4 text-sm font-medium"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={saving || creditCards.length === 0}
-              className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-accent-purple px-4 py-2.5 text-sm font-medium text-white shadow-glow transition disabled:opacity-60"
+              className="money-primary-action flex flex-1 min-h-11 items-center justify-center gap-2 rounded-[10px] px-4 text-sm font-medium disabled:opacity-60"
             >
               {saving && <Loader2 className="h-4 w-4 animate-spin" />}
               Add charge
@@ -1664,7 +1643,7 @@ export function CreditCardsContent() {
                 </div>
 
                 <div className="min-w-0">
-                  <label className="mb-1 block text-xs font-medium text-text-secondary" htmlFor="credit-cards-field-13">
+                  <label className="money-label" htmlFor="credit-cards-field-13">
                     Date
                   </label>
                   <input
@@ -1676,7 +1655,7 @@ export function CreditCardsContent() {
                 </div>
 
                 <div>
-                  <label className="mb-2 block text-xs font-medium text-text-secondary">
+                  <label className="money-label">
                     Pay from
                   </label>
                   <div className="flex gap-2 mb-2">
@@ -1719,7 +1698,7 @@ export function CreditCardsContent() {
                     <select
                       value={payAccountId}
                       onChange={(e) => setPayAccountId(e.target.value)}
-                      className="w-full rounded-xl border border-border-subtle bg-bg-elevated px-4 py-2.5 text-sm text-text-primary outline-none focus:border-accent-purple"
+                      className="money-input"
                     >
                       <option value="">Select account…</option>
                       {accounts.map((a) => (
@@ -1735,7 +1714,7 @@ export function CreditCardsContent() {
                 </div>
 
                 <div>
-                  <label className="mb-2 block text-xs font-medium text-text-secondary">
+                  <label className="money-label">
                     Payment Amount
                   </label>
                   <div className="flex gap-2">
@@ -1810,14 +1789,14 @@ export function CreditCardsContent() {
             <button
               type="button"
               onClick={() => setShowPay(false)}
-              className="flex-1 rounded-xl border border-border-subtle px-4 py-2.5 text-sm text-text-primary transition hover:bg-bg-elevated"
+              className="money-secondary-action flex-1 min-h-11 rounded-[10px] px-4 text-sm font-medium"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={saving}
-              className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-emerald-500 px-4 py-2.5 text-sm font-medium text-white shadow-glow transition disabled:opacity-60"
+              className="money-primary-action flex flex-1 min-h-11 items-center justify-center gap-2 rounded-[10px] px-4 text-sm font-medium disabled:opacity-60"
             >
               {saving && <Loader2 className="h-4 w-4 animate-spin" />}
               {paySource === "credit" ? "Save credit / refund" : "Pay"}
@@ -1845,9 +1824,9 @@ export function CreditCardsContent() {
                   <p className="mt-1 text-xs text-text-secondary">Current computed balance</p>
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-text-secondary" htmlFor="credit-cards-field-14">Actual Balance ({card.currency})</label>
+                  <label className="money-label" htmlFor="credit-cards-field-14">Actual Balance ({card.currency})</label>
                   <input type="number" step="0.01" min="0" value={ccCorrectionAmount} onChange={(e) => setCcCorrectionAmount(e.target.value)} placeholder={current.toFixed(2)}
-                    className="w-full rounded-xl border border-border-subtle bg-bg-elevated px-4 py-2.5 text-sm text-text-primary outline-none focus:border-accent-purple" id="credit-cards-field-14" />
+                    className="money-input" id="credit-cards-field-14" />
                 </div>
                 {ccCorrectionAmount && !isNaN(target) && diff !== 0 && (
                   <>
@@ -1866,8 +1845,8 @@ export function CreditCardsContent() {
             );
           })()}
           <div className="flex gap-3 pt-2">
-            <button type="button" onClick={() => setShowCCCorrection(false)} className="flex-1 rounded-xl border border-border-subtle px-4 py-2.5 text-sm text-text-primary transition hover:bg-bg-elevated">Cancel</button>
-            <button type="submit" disabled={saving} className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-accent-purple px-4 py-2.5 text-sm font-medium text-white shadow-glow transition disabled:opacity-60">
+            <button type="button" onClick={() => setShowCCCorrection(false)} className="money-secondary-action flex-1 min-h-11 rounded-[10px] px-4 text-sm font-medium">Cancel</button>
+            <button type="submit" disabled={saving} className="money-primary-action flex flex-1 min-h-11 items-center justify-center gap-2 rounded-[10px] px-4 text-sm font-medium disabled:opacity-60">
               {saving && <Loader2 className="h-4 w-4 animate-spin" />}
               Correct
             </button>

@@ -222,13 +222,13 @@ export function SettingsContent() {
         <details id="settings-currency" className="money-settings-group rounded-2xl border border-border-subtle bg-bg-secondary p-6" open><summary><h2 className="text-base font-semibold text-text-primary">Currency</h2></summary>
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <label className="mb-1 block text-xs font-medium text-text-secondary" htmlFor="settings-field-1">
+              <label className="money-label" htmlFor="settings-field-1">
                 Base Currency
               </label>
               <select
                 value={baseCurrencyInput}
                 onChange={(e) => setBaseCurrencyInput(e.target.value as CurrencyCode)}
-                className="w-full rounded-xl border border-border-subtle bg-bg-elevated px-4 py-2.5 text-sm text-text-primary outline-none focus:border-accent-purple" id="settings-field-1"
+                className="money-input" id="settings-field-1"
               >
                 <option value="CAD">CAD</option>
                 <option value="USD">USD</option>
@@ -245,7 +245,7 @@ export function SettingsContent() {
         <details id="settings-personalization" className="money-settings-group rounded-2xl border border-border-subtle bg-bg-secondary p-6"><summary><h2 className="text-base font-semibold text-text-primary">AI greeting preferences</h2></summary>
           <div className="space-y-4">
             <div>
-              <label className="mb-1 block text-xs font-medium text-text-secondary" htmlFor="settings-field-2">
+              <label className="money-label" htmlFor="settings-field-2">
                 Display Name
               </label>
               <input
@@ -253,11 +253,11 @@ export function SettingsContent() {
                 value={displayName}
                 onChange={(e) => setDisplayName(e.target.value)}
                 placeholder="Amir"
-                className="w-full rounded-xl border border-border-subtle bg-bg-elevated px-4 py-2.5 text-sm text-text-primary outline-none focus:border-accent-purple" id="settings-field-2"
+                className="money-input" id="settings-field-2"
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-medium text-text-secondary" htmlFor="settings-field-3">
+              <label className="money-label" htmlFor="settings-field-3">
                 AI Personality
               </label>
               <p className="mb-2 text-[11px] text-text-secondary">
@@ -291,7 +291,7 @@ export function SettingsContent() {
                 value={greetingTone}
                 onChange={(e) => setGreetingTone(e.target.value as GreetingTone)}
                 placeholder="e.g., friendly and casual, use Egyptian slang"
-                className="w-full rounded-xl border border-border-subtle bg-bg-elevated px-4 py-2.5 text-sm text-text-primary outline-none focus:border-accent-purple" id="settings-field-3"
+                className="money-input" id="settings-field-3"
               />
             </div>
           </div>
@@ -328,7 +328,7 @@ export function SettingsContent() {
                 value={newExpenseCategory}
                 onChange={(e) => setNewExpenseCategory(e.target.value)}
                 placeholder="Add category (e.g. Education)"
-                className="w-full rounded-xl border border-border-subtle bg-bg-elevated px-4 py-2.5 text-sm text-text-primary outline-none focus:border-accent-purple"
+                className="money-input"
               />
               <button
                 type="button"
@@ -382,7 +382,7 @@ export function SettingsContent() {
                 value={newSubscriptionCategory}
                 onChange={(e) => setNewSubscriptionCategory(e.target.value)}
                 placeholder="Add category (e.g. Utilities)"
-                className="w-full rounded-xl border border-border-subtle bg-bg-elevated px-4 py-2.5 text-sm text-text-primary outline-none focus:border-accent-purple"
+                className="money-input"
               />
               <button
                 type="button"
@@ -411,7 +411,7 @@ export function SettingsContent() {
         <details id="settings-reminders" className="money-settings-group rounded-2xl border border-border-subtle bg-bg-secondary p-6"><summary><h2 className="text-base font-semibold text-text-primary">Reminder timing</h2></summary>
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <label className="mb-1 block text-xs font-medium text-text-secondary" htmlFor="settings-field-4">
+              <label className="money-label" htmlFor="settings-field-4">
                 Rent Reminder Lead Time (days)
               </label>
               <input
@@ -420,14 +420,14 @@ export function SettingsContent() {
                 max={30}
                 value={rentReminderDays}
                 onChange={(e) => setRentReminderDays(e.target.value)}
-                className="w-full rounded-xl border border-border-subtle bg-bg-elevated px-4 py-2.5 text-sm text-text-primary outline-none focus:border-accent-purple" id="settings-field-4"
+                className="money-input" id="settings-field-4"
               />
               <p className="mt-1 text-xs text-text-secondary">
                 Sends rent push reminders this many days before due date.
               </p>
             </div>
             <div>
-              <label className="mb-1 block text-xs font-medium text-text-secondary" htmlFor="settings-field-5">
+              <label className="money-label" htmlFor="settings-field-5">
                 Bill Reminder Lead Time (days)
               </label>
               <input
@@ -436,7 +436,7 @@ export function SettingsContent() {
                 max={30}
                 value={billReminderDays}
                 onChange={(e) => setBillReminderDays(e.target.value)}
-                className="w-full rounded-xl border border-border-subtle bg-bg-elevated px-4 py-2.5 text-sm text-text-primary outline-none focus:border-accent-purple" id="settings-field-5"
+                className="money-input" id="settings-field-5"
               />
               <p className="mt-1 text-xs text-text-secondary">
                 Sends subscription bill push reminders this many days before due date.
@@ -449,18 +449,18 @@ export function SettingsContent() {
         <details className="money-settings-group rounded-2xl border border-border-subtle bg-bg-secondary p-6"><summary><h2 className="text-base font-semibold text-text-primary">Rent settings</h2></summary>
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <label className="mb-1 block text-xs font-medium text-text-secondary" htmlFor="settings-field-6">
+              <label className="money-label" htmlFor="settings-field-6">
                 Rent Amount ({baseCurrencyInput})
               </label>
               <input
                 type="number"
                 value={rentAmount}
                 onChange={(e) => setRentAmount(e.target.value)}
-                className="w-full rounded-xl border border-border-subtle bg-bg-elevated px-4 py-2.5 text-sm text-text-primary outline-none focus:border-accent-purple" id="settings-field-6"
+                className="money-input" id="settings-field-6"
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-medium text-text-secondary" htmlFor="settings-field-7">
+              <label className="money-label" htmlFor="settings-field-7">
                 Rent Due Day
               </label>
               <input
@@ -469,7 +469,7 @@ export function SettingsContent() {
                 max={31}
                 value={rentDay}
                 onChange={(e) => setRentDay(e.target.value)}
-                className="w-full rounded-xl border border-border-subtle bg-bg-elevated px-4 py-2.5 text-sm text-text-primary outline-none focus:border-accent-purple" id="settings-field-7"
+                className="money-input" id="settings-field-7"
               />
             </div>
           </div>
@@ -479,29 +479,29 @@ export function SettingsContent() {
         <details id="settings-budget" className="money-settings-group rounded-2xl border border-border-subtle bg-bg-secondary p-6"><summary><h2 className="text-base font-semibold text-text-primary">Budget & paycheck</h2></summary>
           <div className="grid gap-4 sm:grid-cols-3">
             <div>
-              <label className="mb-1 block text-xs font-medium text-text-secondary" htmlFor="settings-field-8">
+              <label className="money-label" htmlFor="settings-field-8">
                 Monthly Essentials Budget ({baseCurrencyInput})
               </label>
               <input
                 type="number"
                 value={budget}
                 onChange={(e) => setBudget(e.target.value)}
-                className="w-full rounded-xl border border-border-subtle bg-bg-elevated px-4 py-2.5 text-sm text-text-primary outline-none focus:border-accent-purple" id="settings-field-8"
+                className="money-input" id="settings-field-8"
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-medium text-text-secondary" htmlFor="settings-field-9">
+              <label className="money-label" htmlFor="settings-field-9">
                 Paycheck Amount ({baseCurrencyInput})
               </label>
               <input
                 type="number"
                 value={paycheckAmount}
                 onChange={(e) => setPaycheckAmount(e.target.value)}
-                className="w-full rounded-xl border border-border-subtle bg-bg-elevated px-4 py-2.5 text-sm text-text-primary outline-none focus:border-accent-purple" id="settings-field-9"
+                className="money-input" id="settings-field-9"
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-medium text-text-secondary" htmlFor="settings-field-10">
+              <label className="money-label" htmlFor="settings-field-10">
                 Paycheck Frequency
               </label>
               <select
@@ -509,7 +509,7 @@ export function SettingsContent() {
                 onChange={(e) =>
                   setPaycheckFreq(e.target.value as PaycheckFrequency)
                 }
-                className="w-full rounded-xl border border-border-subtle bg-bg-elevated px-4 py-2.5 text-sm text-text-primary outline-none focus:border-accent-purple" id="settings-field-10"
+                className="money-input" id="settings-field-10"
               >
                 <option value="weekly">Weekly</option>
                 <option value="bi-weekly">Bi-weekly</option>
@@ -722,19 +722,19 @@ export function SettingsContent() {
 
               <div className="space-y-4">
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-text-secondary" htmlFor="settings-field-11">
+                  <label className="money-label" htmlFor="settings-field-11">
                     Plan Name
                   </label>
                   <input
                     value={planName}
                     onChange={(e) => setPlanName(e.target.value)}
                     placeholder="e.g. 50/30/20 Split"
-                    className="w-full rounded-xl border border-border-subtle bg-bg-elevated px-4 py-2.5 text-sm text-text-primary outline-none focus:border-accent-purple" id="settings-field-11"
+                    className="money-input" id="settings-field-11"
                   />
                 </div>
 
                 <div>
-                  <label className="mb-2 block text-xs font-medium text-text-secondary">
+                  <label className="money-label">
                     Allocations per Account ({baseCurrencyInput})
                   </label>
                   <div className="space-y-2">
@@ -870,7 +870,7 @@ export function SettingsContent() {
                     }
                   }}
                   disabled={planSaving}
-                  className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-accent-purple px-4 py-2.5 text-sm font-medium text-white shadow-glow transition disabled:opacity-60"
+                  className="money-primary-action flex flex-1 min-h-11 items-center justify-center gap-2 rounded-[10px] px-4 text-sm font-medium disabled:opacity-60"
                 >
                   {planSaving && (
                     <Loader2 className="h-4 w-4 animate-spin" />
@@ -996,7 +996,7 @@ function ChangePinSection() {
       </div>
       <div className="grid gap-4 sm:grid-cols-3">
         <div>
-          <label className="mb-1 block text-xs font-medium text-text-secondary">
+          <label className="money-label">
             Current PIN
           </label>
           <div className="relative">
@@ -1019,7 +1019,7 @@ function ChangePinSection() {
           </div>
         </div>
         <div>
-          <label className="mb-1 block text-xs font-medium text-text-secondary">
+          <label className="money-label">
             New PIN
           </label>
           <div className="relative">
@@ -1042,7 +1042,7 @@ function ChangePinSection() {
           </div>
         </div>
         <div>
-          <label className="mb-1 block text-xs font-medium text-text-secondary" htmlFor="settings-field-12">
+          <label className="money-label" htmlFor="settings-field-12">
             Confirm New PIN
           </label>
           <input
@@ -1052,7 +1052,7 @@ function ChangePinSection() {
             maxLength={PIN_LEN}
             inputMode="numeric"
             placeholder="••••••"
-            className="w-full rounded-xl border border-border-subtle bg-bg-elevated px-4 py-2.5 text-sm text-text-primary outline-none focus:border-accent-purple" id="settings-field-12"
+            className="money-input" id="settings-field-12"
           />
         </div>
       </div>

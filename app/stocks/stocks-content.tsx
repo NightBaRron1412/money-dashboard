@@ -535,7 +535,7 @@ export function StocksContent() {
     <form onSubmit={onSubmit} className="space-y-4">
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
-          <label className="mb-1 block text-xs font-medium text-text-secondary" htmlFor="stocks-field-1">
+          <label className="money-label" htmlFor="stocks-field-1">
             Symbol
           </label>
           <input
@@ -543,17 +543,17 @@ export function StocksContent() {
             value={symbol}
             onChange={(e) => setSymbol(e.target.value.toUpperCase())}
             placeholder="AAPL, VOO, GOLD, CASH, CASHCAD..."
-            className="w-full rounded-xl border border-border-subtle bg-bg-elevated px-4 py-2.5 text-sm text-text-primary outline-none focus:border-accent-purple font-mono" id="stocks-field-1"
+            className="money-input font-mono" id="stocks-field-1"
           />
         </div>
         <div>
-          <label className="mb-1 block text-xs font-medium text-text-secondary" htmlFor="stocks-field-2">
+          <label className="money-label" htmlFor="stocks-field-2">
             Account
           </label>
           <select
             value={accountId}
             onChange={(e) => setAccountId(e.target.value)}
-            className="w-full rounded-xl border border-border-subtle bg-bg-elevated px-4 py-2.5 text-sm text-text-primary outline-none focus:border-accent-purple" id="stocks-field-2"
+            className="money-input" id="stocks-field-2"
           >
             <option value="">Select account…</option>
             {investingAccounts.map((a) => (
@@ -566,7 +566,7 @@ export function StocksContent() {
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
-          <label className="mb-1 block text-xs font-medium text-text-secondary" htmlFor="stocks-field-3">
+          <label className="money-label" htmlFor="stocks-field-3">
             Shares
           </label>
           <input
@@ -575,11 +575,11 @@ export function StocksContent() {
             value={shares}
             onChange={(e) => setShares(e.target.value)}
             placeholder="10"
-            className="w-full rounded-xl border border-border-subtle bg-bg-elevated px-4 py-2.5 text-sm text-text-primary outline-none focus:border-accent-purple" id="stocks-field-3"
+            className="money-input" id="stocks-field-3"
           />
         </div>
         <div>
-          <label className="mb-1 block text-xs font-medium text-text-secondary">
+          <label className="money-label">
             Cost Basis ({costCurrency})
           </label>
           <div className="flex gap-2">
@@ -616,14 +616,14 @@ export function StocksContent() {
             setEditing(null);
             resetForm();
           }}
-          className="flex-1 rounded-xl border border-border-subtle px-4 py-2.5 text-sm text-text-primary transition hover:bg-bg-elevated"
+          className="money-secondary-action flex-1 min-h-11 rounded-[10px] px-4 text-sm font-medium"
         >
           Cancel
         </button>
         <button
           type="submit"
           disabled={saving}
-          className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-accent-purple px-4 py-2.5 text-sm font-medium text-white shadow-glow transition disabled:opacity-60"
+          className="money-primary-action flex flex-1 min-h-11 items-center justify-center gap-2 rounded-[10px] px-4 text-sm font-medium disabled:opacity-60"
         >
           {saving && <Loader2 className="h-4 w-4 animate-spin" />}
           {submitLabel}
@@ -1300,7 +1300,7 @@ export function StocksContent() {
       >
         <form onSubmit={handleAddDividend} className="space-y-4">
           <div>
-            <label className="mb-1 block text-xs font-medium text-text-secondary" htmlFor="stocks-field-4">
+            <label className="money-label" htmlFor="stocks-field-4">
               Holding
             </label>
             <select
@@ -1310,7 +1310,7 @@ export function StocksContent() {
                 const h = holdings.find((h) => h.id === e.target.value);
                 if (h) setDivSymbol(h.symbol.toUpperCase());
               }}
-              className="w-full rounded-xl border border-border-subtle bg-bg-elevated px-4 py-2.5 text-sm text-text-primary outline-none focus:border-accent-purple" id="stocks-field-4"
+              className="money-input" id="stocks-field-4"
             >
               <option value="">Select holding…</option>
               {holdings
@@ -1324,7 +1324,7 @@ export function StocksContent() {
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <label className="mb-1 block text-xs font-medium text-text-secondary" htmlFor="stocks-field-5">
+              <label className="money-label" htmlFor="stocks-field-5">
                 Amount ({(() => { const h = holdings.find((h) => h.id === divHoldingId); return h?.cost_currency ?? "USD"; })()})
               </label>
               <input
@@ -1333,23 +1333,23 @@ export function StocksContent() {
                 value={divAmount}
                 onChange={(e) => setDivAmount(e.target.value)}
                 placeholder="25.00"
-                className="w-full rounded-xl border border-border-subtle bg-bg-elevated px-4 py-2.5 text-sm text-text-primary outline-none focus:border-accent-purple" id="stocks-field-5"
+                className="money-input" id="stocks-field-5"
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-medium text-text-secondary" htmlFor="stocks-field-6">
+              <label className="money-label" htmlFor="stocks-field-6">
                 Date
               </label>
               <input
                 type="date"
                 value={divDate}
                 onChange={(e) => setDivDate(e.target.value)}
-                className="w-full rounded-xl border border-border-subtle bg-bg-elevated px-4 py-2.5 text-sm text-text-primary outline-none focus:border-accent-purple" id="stocks-field-6"
+                className="money-input" id="stocks-field-6"
               />
             </div>
           </div>
           <div>
-            <label className="mb-1 block text-xs font-medium text-text-secondary" htmlFor="stocks-field-7">
+            <label className="money-label" htmlFor="stocks-field-7">
               Notes (optional)
             </label>
             <input
@@ -1357,7 +1357,7 @@ export function StocksContent() {
               value={divNotes}
               onChange={(e) => setDivNotes(e.target.value)}
               placeholder="Q2 dividend, special dividend…"
-              className="w-full rounded-xl border border-border-subtle bg-bg-elevated px-4 py-2.5 text-sm text-text-primary outline-none focus:border-accent-purple" id="stocks-field-7"
+              className="money-input" id="stocks-field-7"
             />
           </div>
           <label className="flex items-center gap-2 text-sm text-text-primary">
@@ -1378,14 +1378,14 @@ export function StocksContent() {
             <button
               type="button"
               onClick={() => setShowDividend(false)}
-              className="flex-1 rounded-xl border border-border-subtle px-4 py-2.5 text-sm text-text-primary transition hover:bg-bg-elevated"
+              className="money-secondary-action flex-1 min-h-11 rounded-[10px] px-4 text-sm font-medium"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={divSaving}
-              className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-accent-purple px-4 py-2.5 text-sm font-medium text-white shadow-glow transition disabled:opacity-60"
+              className="money-primary-action flex flex-1 min-h-11 items-center justify-center gap-2 rounded-[10px] px-4 text-sm font-medium disabled:opacity-60"
             >
               {divSaving && <Loader2 className="h-4 w-4 animate-spin" />}
               Log dividend

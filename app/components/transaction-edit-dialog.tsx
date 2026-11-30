@@ -19,5 +19,5 @@ export function TransactionEditDialog({open, title, saving, onClose, onSave, chi
   </Modal>;
 }
 export function EditField({label, children}: {label: string; children: ReactNode}) {
- return <div className="transaction-editor-field"><span className="mb-2 block text-xs font-medium text-text-secondary">{label}</span>{children}</div>;
+ return <div className="transaction-editor-field"><span className="money-label">{label}</span>{children}</div>;
 }

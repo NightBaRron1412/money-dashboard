@@ -58,6 +58,7 @@ import {
 import { SortableContext, arrayMove, rectSortingStrategy } from "@dnd-kit/sortable";
 import { SortableCard } from "../components/sortable-card";
 import { BalanceDetailsDialog } from "./balance-details-dialog";
+import { AmountField, DateField } from "../components/form-fields";
 import { CARD_COLORS, cardColorClasses } from "../components/card-colors";
 
 export function AccountsContent() {
@@ -904,7 +905,7 @@ export function AccountsContent() {
       <Modal open={showAdd} onClose={() => setShowAdd(false)} title="Add account">
         <form onSubmit={handleAdd} className="space-y-4">
           <div>
-            <label className="mb-1 block text-xs font-medium text-text-secondary" htmlFor="accounts-field-1">
+            <label className="money-label" htmlFor="accounts-field-1">
               Name
             </label>
             <input
@@ -912,31 +913,31 @@ export function AccountsContent() {
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="e.g., Savings"
-              className="w-full rounded-xl border border-border-subtle bg-bg-elevated px-4 py-2.5 text-sm text-text-primary outline-none focus:border-accent-purple" id="accounts-field-1"
+              className="money-input" id="accounts-field-1"
             />
           </div>
           <div className="grid gap-4 sm:grid-cols-3">
             <div>
-              <label className="mb-1 block text-xs font-medium text-text-secondary" htmlFor="accounts-field-2">
+              <label className="money-label" htmlFor="accounts-field-2">
                 Type
               </label>
               <select
                 value={type}
                 onChange={(e) => setType(e.target.value as AccountType)}
-                className="w-full rounded-xl border border-border-subtle bg-bg-elevated px-4 py-2.5 text-sm text-text-primary outline-none focus:border-accent-purple" id="accounts-field-2"
+                className="money-input" id="accounts-field-2"
               >
                 <option value="checking">Checking</option>
                 <option value="investing">Investing</option>
               </select>
             </div>
             <div>
-              <label className="mb-1 block text-xs font-medium text-text-secondary" htmlFor="accounts-field-3">
+              <label className="money-label" htmlFor="accounts-field-3">
                 Currency
               </label>
               <select
                 value={currency}
                 onChange={(e) => setCurrency(e.target.value as CurrencyCode)}
-                className="w-full rounded-xl border border-border-subtle bg-bg-elevated px-4 py-2.5 text-sm text-text-primary outline-none focus:border-accent-purple" id="accounts-field-3"
+                className="money-input" id="accounts-field-3"
               >
                 <option value="CAD">CAD</option>
                 <option value="USD">USD</option>
@@ -944,7 +945,7 @@ export function AccountsContent() {
               </select>
             </div>
             <div>
-              <label className="mb-1 block text-xs font-medium text-text-secondary" htmlFor="accounts-field-4">
+              <label className="money-label" htmlFor="accounts-field-4">
                 Starting Balance
               </label>
               <input
@@ -953,7 +954,7 @@ export function AccountsContent() {
                 value={startingBalance}
                 onChange={(e) => setStartingBalance(e.target.value)}
                 placeholder="0.00"
-                className="w-full rounded-xl border border-border-subtle bg-bg-elevated px-4 py-2.5 text-sm text-text-primary outline-none focus:border-accent-purple" id="accounts-field-4"
+                className="money-input" id="accounts-field-4"
               />
             </div>
           </div>
@@ -966,14 +967,14 @@ export function AccountsContent() {
             <button
               type="button"
               onClick={() => setShowAdd(false)}
-              className="flex-1 rounded-xl border border-border-subtle px-4 py-2.5 text-sm text-text-primary transition hover:bg-bg-elevated"
+              className="money-secondary-action flex-1 min-h-11 rounded-[10px] px-4 text-sm font-medium"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={saving}
-              className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-accent-purple px-4 py-2.5 text-sm font-medium text-white shadow-glow transition disabled:opacity-60"
+              className="money-primary-action flex flex-1 min-h-11 items-center justify-center gap-2 rounded-[10px] px-4 text-sm font-medium disabled:opacity-60"
             >
               {saving && <Loader2 className="h-4 w-4 animate-spin" />}
               Create
@@ -986,38 +987,38 @@ export function AccountsContent() {
       <Modal open={editing !== null} onClose={() => setEditing(null)} title="Edit account">
         <form onSubmit={handleEdit} className="space-y-4">
           <div>
-            <label className="mb-1 block text-xs font-medium text-text-secondary" htmlFor="accounts-field-5">
+            <label className="money-label" htmlFor="accounts-field-5">
               Name
             </label>
             <input
               type="text"
               value={editName}
               onChange={(e) => setEditName(e.target.value)}
-              className="w-full rounded-xl border border-border-subtle bg-bg-elevated px-4 py-2.5 text-sm text-text-primary outline-none focus:border-accent-purple" id="accounts-field-5"
+              className="money-input" id="accounts-field-5"
             />
           </div>
           <div className="grid gap-4 sm:grid-cols-3">
             <div>
-              <label className="mb-1 block text-xs font-medium text-text-secondary" htmlFor="accounts-field-6">
+              <label className="money-label" htmlFor="accounts-field-6">
                 Type
               </label>
               <select
                 value={editType}
                 onChange={(e) => setEditType(e.target.value as AccountType)}
-                className="w-full rounded-xl border border-border-subtle bg-bg-elevated px-4 py-2.5 text-sm text-text-primary outline-none focus:border-accent-purple" id="accounts-field-6"
+                className="money-input" id="accounts-field-6"
               >
                 <option value="checking">Checking</option>
                 <option value="investing">Investing</option>
               </select>
             </div>
             <div>
-              <label className="mb-1 block text-xs font-medium text-text-secondary" htmlFor="accounts-field-7">
+              <label className="money-label" htmlFor="accounts-field-7">
                 Currency
               </label>
               <select
                 value={editCurrency}
                 onChange={(e) => setEditCurrency(e.target.value as CurrencyCode)}
-                className="w-full rounded-xl border border-border-subtle bg-bg-elevated px-4 py-2.5 text-sm text-text-primary outline-none focus:border-accent-purple" id="accounts-field-7"
+                className="money-input" id="accounts-field-7"
               >
                 <option value="CAD">CAD</option>
                 <option value="USD">USD</option>
@@ -1025,7 +1026,7 @@ export function AccountsContent() {
               </select>
             </div>
             <div>
-              <label className="mb-1 block text-xs font-medium text-text-secondary" htmlFor="accounts-field-8">
+              <label className="money-label" htmlFor="accounts-field-8">
                 Starting Balance
               </label>
               <input
@@ -1033,12 +1034,12 @@ export function AccountsContent() {
                 step="0.01"
                 value={editStarting}
                 onChange={(e) => setEditStarting(e.target.value)}
-                className="w-full rounded-xl border border-border-subtle bg-bg-elevated px-4 py-2.5 text-sm text-text-primary outline-none focus:border-accent-purple" id="accounts-field-8"
+                className="money-input" id="accounts-field-8"
               />
             </div>
           </div>
           <div>
-            <label className="mb-1 block text-xs font-medium text-text-secondary">
+            <label className="money-label">
               Color
             </label>
             <div className="flex flex-wrap gap-2">
@@ -1074,14 +1075,14 @@ export function AccountsContent() {
             <button
               type="button"
               onClick={() => setEditing(null)}
-              className="flex-1 rounded-xl border border-border-subtle px-4 py-2.5 text-sm text-text-primary transition hover:bg-bg-elevated"
+              className="money-secondary-action flex-1 min-h-11 rounded-[10px] px-4 text-sm font-medium"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={saving}
-              className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-accent-purple px-4 py-2.5 text-sm font-medium text-white shadow-glow transition disabled:opacity-60"
+              className="money-primary-action flex flex-1 min-h-11 items-center justify-center gap-2 rounded-[10px] px-4 text-sm font-medium disabled:opacity-60"
             >
               {saving && <Loader2 className="h-4 w-4 animate-spin" />}
               Save changes
@@ -1095,11 +1096,11 @@ export function AccountsContent() {
         <form onSubmit={handleTransfer} className="space-y-4">
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <label className="mb-1 block text-xs font-medium text-text-secondary" htmlFor="accounts-field-9">From</label>
+              <label className="money-label" htmlFor="accounts-field-9">From</label>
               <select
                 value={transferFrom}
                 onChange={(e) => { setTransferFrom(e.target.value); }}
-                className="w-full rounded-xl border border-border-subtle bg-bg-elevated px-4 py-2.5 text-sm text-text-primary outline-none focus:border-accent-purple" id="accounts-field-9"
+                className="money-input" id="accounts-field-9"
               >
                 <option value="">Select account…</option>
                 {accounts.map((a) => (
@@ -1108,11 +1109,11 @@ export function AccountsContent() {
               </select>
             </div>
             <div>
-              <label className="mb-1 block text-xs font-medium text-text-secondary" htmlFor="accounts-field-10">To</label>
+              <label className="money-label" htmlFor="accounts-field-10">To</label>
               <select
                 value={transferTo}
                 onChange={(e) => { setTransferTo(e.target.value); }}
-                className="w-full rounded-xl border border-border-subtle bg-bg-elevated px-4 py-2.5 text-sm text-text-primary outline-none focus:border-accent-purple" id="accounts-field-10"
+                className="money-input" id="accounts-field-10"
               >
                 <option value="">Select account…</option>
                 {accounts.filter((a) => a.id !== transferFrom).map((a) => (
@@ -1122,17 +1123,9 @@ export function AccountsContent() {
             </div>
           </div>
 
-          <div className="min-w-0">
-            <label className="mb-1 block text-xs font-medium text-text-secondary" htmlFor="accounts-field-11">Date</label>
-            <input type="date" value={transferDate} onChange={(e) => setTransferDate(e.target.value)} className="w-full max-w-full rounded-xl border border-border-subtle bg-bg-elevated px-4 py-2.5 text-sm text-text-primary outline-none focus:border-accent-purple [&::-webkit-datetime-edit]:min-w-0" id="accounts-field-11" />
-          </div>
+          <DateField id="accounts-field-11" value={transferDate} onChange={setTransferDate} />
 
-          <div>
-            <label className="mb-1 block text-xs font-medium text-text-secondary" htmlFor="accounts-field-12">
-              Amount {fromAcct ? `(${fromAcct.currency})` : ""}
-            </label>
-            <input type="number" min="0.01" step="0.01" value={transferAmount} onChange={(e) => handleFromAmountChange(e.target.value)} placeholder="0.00" className="w-full rounded-xl border border-border-subtle bg-bg-elevated px-4 py-2.5 text-sm text-text-primary outline-none focus:border-accent-purple" id="accounts-field-12" />
-          </div>
+          <AmountField id="accounts-field-12" label="Amount sent" value={transferAmount} onChange={handleFromAmountChange} currency={(fromAcct?.currency ?? baseCurrency) as CurrencyCode} />
 
           {isCrossCurrency && (
             <>
@@ -1143,24 +1136,24 @@ export function AccountsContent() {
                 <button type="button" onClick={() => { const r = computeDefaultRate(); setTransferRate(r); const a = parseFloat(transferAmount); if (a > 0 && parseFloat(r) > 0) setTransferReceivedAmount((a * parseFloat(r)).toFixed(2)); }} className="ml-auto whitespace-nowrap rounded-lg px-2 py-1 text-[10px] font-medium text-accent-blue hover:bg-accent-blue/10">Use live rate</button>
               </div>
               <div>
-                <label className="mb-1 block text-xs font-medium text-text-secondary" htmlFor="accounts-field-13">
+                <label className="money-label" htmlFor="accounts-field-13">
                   Received ({toAcct?.currency})
                 </label>
-                <input type="number" min="0.01" step="0.01" value={transferReceivedAmount} onChange={(e) => handleReceivedAmountChange(e.target.value)} placeholder="0.00" className="w-full rounded-xl border border-border-subtle bg-bg-elevated px-4 py-2.5 text-sm text-text-primary outline-none focus:border-accent-purple" id="accounts-field-13" />
+                <input type="number" min="0.01" step="0.01" value={transferReceivedAmount} onChange={(e) => handleReceivedAmountChange(e.target.value)} placeholder="0.00" className="money-input" id="accounts-field-13" />
               </div>
             </>
           )}
 
           <div>
-            <label className="mb-1 block text-xs font-medium text-text-secondary" htmlFor="accounts-field-14">Note (optional)</label>
-            <input type="text" value={transferNote} onChange={(e) => setTransferNote(e.target.value)} placeholder="e.g., Moving to savings" className="w-full rounded-xl border border-border-subtle bg-bg-elevated px-4 py-2.5 text-sm text-text-primary outline-none focus:border-accent-purple" id="accounts-field-14" />
+            <label className="money-label" htmlFor="accounts-field-14">Note (optional)</label>
+            <input type="text" value={transferNote} onChange={(e) => setTransferNote(e.target.value)} placeholder="e.g., Moving to savings" className="money-input" id="accounts-field-14" />
           </div>
           {transferError && (
             <p className="rounded-lg bg-red-500/10 px-3 py-2 text-xs text-red-400">{transferError}</p>
           )}
           <div className="flex gap-3 pt-2">
-            <button type="button" onClick={() => setShowTransfer(false)} className="flex-1 rounded-xl border border-border-subtle px-4 py-2.5 text-sm text-text-primary transition hover:bg-bg-elevated">Cancel</button>
-            <button type="submit" disabled={saving} className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-accent-purple px-4 py-2.5 text-sm font-medium text-white shadow-glow transition disabled:opacity-60">
+            <button type="button" onClick={() => setShowTransfer(false)} className="money-secondary-action flex-1 min-h-11 rounded-[10px] px-4 text-sm font-medium">Cancel</button>
+            <button type="submit" disabled={saving} className="money-primary-action flex flex-1 min-h-11 items-center justify-center gap-2 rounded-[10px] px-4 text-sm font-medium disabled:opacity-60">
               {saving && <Loader2 className="h-4 w-4 animate-spin" />}
               Transfer
             </button>
@@ -1185,8 +1178,8 @@ export function AccountsContent() {
                   <p className="mt-1 text-xs text-text-secondary">Current computed balance</p>
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-text-secondary" htmlFor="accounts-field-15">Correct Balance ({acct.currency})</label>
-                  <input type="number" step="0.01" value={correctionAmount} onChange={(e) => setCorrectionAmount(e.target.value)} placeholder={current.toFixed(2)} className="w-full rounded-xl border border-border-subtle bg-bg-elevated px-4 py-2.5 text-sm text-text-primary outline-none focus:border-accent-purple" id="accounts-field-15" />
+                  <label className="money-label" htmlFor="accounts-field-15">Correct Balance ({acct.currency})</label>
+                  <input type="number" step="0.01" value={correctionAmount} onChange={(e) => setCorrectionAmount(e.target.value)} placeholder={current.toFixed(2)} className="money-input" id="accounts-field-15" />
                 </div>
                 {correctionAmount && !isNaN(parseFloat(correctionAmount)) && parseFloat(correctionAmount) !== current && (
                   <div className={`rounded-xl border px-3 py-2 text-xs ${parseFloat(correctionAmount) > current ? "border-emerald-500/30 bg-emerald-500/5 text-emerald-400" : "border-red-500/30 bg-red-500/5 text-red-400"}`}>
@@ -1200,8 +1193,8 @@ export function AccountsContent() {
             <p className="rounded-lg bg-red-500/10 px-3 py-2 text-xs text-red-400">{correctionError}</p>
           )}
           <div className="flex gap-3 pt-2">
-            <button type="button" onClick={() => setShowCorrection(false)} className="flex-1 rounded-xl border border-border-subtle px-4 py-2.5 text-sm text-text-primary transition hover:bg-bg-elevated">Cancel</button>
-            <button type="submit" disabled={saving} className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-accent-purple px-4 py-2.5 text-sm font-medium text-white shadow-glow transition disabled:opacity-60">
+            <button type="button" onClick={() => setShowCorrection(false)} className="money-secondary-action flex-1 min-h-11 rounded-[10px] px-4 text-sm font-medium">Cancel</button>
+            <button type="submit" disabled={saving} className="money-primary-action flex flex-1 min-h-11 items-center justify-center gap-2 rounded-[10px] px-4 text-sm font-medium disabled:opacity-60">
               {saving && <Loader2 className="h-4 w-4 animate-spin" />}
               Apply Correction
             </button>
