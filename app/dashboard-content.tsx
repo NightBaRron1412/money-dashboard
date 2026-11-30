@@ -775,7 +775,8 @@ export function DashboardContent({
           <Link href={`${appBase}/accounts` as any} className="text-xs font-semibold text-text-secondary transition hover:text-text-primary">Manage accounts →</Link>
         </div>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {accounts.map((acct) => {
+          {/* Archived accounts stay on the Accounts page; here they only add noise. */}
+          {accounts.filter((acct) => !acct.archived).map((acct) => {
             const postedBalance = balances[acct.id] ?? 0;
             const isInvesting = acct.type === "investing";
             const investmentCash = isInvesting
@@ -830,7 +831,7 @@ export function DashboardContent({
 
       {/* Spending anomaly alerts */}
       {visibleAnomalies.length > 0 && (
-        <div className="mb-4 space-y-2">
+        <div className="mb-4 mt-6 space-y-2">
           {visibleAnomalies.map((a) => (
             <div
               key={a.category}
