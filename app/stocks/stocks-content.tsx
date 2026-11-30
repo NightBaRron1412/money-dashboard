@@ -15,6 +15,7 @@ import {
   HIDDEN_BALANCE,
   EmptyState,
   StatCard,
+  todayEST,
 } from "../components/money-ui";
 import {
   TrendingUp,
@@ -191,7 +192,7 @@ export function StocksContent() {
   const [divSymbol, setDivSymbol] = useState("");
   const [divHoldingId, setDivHoldingId] = useState("");
   const [divAmount, setDivAmount] = useState("");
-  const [divDate, setDivDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [divDate, setDivDate] = useState(() => todayEST());
   const [divNotes, setDivNotes] = useState("");
   const [divReinvested, setDivReinvested] = useState(false);
   const [divError, setDivError] = useState("");
@@ -475,7 +476,7 @@ export function StocksContent() {
     setDivSymbol(h?.sym ?? "");
     setDivHoldingId(h?.id ?? "");
     setDivAmount("");
-    setDivDate(new Date().toISOString().slice(0, 10));
+    setDivDate(todayEST());
     setDivNotes("");
     setDivError("");
     setShowDividend(true);
