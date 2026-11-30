@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useMemo, useEffect, useCallback } from "react";
+import { AmountField } from "../components/form-fields";
 import { usePathname } from "next/navigation";
 import { useMoneyData } from "../hooks/use-money-data";
 import { useMoneyFx } from "../hooks/use-money-fx";
@@ -870,35 +871,7 @@ export function SubscriptionsContent() {
               </select>
             </div>
           </div>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div>
-              <label className="money-label" htmlFor="subscriptions-field-3">
-                Amount ({currency})
-              </label>
-              <input
-                type="number"
-                step="0.01"
-                aria-label="Amount" value={amount}
-                onChange={(e) => setAmount(e.target.value)}
-                placeholder="9.99"
-                className="money-input" id="subscriptions-field-3"
-              />
-            </div>
-            <div>
-              <label className="money-label" htmlFor="subscriptions-field-4">
-                Currency
-              </label>
-              <select
-                aria-label="Currency" value={currency}
-                onChange={(e) => setCurrency(e.target.value as CurrencyCode)}
-                className="money-input" id="subscriptions-field-4"
-              >
-                <option value="CAD">CAD</option>
-                <option value="USD">USD</option>
-                <option value="EGP">EGP</option>
-              </select>
-            </div>
-          </div>
+          <AmountField id="subscriptions-field-3" value={amount} onChange={setAmount} currency={currency} onCurrencyChange={setCurrency} />
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
               <label className="money-label" htmlFor="subscriptions-field-5">
@@ -921,7 +894,7 @@ export function SubscriptionsContent() {
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
               <label className="money-label" htmlFor="subscriptions-field-6">
-                Next Billing Date
+                Next billing date
               </label>
               <input
                 type="date"

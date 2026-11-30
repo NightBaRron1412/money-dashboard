@@ -5,7 +5,7 @@ import { validateRefund } from "@/lib/money/refunds";
 import { RefundExpensePicker } from "../components/refund-expense-picker";
 import { monthlyAmount } from "@/lib/money/transaction-filters";
 import { MonthlyExclusion } from "../components/monthly-exclusion";
-import { OptionGroup, RecurringOption } from "../components/option-rows";
+import { OptionGroup, OptionRow, RecurringOption } from "../components/option-rows";
 import { AmountField, DateField } from "../components/form-fields";
 
 import { useEffect, useMemo, useState, useCallback } from "react";
@@ -33,6 +33,7 @@ import {
   Star,
   Repeat,
   ArrowRight,
+  Split,
   Filter,
   ArrowUp,
   ArrowDown,
@@ -740,7 +741,7 @@ export function IncomeContent() {
 
       {/* Add Income Modal */}
       <TransactionEditDialog open={!!editingId} title="Edit income" saving={saving} onClose={() => setEditingId(null)} onSave={async () => {if (editingId) await handleSaveEdit(editingId);}}>
-        <div className="grid gap-5 sm:grid-cols-2"><EditField label="Date"><input aria-label="Date" type="date" required value={editDate} onChange={event => setEditDate(event.target.value)} /></EditField><EditField label={`Amount (${accounts.find(account => account.id === editAccountId)?.currency || baseCurrency})`}><input aria-label="Amount" type="number" required min="0.01" step="0.01" value={editAmount} onChange={event => setEditAmount(event.target.value)} /></EditField><EditField label="Category"><select aria-label="Category" value={editSource} onChange={event => setEditSource(event.target.value as IncomeSource)}>{INCOME_SOURCES.map(value => <option key={value} value={value}>{value}</option>)}</select></EditField><EditField label="Deposit to"><select aria-label="Account" required value={editAccountId} onChange={event => setEditAccountId(event.target.value)}><option value="">Select an account</option>{accounts.map(account => <option key={account.id} value={account.id}>{account.name} ({account.currency})</option>)}</select></EditField></div>
+        <div className="grid gap-5 sm:grid-cols-2"><DateField value={editDate} onChange={setEditDate} /><AmountField value={editAmount} onChange={setEditAmount} currency={(accounts.find(account => account.id === editAccountId)?.currency || baseCurrency) as CurrencyCode} /><EditField label="Category"><select aria-label="Category" value={editSource} onChange={event => setEditSource(event.target.value as IncomeSource)}>{INCOME_SOURCES.map(value => <option key={value} value={value}>{value}</option>)}</select></EditField><EditField label="Deposit to"><select aria-label="Account" required value={editAccountId} onChange={event => setEditAccountId(event.target.value)}><option value="">Select an account</option>{accounts.map(account => <option key={account.id} value={account.id}>{account.name} ({account.currency})</option>)}</select></EditField></div>
         {editSource === "Refund" && <RefundExpensePicker transactions={transactions} value={editRefundId} onChange={setEditRefundId} currency={accounts.find(a=>a.id===editAccountId)?.currency || baseCurrency} amount={Number(editAmount)} restoredAmount={transactions.find(t=>t.id===editingId)?.refund_of_transaction_id === editRefundId ? transactions.find(t=>t.id===editingId)?.amount : 0} />}
         <EditField label="Merchant"><MerchantInput value={editMerchant} onChange={setEditMerchant} records={transactions} /></EditField>
         <EditField label="Notes"><textarea aria-label="Notes" rows={2} placeholder="Add a note…" value={editNotes} onChange={event => setEditNotes(event.target.value)} /></EditField>
@@ -781,7 +782,7 @@ export function IncomeContent() {
             </div>
             <div>
               <label className="money-label">
-                Deposit Into
+                Deposit into
               </label>
               {accounts.length === 0 ? (
                 <p className="rounded-xl border border-yellow-500/20 bg-yellow-500/5 px-4 py-2.5 text-xs text-yellow-400">
@@ -823,56 +824,36 @@ export function IncomeContent() {
           </div>
           <div>
             <label className="money-label">
-              Merchant / Description
+              Merchant / description
             </label>
             <MerchantInput value={merchant} onChange={setMerchant} records={transactions} />
           </div>
 
           {source === "Refund" && <RefundExpensePicker transactions={transactions} value={refundId} onChange={setRefundId} currency={depositCurrency} amount={Number(amount)} />}
-          <label className="block text-xs text-text-secondary">Notes (optional)<textarea aria-label="Notes" value={incomeNotes} onChange={event => setIncomeNotes(event.target.value)} className="mt-1 w-full rounded-xl border border-border-subtle bg-bg-elevated px-4 py-2.5 text-sm text-text-primary" /></label>
-          {source !== "Refund" && <>
-          {/* Recurring toggle */}
-          <div className="flex items-center gap-3">
-            <label className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center"><input type="checkbox" aria-label="Recurring income" checked={isRecurring} onChange={event => setIsRecurring(event.target.checked)} className="h-4 w-4 accent-[var(--accent-blue)]" /></label>
-            <span className="text-sm text-text-primary">Recurring income</span>
-          </div>
-          {isRecurring && (
-            <div>
-              <label className="money-label" htmlFor="income-field-4">Frequency</label>
-              <select value={recurrence} onChange={(e) => setRecurrence(e.target.value as RecurrenceFrequency)}
-                className="money-input" id="income-field-4">
-                <option value="weekly">Weekly</option>
-                <option value="bi-weekly">Bi-weekly</option>
-                <option value="monthly">Monthly</option>
-                <option value="yearly">Yearly</option>
-              </select>
-            </div>
-          )}
-
-          <div className="flex items-center gap-3">
-            <label className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center"><input type="checkbox" aria-label="Exclude from reports and forecasts" checked={excludeFromMonthly} onChange={event => setExcludeFromMonthly(event.target.checked)} className="h-4 w-4 accent-[var(--accent-blue)]" /></label>
-            <span className="text-sm text-text-primary">Exclude from reports and forecasts</span>
-          </div>
-
-          </>}
-          {/* Allocation plan shortcut */}
-          {source !== "Refund" && accountId && plans.length > 0 && (
-            <div className="space-y-2 rounded-xl border border-border-subtle bg-bg-elevated/40 p-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <label className="text-xs font-medium text-text-secondary">
-                  Allocation plan
-                </label>
-                {activePlan && (
-                  <span className="text-[11px] text-text-secondary">
-                    Active: {activePlan.name}
-                  </span>
-                )}
-              </div>
+          <label className="block"><span className="money-label">Notes</span><textarea aria-label="Notes" rows={2} value={incomeNotes} onChange={event => setIncomeNotes(event.target.value)} placeholder="Optional" className="money-input resize-y" /></label>
+          {source !== "Refund" && (
+            <OptionGroup title="Options">
+              <RecurringOption checked={isRecurring} onChange={setIsRecurring} frequency={recurrence} onFrequencyChange={setRecurrence} />
+              <MonthlyExclusion checked={excludeFromMonthly} onChange={setExcludeFromMonthly} />
+              {accounts.length > 1 && accountId && (
+                <OptionRow
+                  icon={<Split className="h-4 w-4" />}
+                  title="Split across accounts"
+                  description={splitEnabled
+                    ? `${formatMoney(Math.max(remaining, 0), depositCurrency)} stays in ${accounts.find((acc) => acc.id === accountId)?.name ?? "this account"}`
+                    : "Move part of this deposit to other accounts, like savings"}
+                  checked={splitEnabled}
+                  onChange={setSplitEnabled}
+                >
+                  <div className="space-y-3">
+                    {plans.length > 0 && (
+                      <div>
+                        <span className="money-label">Allocation plan{activePlan ? ` (active: ${activePlan.name})` : ""}</span>
               <div className="flex gap-2">
                 <select
                   value={selectedPlanId}
                   onChange={(e) => setSelectedPlanId(e.target.value)}
-                  className="flex-1 rounded-xl border border-border-subtle bg-bg-elevated px-3 py-2 text-xs text-text-primary outline-none focus:border-accent-purple"
+                  className="money-input flex-1 py-2"
                 >
                   {plans.map((plan) => (
                     <option key={plan.id} value={plan.id}>
@@ -887,36 +868,13 @@ export function IncomeContent() {
                     if (!selectedPlanId || !accountId) return;
                     applyAllocationPlan(selectedPlanId, accountId);
                   }}
-                  className="rounded-xl border border-border-subtle px-3 py-2 text-xs font-medium text-text-primary transition hover:bg-bg-elevated"
+                  className="money-chip"
                 >
-                  Apply Plan
+                  Apply plan
                 </button>
               </div>
-              <p className="text-[11px] text-text-secondary">
-                Apply saved allocations to prefill split amounts.
-              </p>
-            </div>
-          )}
-
-          {/* Custom split allocation */}
-          {source !== "Refund" && accounts.length > 1 && accountId && (
-            <>
-              <div className="flex items-center gap-3">
-                <label className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center"><input type="checkbox" aria-label="Split income" checked={splitEnabled} onChange={event => setSplitEnabled(event.target.checked)} className="h-4 w-4 accent-[var(--accent-blue)]" /></label>
-                <span className="text-sm text-text-primary">
-                  Split across accounts
-                </span>
-              </div>
-
-              {splitEnabled && splitTargets.length > 0 && (
-                <div className="space-y-2 rounded-xl border border-border-subtle bg-bg-elevated/50 p-3">
-                  <p className="text-xs text-text-secondary">
-                    Specify how much to move from{" "}
-                    <span className="font-medium text-text-primary">
-                      {accounts.find((a) => a.id === accountId)?.name}
-                    </span>{" "}
-                    to other accounts:
-                  </p>
+                      </div>
+                    )}
                   {splitTargets.map((acct) => (
                     <div key={acct.id} className="flex items-center gap-2">
                       <ArrowRight className="h-3 w-3 shrink-0 text-text-secondary" />
@@ -935,7 +893,7 @@ export function IncomeContent() {
                           }))
                         }
                         placeholder="0"
-                        className="w-24 rounded-lg border border-border-subtle bg-bg-elevated px-3 py-1.5 text-right text-xs text-text-primary outline-none focus:border-accent-purple"
+                        className="money-input w-28 py-1.5 text-right tabular-nums"
                       />
                     </div>
                   ))}
@@ -953,9 +911,10 @@ export function IncomeContent() {
                       {formatMoney(Math.max(remaining, 0), depositCurrency)}
                     </span>
                   </div>
-                </div>
+                  </div>
+                </OptionRow>
               )}
-            </>
+            </OptionGroup>
           )}
 
           {formError && (

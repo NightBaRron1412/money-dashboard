@@ -223,7 +223,7 @@ export function SettingsContent() {
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
               <label className="money-label" htmlFor="settings-field-1">
-                Base Currency
+                Base currency
               </label>
               <select
                 value={baseCurrencyInput}
@@ -246,7 +246,7 @@ export function SettingsContent() {
           <div className="space-y-4">
             <div>
               <label className="money-label" htmlFor="settings-field-2">
-                Display Name
+                Display name
               </label>
               <input
                 type="text"
@@ -461,7 +461,7 @@ export function SettingsContent() {
             </div>
             <div>
               <label className="money-label" htmlFor="settings-field-7">
-                Rent Due Day
+                Rent due day
               </label>
               <input
                 type="number"
@@ -502,7 +502,7 @@ export function SettingsContent() {
             </div>
             <div>
               <label className="money-label" htmlFor="settings-field-10">
-                Paycheck Frequency
+                Paycheck frequency
               </label>
               <select
                 value={paycheckFreq}
@@ -723,7 +723,7 @@ export function SettingsContent() {
               <div className="space-y-4">
                 <div>
                   <label className="money-label" htmlFor="settings-field-11">
-                    Plan Name
+                    Plan name
                   </label>
                   <input
                     value={planName}

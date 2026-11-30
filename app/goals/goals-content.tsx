@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { AmountField } from "../components/form-fields";
 import { useMoneyData } from "../hooks/use-money-data";
 import { useMoneyFx } from "../hooks/use-money-fx";
 import {
@@ -428,7 +429,7 @@ export function GoalsContent() {
     <form onSubmit={onSubmit} className="space-y-4">
       <div>
         <label className="money-label" htmlFor="goals-field-1">
-          Goal Name
+          Goal name
         </label>
         <input
           type="text"
@@ -440,21 +441,12 @@ export function GoalsContent() {
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
-          <label className="money-label" htmlFor="goals-field-2">
-            Target Amount
-          </label>
-          <input
-            type="number"
-            step="0.01"
-            value={goalTarget}
-            onChange={(e) => setGoalTarget(e.target.value)}
-            placeholder="Leave empty for no cap"
-            className="money-input" id="goals-field-2"
-          />
+          <AmountField id="goals-field-2" label="Target amount" value={goalTarget} onChange={setGoalTarget} currency={baseCurrency} />
+          <p className="mt-1 text-[11px] text-text-secondary">Leave empty for no target</p>
         </div>
         <div>
           <label className="money-label" htmlFor="goals-field-3">
-            Target Date
+            Target date
           </label>
           <input
             type="date"
@@ -466,7 +458,7 @@ export function GoalsContent() {
       </div>
       <div>
         <label className="money-label">
-          Linked Accounts
+          Linked accounts
         </label>
         {accounts.length === 0 ? (
           <p className="rounded-xl border border-yellow-500/20 bg-yellow-500/5 px-3 py-2 text-xs text-yellow-400">
@@ -853,7 +845,7 @@ export function GoalsContent() {
           {contributingGoalAccountIds.length > 1 && (
             <div>
               <label className="money-label" htmlFor="goals-field-4">
-                Contribute To
+                Contribute to
               </label>
               <select
                 value={contributeAccountId}
@@ -901,7 +893,7 @@ export function GoalsContent() {
           {contributeTargetAccount && (
             <div>
               <label className="money-label">
-                Source Account
+                Source account
               </label>
               {contributingSourceAccounts.length === 0 ? (
                 <p className="rounded-xl border border-yellow-500/20 bg-yellow-500/5 px-4 py-2.5 text-xs text-yellow-400">
@@ -926,22 +918,7 @@ export function GoalsContent() {
               )}
             </div>
           )}
-          <div>
-            <label className="money-label" htmlFor="goals-field-5">
-              Amount
-            </label>
-            <input
-              type="number"
-              step="0.01"
-              value={contributeAmount}
-              onChange={(e) => {
-                setContributeAmount(e.target.value);
-                setContributeError("");
-              }}
-              placeholder="0.00"
-              className="money-input" id="goals-field-5"
-            />
-          </div>
+          <AmountField id="goals-field-5" value={contributeAmount} onChange={(v) => { setContributeAmount(v); setContributeError(""); }} autoFocus />
           <div className="space-y-2 rounded-xl border border-border-subtle bg-bg-elevated p-3">
             <p className="text-xs font-medium text-text-secondary">Split adjustments</p>
             <label className="flex items-center gap-2 text-xs text-text-primary">

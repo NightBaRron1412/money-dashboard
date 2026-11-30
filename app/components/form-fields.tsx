@@ -13,7 +13,7 @@ export function AmountField({ label = "Amount", value, onChange, currency, onCur
   value: string;
   onChange: (v: string) => void;
   /** "" means unknown: the picker shows a placeholder until one is chosen. */
-  currency: CurrencyCode | "";
+  currency?: CurrencyCode | "";
   onCurrencyChange?: (c: CurrencyCode) => void;
   autoFocus?: boolean;
   id?: string;
@@ -42,13 +42,13 @@ export function AmountField({ label = "Amount", value, onChange, currency, onCur
           className="money-amount-input"
         />
         {onCurrencyChange ? (
-          <select aria-label="Currency" value={currency} onChange={(e) => onCurrencyChange(e.target.value as CurrencyCode)} className={cn("money-amount-currency", flagCurrency && "money-status-warning")}>
+          <select aria-label="Currency" value={currency ?? ""} onChange={(e) => onCurrencyChange(e.target.value as CurrencyCode)} className={cn("money-amount-currency", flagCurrency && "money-status-warning")}>
             {currency === "" && <option value="">Currency?</option>}
             {CURRENCIES.map((c) => <option key={c} value={c}>{c}</option>)}
           </select>
-        ) : (
+        ) : currency ? (
           <span className="money-amount-currency" aria-label={`Currency ${currency}`}>{currency}</span>
-        )}
+        ) : null}
       </div>
       {error && <p role="alert" className="mt-1 text-xs money-status-negative">{error}</p>}
     </div>
