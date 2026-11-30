@@ -41,6 +41,8 @@ const KINDS: { value: CaptureKind; label: string }[] = [
 ];
 const CURRENCIES: CurrencyCode[] = ["CAD", "USD", "EGP"];
 const MEMORY_KEY = "money-capture-sources-v1";
+// Words that appear in many account names and say nothing about which bank it is.
+const GENERIC_WORDS = new Set(["usd", "cad", "egp", "card", "cards", "account", "bank", "debit", "credit", "visa", "mastercard", "checking", "savings", "cash", "the", "my", "and"]);
 
 /** Remembers which account or card an alert sender / card hint maps to. */
 function rememberedSource(draft: CaptureDraft): string {
@@ -196,7 +198,7 @@ function DraftCard({ draft, data, onDone }: { draft: CaptureDraft; data: ReturnT
   ], [accounts, creditCards]);
   // First guess: your earlier choice for this sender/card, then an account or card
   // whose name holds the last four digits, then the only one in the alert's currency.
-  const [guessedFrom, setGuessedFrom] = useState<"" | "remembered" | "digits" | "currency">("");
+  const [guessedFrom, setGuessedFrom] = useState<"" | "remembered" | "digits" | "currency" | "name">("");
   useEffect(() => {
     if (payFrom || sources.length === 0) return;
     const remembered = rememberedSource(draft);
@@ -205,7 +207,15 @@ function DraftCard({ draft, data, onDone }: { draft: CaptureDraft; data: ReturnT
     const byDigits = digits ? sources.filter((s) => s.label.includes(digits)) : [];
     if (byDigits.length === 1) { setPayFrom(byDigits[0].value); setGuessedFrom("digits"); return; }
     const byCurrency = draft.currency ? sources.filter((s) => s.currency === draft.currency && !s.investing) : [];
-    if (byCurrency.length === 1) { setPayFrom(byCurrency[0].value); setGuessedFrom("currency"); }
+    if (byCurrency.length === 1) { setPayFrom(byCurrency[0].value); setGuessedFrom("currency"); return; }
+    // A word from an account name in the alert, sender or Wallet card name ("QNB", "TD").
+    const haystack = ` ${[draft.source_label, draft.card_hint, draft.excerpt].filter(Boolean).join(" ").toLowerCase()} `;
+    const pool = byCurrency.length > 1 ? byCurrency : sources;
+    const byName = pool.filter((s) =>
+      s.label.split(" · ")[0].toLowerCase().split(/[^a-z0-9]+/)
+        .some((w) => w.length >= 2 && !GENERIC_WORDS.has(w) && haystack.includes(` ${w} `)),
+    );
+    if (byName.length === 1) { setPayFrom(byName[0].value); setGuessedFrom("name"); }
   }, [draft, sources, payFrom]);
   const chosen = sources.find((s) => s.value === payFrom);
   const effectiveCurrency = (currency || chosen?.currency || null) as CurrencyCode | null;
@@ -431,7 +441,7 @@ function DraftCard({ draft, data, onDone }: { draft: CaptureDraft; data: ReturnT
             </select>
             {guessedFrom && chosen && (
               <p className="mt-1 text-[11px] text-text-secondary">
-                {guessedFrom === "remembered" ? "Your last choice for this alert" : guessedFrom === "digits" ? `Matched card ${draft.card_hint}` : `Only ${chosen.currency} account. Check it's right`}
+                {guessedFrom === "remembered" ? "Your last choice for this alert" : guessedFrom === "digits" ? `Matched card ${draft.card_hint}` : guessedFrom === "name" ? "Matched by name. Check it's right" : `Only ${chosen.currency} account. Check it's right`}
               </p>
             )}
           </div>

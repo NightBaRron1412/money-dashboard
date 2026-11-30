@@ -1,13 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
-import { isGeminiConfigured, requireGeminiKey } from "@/lib/money/ai";
+import { isGeminiConfigured, requireGeminiKey, withModelFallback, AUDIO_MODELS } from "@/lib/money/ai";
 import { checkDemoRateLimit } from "@/lib/money/demo-rate-limit";
 import { getDemoMoneyData } from "../../../hooks/demo-data";
 import type { CurrencyCode, ParsedVoiceTransaction } from "@/lib/money/database.types";
 
 export const maxDuration = 30;
 
-const AUDIO_MODELS = ["gemini-2.5-flash", "gemini-2.0-flash"];
-const MAX_RETRIES = 2;
 
 function getClientIp(request: NextRequest): string {
   return (
@@ -188,49 +186,21 @@ Respond ONLY with valid JSON matching this schema:
 
     const genAI = requireGeminiKey();
 
-    let lastErr: unknown;
-    let result: ParsedVoiceTransaction | null = null;
-
-    for (const modelName of AUDIO_MODELS) {
-      for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
-        try {
-          const model = genAI.getGenerativeModel(
-            {
-              model: modelName,
-              systemInstruction: systemPrompt,
-              generationConfig: { responseMimeType: "application/json" },
-            },
-            { timeout: 25_000 }
-          );
-
-          const response = await model.generateContent([
-            { inlineData: { mimeType, data: audioBase64 } },
-            { text: "Parse this voice recording and extract the financial transaction details." },
-          ]);
-
-          const text = response.response.text();
-          result = JSON.parse(text) as ParsedVoiceTransaction;
-          break;
-        } catch (err: unknown) {
-          lastErr = err;
-          const msg = err instanceof Error ? err.message : String(err);
-          const is429 = msg.includes("429") || msg.includes("Too Many Requests") || msg.includes("quota");
-          const is404 = msg.includes("404") || msg.includes("not found") || msg.includes("not supported");
-          if (is404) break;
-          if (is429 && attempt < MAX_RETRIES) {
-            await new Promise((r) => setTimeout(r, (attempt + 1) * 2000));
-            continue;
-          }
-          if (is429) break;
-          throw err;
-        }
-      }
-      if (result) break;
-    }
-
-    if (!result) {
-      throw lastErr ?? new Error("All models failed");
-    }
+    const result = await withModelFallback(AUDIO_MODELS, async (modelName) => {
+      const model = genAI.getGenerativeModel(
+        {
+          model: modelName,
+          systemInstruction: systemPrompt,
+          generationConfig: { responseMimeType: "application/json" },
+        },
+        { timeout: 25_000 }
+      );
+      const response = await model.generateContent([
+        { inlineData: { mimeType, data: audioBase64 } },
+        { text: "Parse this voice recording and extract the financial transaction details." },
+      ]);
+      return JSON.parse(response.response.text()) as ParsedVoiceTransaction;
+    });
 
     return NextResponse.json(result, {
       headers: { "X-RateLimit-Remaining": String(remaining) },
