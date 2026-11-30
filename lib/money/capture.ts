@@ -172,7 +172,8 @@ export function parseCapture(input: CaptureInput, today: string): CaptureDraftFi
   }
   if (!merchant && text && (source === "receipt" || source === "screenshot" || RECEIPT_HINT.test(text))) {
     // Receipts name the store near the top: first capitalised word that isn't boilerplate.
-    const head = text.slice(0, 300);
+    // Store names sit in the first lines; deeper text is items and totals ("PAYMENT AMOUNT").
+    const head = text.split("\n").slice(0, 5).join("\n");
     const word = [...head.matchAll(/\b[A-Z][A-Z&'.-]{2,}(?:[ \t][A-Z][A-Za-z&'.-]{2,})?\b/g)]
       // Skip boilerplate and register/terminal codes like "CRU #Y002" or "POS 0042".
       .find((m) => !RECEIPT_STOPWORDS.has(m[0].split(/\s/)[0]) && !/^\s*(#|\d)/.test(head.slice(m.index! + m[0].length)))?.[0];

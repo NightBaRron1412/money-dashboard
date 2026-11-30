@@ -111,6 +111,14 @@ describe("receipt text from a screenshot (sanitized)", () => {
     expect(d.uncertain).not.toContain("currency");
   });
 
+  it("leaves the store empty rather than guessing from deep in the receipt", () => {
+    const lines = ["8:38", "100 Main St CRU #Y002", "Toronto, ON M1M 1M1", "GST/HST# 1", "Item 1 $10.00", "PAYMENT AMOUNT: Subtotal $10.00", "TOTAL $11.30"];
+    const d = parseCapture({ text: lines.join("\n") }, TODAY);
+    expect(d.merchant).toBeNull();
+    expect(d.uncertain).toContain("merchant");
+    expect(d.amount).toBe(11.3);
+  });
+
   it("doesn't take a register code as the store name", () => {
     const d = parseCapture({ text: "100 Main St CRU #Y002 Toronto, ON M1M 1M1\nGST/HST# 1\nTOTAL $20.00" }, TODAY);
     expect(d.merchant).not.toBe("CRU");
