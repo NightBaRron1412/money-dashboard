@@ -139,3 +139,22 @@ test("a card with a statement cycle shows what's due and offers to pay the state
   await expect(page.getByText(/^Statement [A-Z][a-z]{2} \d+/).first()).toBeVisible();
   await expect(page.getByRole("button", { name: "Add statement and due dates" }).first()).toBeVisible();
 });
+
+test("an Apple Pay tap and the bank SMS for the same purchase end up as one transaction", async ({ page }) => {
+  await page.goto("/demo/inbox");
+  const paste = page.getByLabel("Paste a bank alert, SMS or receipt");
+  await paste.fill("Apple Pay purchase EGP 40.00 at Sample Kiosk, card Debit");
+  await page.getByRole("button", { name: "Create draft" }).click();
+  const wallet = page.getByRole("form").filter({ hasText: "Sample Kiosk" }).first();
+  await expect(wallet.getByLabel("Paid with")).toHaveValue("acct:demo-acct-egp-bank");
+  await wallet.getByRole("button", { name: "Add expense" }).click();
+  await expect(page.getByText("Added to your ledger").filter({ visible: true }).first()).toBeVisible();
+
+  await paste.fill("Your Debit Card **1234 had a Successful transaction of EGP 40.00 @SAMPLE KIOSK,your available bal.EGP500.00");
+  await page.getByRole("button", { name: "Create draft" }).click();
+  const sms = page.getByRole("form").filter({ hasText: "SAMPLE KIOSK" }).first();
+  // The exact same-day match is pre-selected, so the default action links.
+  await expect(sms.getByRole("button", { name: "Link, don't add" })).toBeVisible();
+  await sms.getByRole("button", { name: "Link, don't add" }).click();
+  await expect(page.getByText("Linked to existing record").filter({ visible: true }).first()).toBeVisible();
+});
