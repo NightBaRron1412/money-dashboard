@@ -82,7 +82,13 @@ export async function POST(req: Request) {
     .insert({ ...draft, dedupe_hash, user_id: OWNER_ID })
     .select("id")
     .single();
-  if (error) return NextResponse.json({ error: "Could not save draft", summary: "Not saved: server error, try again" }, { status: 500 });
+  if (error) {
+    // A simultaneous retry won the insert: the draft is saved, so report it as a duplicate.
+    if (error.code === "23505") {
+      return NextResponse.json({ ok: true, duplicate: true, summary: "Already in your inbox" });
+    }
+    return NextResponse.json({ error: "Could not save draft", summary: "Not saved: server error, try again" }, { status: 500 });
+  }
 
   const summary = [
     draft.amount != null ? `${draft.currency ?? "?"} ${draft.amount.toFixed(2)}` : "Amount needed",

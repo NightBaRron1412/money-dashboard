@@ -280,6 +280,8 @@ function DraftCard({ draft, data, onDone }: { draft: CaptureDraft; data: ReturnT
     const value = Math.round(amt * 100) / 100;
     const base = {
       date, amount: value, currency: effectiveCurrency, merchant: merchant || null, from_account_id: null, to_account_id: null,
+      // Same draft confirmed twice (e.g. after a dropped connection) can't create two records.
+      idempotency_key: draft.id,
       is_recurring: false, recurrence: null, notes: `Captured from ${meta.label.toLowerCase()}${draft.source_label ? ` (${draft.source_label})` : ""}`,
     };
 
@@ -327,6 +329,13 @@ function DraftCard({ draft, data, onDone }: { draft: CaptureDraft; data: ReturnT
       toast.success("Added to your ledger");
       await onDone();
     } catch (e2) {
+      // Already added on an earlier attempt: close the draft instead of adding a copy.
+      if ((e2 as { code?: string })?.code === "23505") {
+        await resolveCaptureDraft(draft.id, "confirmed", null).catch(() => undefined);
+        toast.success("Already in your ledger");
+        await onDone();
+        return;
+      }
       // Keep every field as entered so the fix is one edit away.
       setErr(e2 instanceof Error ? e2.message : "Could not save");
       setBusy(false);

@@ -30,7 +30,7 @@ async function capture(req: Request) {
   try {
     const supabase = getServerSupabase();
 
-    const [accountsRes, txsRes, holdingsRes, dividendsRes, paymentsRes, settingsRes, fx] = await Promise.all([
+    const [accountsRes, txsRes, holdingsRes, dividendsRes, paymentsRes, settingsRes, fx, cardsRes, chargesRes] = await Promise.all([
       supabase.from("money_accounts").select("*").eq("user_id", OWNER_ID),
       supabase.from("money_transactions").select("*").eq("user_id", OWNER_ID),
       supabase.from("money_holdings").select("*").eq("user_id", OWNER_ID),
@@ -38,6 +38,8 @@ async function capture(req: Request) {
       supabase.from("money_credit_card_payments").select("*").eq("user_id", OWNER_ID),
       supabase.from("money_settings").select("base_currency").eq("user_id", OWNER_ID).single(),
       getServerFxRates(),
+      supabase.from("money_credit_cards").select("*").eq("user_id", OWNER_ID),
+      supabase.from("money_credit_card_charges").select("*").eq("user_id", OWNER_ID),
     ]);
 
     const accounts = accountsRes.data ?? [];
@@ -76,8 +78,8 @@ async function capture(req: Request) {
       .reduce((s, d) => s + toBase(d.amount, d.currency), 0);
 
     // Credit card debt is a liability — subtract from net worth.
-    const cards = (await supabase.from("money_credit_cards").select("*").eq("user_id", OWNER_ID)).data ?? [];
-    const charges = (await supabase.from("money_credit_card_charges").select("*").eq("user_id", OWNER_ID)).data ?? [];
+    const cards = cardsRes.data ?? [];
+    const charges = chargesRes.data ?? [];
     let ccDebtBase = 0;
     for (const c of cards) {
       const chg = charges.filter((x) => x.card_id === c.id).reduce((s, x) => s + x.amount, 0);
@@ -91,7 +93,8 @@ async function capture(req: Request) {
       dividendsBase,
       creditCardDebtBase: ccDebtBase,
     });
-    const today = new Date().toISOString().slice(0, 10);
+    // The owner's calendar day, not UTC: the 04:30 UTC cron is the previous evening in Toronto.
+    const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Toronto" }).format(new Date());
 
     const round = (n: number) => Math.round(n * 100) / 100;
 

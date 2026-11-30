@@ -10,6 +10,8 @@ export async function POST() {
   const supabase = getServerSupabase();
 
   const tables = [
+    "money_capture_drafts",
+    "money_net_worth_snapshots",
     "money_credit_card_payments",
     "money_credit_card_charges",
     "money_credit_cards",
