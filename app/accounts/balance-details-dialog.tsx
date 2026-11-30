@@ -89,7 +89,7 @@ export function BalanceDetailsDialog({
     <Modal open onClose={onClose} title={`Update balances · ${account.name}`}>
       <form onSubmit={save} className="space-y-4">
         <p className="text-sm text-text-secondary">
-          Enter what your {investing ? "broker" : "bank"} app shows today. This doesn&apos;t change any transaction.
+          Enter what your {investing ? "broker" : "bank"}{" "}app shows today. This doesn&apos;t change any transaction.
         </p>
         {!investing && (
           <div>
