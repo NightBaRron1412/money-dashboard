@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { fetchEgxQuotes } from "@/lib/money/yahoo-finance";
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => { vi.unstubAllGlobals(); });
 
 describe("fetchEgxQuotes", () => {
   it("maps EGX screener rows back to .CA symbols with the delayed-source label", async () => {
