@@ -5,6 +5,7 @@ import { validateRefund } from "@/lib/money/refunds";
 import { RefundExpensePicker } from "../components/refund-expense-picker";
 import { monthlyAmount } from "@/lib/money/transaction-filters";
 import { MonthlyExclusion } from "../components/monthly-exclusion";
+import { OptionGroup, RecurringOption } from "../components/option-rows";
 
 import { useEffect, useMemo, useState, useCallback } from "react";
 import { MerchantInput } from "../components/merchant-input";
@@ -742,7 +743,12 @@ export function IncomeContent() {
         {editSource === "Refund" && <RefundExpensePicker transactions={transactions} value={editRefundId} onChange={setEditRefundId} currency={accounts.find(a=>a.id===editAccountId)?.currency || baseCurrency} amount={Number(editAmount)} restoredAmount={transactions.find(t=>t.id===editingId)?.refund_of_transaction_id === editRefundId ? transactions.find(t=>t.id===editingId)?.amount : 0} />}
         <EditField label="Merchant"><MerchantInput value={editMerchant} onChange={setEditMerchant} records={transactions} /></EditField>
         <EditField label="Notes"><textarea aria-label="Notes" rows={2} placeholder="Add a note…" value={editNotes} onChange={event => setEditNotes(event.target.value)} /></EditField>
-        {editSource !== "Refund" && <section className="transaction-editor-options"><h3 className="text-sm font-semibold text-text-primary">Income preferences</h3><div className="grid items-center gap-3 sm:grid-cols-2"><label className="flex min-h-11 items-center gap-3 text-sm text-text-primary"><input type="checkbox" checked={editIsRecurring} onChange={event => setEditIsRecurring(event.target.checked)} />Recurring</label>{editIsRecurring && <EditField label="Frequency"><select aria-label="Frequency" value={editRecurrence} onChange={event => setEditRecurrence(event.target.value as RecurrenceFrequency)}><option value="weekly">Weekly</option><option value="bi-weekly">Bi-weekly</option><option value="monthly">Monthly</option><option value="yearly">Yearly</option></select></EditField>}</div><MonthlyExclusion checked={editExcludeFromMonthly} onChange={setEditExcludeFromMonthly} /></section>}
+        {editSource !== "Refund" && (
+          <OptionGroup title="Options">
+            <RecurringOption checked={editIsRecurring} onChange={setEditIsRecurring} frequency={editRecurrence} onFrequencyChange={setEditRecurrence} />
+            <MonthlyExclusion checked={editExcludeFromMonthly} onChange={setEditExcludeFromMonthly} />
+          </OptionGroup>
+        )}
       </TransactionEditDialog>
             <Modal open={showAdd} onClose={() => setShowAdd(false)} title="Add income">
         <form onSubmit={handleSubmit} className="space-y-4">

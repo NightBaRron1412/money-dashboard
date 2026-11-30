@@ -82,7 +82,7 @@ export async function POST(req: Request) {
     // Receipts vary too much for rules alone; the model's answer is checked against the text.
     draft = await refineReceipt(input.text ?? "", draft, (t) => withTimeout(8_000,
       generateJSON(
-        'You read OCR text from a purchase receipt. Reply with JSON {"merchant": string|null, "total": number|null, "currency": "CAD"|"USD"|"EGP"|null}. merchant is the store name exactly as written in the text, or null if it is not written. total is the final amount paid, including tax. Never guess values that are not in the text.',
+        'You read OCR text from a purchase receipt. Reply with JSON {"merchant": string|null, "total": number|null, "currency": "CAD"|"USD"|"EGP"|null}. merchant is the business or brand name (1 to 4 words) exactly as written in the text, never a slogan, tagline, address, mall name or item; null if no business name is written. total is the final amount paid, including tax. Never guess values that are not in the text.',
         t.slice(0, 4000),
       ),
     ));

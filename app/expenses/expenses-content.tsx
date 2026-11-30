@@ -8,6 +8,7 @@ import { MonthlyExclusion } from "../components/monthly-exclusion";
 import { useEffect, useMemo, useState, useCallback } from "react";
 import { monthlyAmount } from "@/lib/money/transaction-filters";
 import { ExpenseShare } from "../components/expense-share";
+import { GoalOption, OptionGroup, RecurringOption } from "../components/option-rows";
 import { MerchantInput } from "../components/merchant-input";
 import { useMoneyData } from "../hooks/use-money-data";
 import { useMoneyFx } from "../hooks/use-money-fx";
@@ -810,7 +811,12 @@ export function ExpensesContent() {
         <div className="grid gap-5 sm:grid-cols-2"><EditField label="Date"><input aria-label="Date" type="date" required value={editDate} onChange={event => setEditDate(event.target.value)} /></EditField><EditField label={`Amount (${transactions.find(tx => tx.id === editingId)?.currency || baseCurrency})`}><input aria-label="Amount" type="number" required min="0.01" step="0.01" value={editAmount} onChange={event => setEditAmount(event.target.value)} /></EditField><EditField label="Category"><select aria-label="Category" value={editCategory} onChange={event => setEditCategory(event.target.value)}>{!categories.includes(editCategory) && <option value={editCategory}>{editCategory}</option>}{categories.map(value => <option key={value} value={value}>{value}</option>)}</select></EditField><EditField label="Pay from"><select aria-label="Account" required value={editAccountId} onChange={event => setEditAccountId(event.target.value)}><option value="">Select an account</option>{accounts.map(account => <option key={account.id} value={account.id}>{account.name} ({account.currency})</option>)}{creditCards.map(card => <option key={card.id} value={`cc:${card.id}`}>{card.name} ({card.currency})</option>)}</select></EditField></div>
         <EditField label="Merchant"><MerchantInput value={editMerchant} onChange={setEditMerchant} records={merchantHistory} /></EditField>
         <EditField label="Notes"><textarea aria-label="Notes" rows={2} placeholder="Add a note…" value={editNotes} onChange={event => setEditNotes(event.target.value)} /></EditField>
-        <section className="transaction-editor-options"><h3 className="text-sm font-semibold text-text-primary">Spending preferences</h3><div className="grid items-center gap-3 sm:grid-cols-2"><label className="flex min-h-11 items-center gap-3 text-sm text-text-primary"><input type="checkbox" checked={editIsRecurring} onChange={event => setEditIsRecurring(event.target.checked)} />Recurring</label>{editIsRecurring && <EditField label="Frequency"><select aria-label="Frequency" value={editRecurrence} onChange={event => setEditRecurrence(event.target.value as RecurrenceFrequency)}><option value="weekly">Weekly</option><option value="bi-weekly">Bi-weekly</option><option value="monthly">Monthly</option><option value="yearly">Yearly</option></select></EditField>}</div><ExpenseShare percent={editSharePercent} onPercentChange={setEditSharePercent} sharedWith={editSharedWith} onSharedWithChange={setEditSharedWith} amount={Number(editAmount)} currency={transactions.find(tx => tx.id === editingId)?.currency || baseCurrency} excluded={editExcludeFromMonthly} /><MonthlyExclusion checked={editExcludeFromMonthly} onChange={setEditExcludeFromMonthly} /><EditField label="Link to goal"><select aria-label="Link to goal" value={editGoalId} onChange={event => setEditGoalId(event.target.value)}><option value="">No goal</option>{goals.map(goal => <option key={goal.id} value={goal.id}>{goal.name}</option>)}</select></EditField></section>
+        <OptionGroup title="Options">
+          <RecurringOption checked={editIsRecurring} onChange={setEditIsRecurring} frequency={editRecurrence} onFrequencyChange={setEditRecurrence} />
+          <ExpenseShare percent={editSharePercent} onPercentChange={setEditSharePercent} sharedWith={editSharedWith} onSharedWithChange={setEditSharedWith} amount={Number(editAmount)} currency={transactions.find(tx => tx.id === editingId)?.currency || baseCurrency} excluded={editExcludeFromMonthly} />
+          <MonthlyExclusion checked={editExcludeFromMonthly} onChange={setEditExcludeFromMonthly} />
+          <GoalOption value={editGoalId} onChange={setEditGoalId} goals={goals} />
+        </OptionGroup>
       </TransactionEditDialog>
             <Modal open={showAdd} onClose={() => setShowAdd(false)} title="Add expense">
         <form onSubmit={handleSubmit} className="space-y-4">
@@ -946,43 +952,12 @@ export function ExpensesContent() {
               className="w-full rounded-xl border border-border-subtle bg-bg-elevated px-4 py-2.5 text-sm text-text-primary outline-none focus:border-accent-purple"
             />
           </div>
-          {/* Recurring toggle */}
-          <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm text-text-primary">
-            <input type="checkbox" checked={isRecurring} onChange={event => setIsRecurring(event.target.checked)} className="h-4 w-4 accent-[var(--accent-blue)]" />
-            Recurring expense
-          </label>
-          {isRecurring && (
-            <div>
-              <label className="mb-1 block text-xs font-medium text-text-secondary" htmlFor="expenses-field-3">Frequency</label>
-              <select value={recurrence} onChange={(e) => setRecurrence(e.target.value as RecurrenceFrequency)}
-                className="w-full rounded-xl border border-border-subtle bg-bg-elevated px-4 py-2.5 text-sm text-text-primary outline-none focus:border-accent-purple" id="expenses-field-3">
-                <option value="weekly">Weekly</option>
-                <option value="bi-weekly">Bi-weekly</option>
-                <option value="monthly">Monthly</option>
-                <option value="yearly">Yearly</option>
-              </select>
-            </div>
-          )}
-          <ExpenseShare percent={sharePercent} onPercentChange={setSharePercent} sharedWith={sharedWith} onSharedWithChange={setSharedWith} amount={Number(amount)} currency={expenseCurrency || (accountId.startsWith("cc:") ? creditCards.find((c) => c.id === accountId.slice(3))?.currency : accounts.find((a) => a.id === accountId)?.currency) || baseCurrency} excluded={excludeFromMonthly} />
-          <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm text-text-primary">
-            <input type="checkbox" checked={excludeFromMonthly} onChange={event => setExcludeFromMonthly(event.target.checked)} className="h-4 w-4 accent-[var(--accent-blue)]" />
-            Exclude from monthly totals
-          </label>
-          {goals.length > 0 && (
-            <div>
-              <label className="mb-1 block text-xs font-medium text-text-secondary" htmlFor="expenses-field-4">Link to goal (optional)</label>
-              <select
-                value={goalId}
-                onChange={(e) => setGoalId(e.target.value)}
-                className="w-full rounded-xl border border-border-subtle bg-bg-elevated px-4 py-2.5 text-sm text-text-primary outline-none focus:border-accent-purple" id="expenses-field-4"
-              >
-                <option value="">None</option>
-                {goals.map((g) => (
-                  <option key={g.id} value={g.id}>{g.name}</option>
-                ))}
-              </select>
-            </div>
-          )}
+          <OptionGroup title="Options">
+            <RecurringOption checked={isRecurring} onChange={setIsRecurring} frequency={recurrence} onFrequencyChange={setRecurrence} />
+            <ExpenseShare percent={sharePercent} onPercentChange={setSharePercent} sharedWith={sharedWith} onSharedWithChange={setSharedWith} amount={Number(amount)} currency={expenseCurrency || (accountId.startsWith("cc:") ? creditCards.find((c) => c.id === accountId.slice(3))?.currency : accounts.find((a) => a.id === accountId)?.currency) || baseCurrency} excluded={excludeFromMonthly} />
+            <MonthlyExclusion checked={excludeFromMonthly} onChange={setExcludeFromMonthly} />
+            <GoalOption value={goalId} onChange={setGoalId} goals={goals} />
+          </OptionGroup>
           {formError && (
             <p className="rounded-lg bg-red-500/10 px-3 py-2 text-xs text-red-400">
               {formError}

@@ -712,3 +712,22 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   .money-ledger-list :is([data-field=date], [data-field=category], [data-field=account]) { font-size: 12px; }
   .money-ledger-list :is([data-field=account], [data-field=category]) > * { display: inline; }
 }
+
+/* Option rows: grouped settings with an icon tile, explanation and a switch. */
+.money-option-group { overflow: hidden; border: 1px solid var(--border-subtle); border-radius: 16px; background: var(--card-bg); }
+.money-option-group > .money-option { border: 0; border-radius: 0; background: transparent; }
+.money-option-group > .money-option + .money-option { border-top: 1px solid var(--border-subtle); }
+.money-option { border: 1px solid var(--border-subtle); border-radius: 16px; background: var(--card-bg); }
+.money-option-head { display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 12px 14px; cursor: pointer; }
+.money-option-icon { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 9px; background: var(--bg-elevated); color: var(--text-secondary); }
+.money-option-body { padding: 0 14px 14px 58px; }
+@media (max-width: 639px) { .money-option-body { padding-left: 14px; } }
+.money-option-select { flex: none; max-width: 45%; min-height: 36px !important; border: 1px solid var(--border-subtle); border-radius: 10px; background: var(--bg-elevated); padding: 6px 10px; font-size: 14px; color: var(--text-primary); }
+.money-switch { -webkit-appearance: none; appearance: none; flex: none; position: relative; width: 44px; height: 26px; min-height: 26px !important; min-width: 44px !important; margin: 0; border-radius: 13px; background: var(--bg-elevated); border: 1px solid var(--border-subtle); cursor: pointer; transition: background-color 160ms cubic-bezier(0.22, 1, 0.36, 1); }
+.money-switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 20px; height: 20px; border-radius: 10px; background: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2); transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1); }
+.money-switch:checked { background: var(--accent-blue); border-color: transparent; }
+.money-switch:checked::after { transform: translateX(18px); }
+.money-switch:focus-visible { outline: 2px solid var(--accent-blue); outline-offset: 2px; }
+.money-chip { min-height: 32px !important; border: 1px solid var(--border-subtle); border-radius: 8px; padding: 4px 10px; font-size: 12px; font-weight: 500; color: var(--text-secondary); background: var(--card-bg); transition: background-color 160ms, color 160ms, border-color 160ms; }
+.money-chip:hover { color: var(--text-primary); }
+.money-chip-on { background: var(--text-primary); color: var(--bg-main); border-color: transparent; }

@@ -119,6 +119,13 @@ describe("receipt text from a screenshot (sanitized)", () => {
     expect(d.amount).toBe(11.3);
   });
 
+  it("never takes a printed slogan as the store", () => {
+    const d = parseCapture({ text: "STORE RECEIPT\nExample Mall\nSALE TRANSACTION\nItems Total in Transaction: 1 $48.01\nJoin the brand behind the flag" }, TODAY);
+    expect(d.merchant).not.toBe("Join the brand behind the flag");
+    expect(d.uncertain).toContain("merchant");
+    expect(d.amount).toBe(48.01);
+  });
+
   it("doesn't take a register code as the store name", () => {
     const d = parseCapture({ text: "100 Main St CRU #Y002 Toronto, ON M1M 1M1\nGST/HST# 1\nTOTAL $20.00" }, TODAY);
     expect(d.merchant).not.toBe("CRU");

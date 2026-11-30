@@ -1,4 +1,15 @@
 "use client";
-export function MonthlyExclusion({checked, onChange}: {checked: boolean; onChange: (checked: boolean) => void}) {
-  return <label className="flex min-h-11 cursor-pointer items-center gap-2 whitespace-normal text-xs text-text-secondary"><input type="checkbox" checked={checked} onChange={event => onChange(event.target.checked)} className="h-4 w-4 shrink-0 accent-[var(--accent-blue)]" />Exclude from monthly totals</label>;
+import { EyeOff } from "lucide-react";
+import { OptionRow } from "./option-rows";
+
+export function MonthlyExclusion({ checked, onChange }: { checked: boolean; onChange: (checked: boolean) => void }) {
+  return (
+    <OptionRow
+      icon={<EyeOff className="h-4 w-4" />}
+      title="Exclude from monthly totals"
+      description={checked ? "Left out of spending, budgets and reports; still in your balance" : "For one-offs like reimbursed work costs or moving money"}
+      checked={checked}
+      onChange={onChange}
+    />
+  );
 }

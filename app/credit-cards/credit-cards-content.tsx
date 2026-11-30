@@ -8,6 +8,7 @@ import { MonthlyExclusion } from "../components/monthly-exclusion";
 
 import { useState, useMemo, useCallback, useEffect } from "react";
 import { ExpenseShare } from "../components/expense-share";
+import { GoalOption, OptionGroup } from "../components/option-rows";
 import { MerchantInput } from "../components/merchant-input";
 import { useMoneyData } from "../hooks/use-money-data";
 import { useMoneyFx } from "../hooks/use-money-fx";
@@ -1287,7 +1288,11 @@ export function CreditCardsContent() {
         <div className="grid gap-5 sm:grid-cols-2"><EditField label="Date"><input aria-label="Date" type="date" required value={editChargeDate} onChange={event => setEditChargeDate(event.target.value)} /></EditField><EditField label={`Amount (${creditCards.find(card => card.id === creditCardCharges.find(charge => charge.id === editingChargeId)?.card_id)?.currency || baseCurrency})`}><input aria-label="Amount" type="number" required min="0.01" step="0.01" value={editChargeAmount} onChange={event => setEditChargeAmount(event.target.value)} /></EditField><EditField label="Category"><select aria-label="Category" value={editChargeCategory} onChange={event => setEditChargeCategory(event.target.value)}>{!chargeCategories.includes(editChargeCategory) && <option value={editChargeCategory}>{editChargeCategory}</option>}{chargeCategories.map(value => <option key={value} value={value}>{value}</option>)}</select></EditField><EditField label="Card"><div className="rounded-xl bg-bg-elevated px-3 py-3 text-sm text-text-primary">{creditCards.find(card => card.id === creditCardCharges.find(charge => charge.id === editingChargeId)?.card_id)?.name || "Credit card"}</div></EditField></div>
         <EditField label="Merchant"><MerchantInput value={editChargeMerchant} onChange={setEditChargeMerchant} records={merchantHistory} /></EditField>
         <EditField label="Notes"><textarea aria-label="Notes" rows={2} placeholder="Add a note…" value={editChargeNotes} onChange={event => setEditChargeNotes(event.target.value)} /></EditField>
-        {transactions.some(tx => tx.linked_charge_id === editingChargeId || tx.id === creditCardCharges.find(charge => charge.id === editingChargeId)?.linked_transaction_id) && <section className="transaction-editor-options"><h3 className="text-sm font-semibold text-text-primary">Spending preferences</h3><ExpenseShare percent={editSharePercent} onPercentChange={setEditSharePercent} sharedWith={editSharedWith} onSharedWithChange={setEditSharedWith} amount={Number(editChargeAmount)} currency={creditCards.find(card => card.id === creditCardCharges.find(charge => charge.id === editingChargeId)?.card_id)?.currency || baseCurrency} excluded={editChargeExcluded} /><MonthlyExclusion checked={editChargeExcluded} onChange={setEditChargeExcluded} /><EditField label="Link to goal"><select aria-label="Link to goal" value={editChargeGoalId} onChange={event => setEditChargeGoalId(event.target.value)}><option value="">No goal</option>{goals.map(goal => <option key={goal.id} value={goal.id}>{goal.name}</option>)}</select></EditField></section>}
+        {transactions.some(tx => tx.linked_charge_id === editingChargeId || tx.id === creditCardCharges.find(charge => charge.id === editingChargeId)?.linked_transaction_id) && <OptionGroup title="Options">
+          <ExpenseShare percent={editSharePercent} onPercentChange={setEditSharePercent} sharedWith={editSharedWith} onSharedWithChange={setEditSharedWith} amount={Number(editChargeAmount)} currency={creditCards.find(card => card.id === creditCardCharges.find(charge => charge.id === editingChargeId)?.card_id)?.currency || baseCurrency} excluded={editChargeExcluded} />
+          <MonthlyExclusion checked={editChargeExcluded} onChange={setEditChargeExcluded} />
+          <GoalOption value={editChargeGoalId} onChange={setEditChargeGoalId} goals={goals} />
+        </OptionGroup>}
       </TransactionEditDialog>
       <TransactionEditDialog open={!!editingPayId} title="Edit payment" saving={saving} onClose={()=>setEditingPayId(null)} onSave={async()=>{if(editingPayId) await handleSavePaymentEdit(editingPayId);}}>
 <div className="grid gap-5 sm:grid-cols-2">
@@ -1600,12 +1605,11 @@ export function CreditCardsContent() {
               className="w-full rounded-xl border border-border-subtle bg-bg-elevated px-4 py-2.5 text-sm text-text-primary outline-none focus:border-accent-purple"
             />
           </div>
-          <label className="block text-xs font-medium text-text-secondary">Link to goal (optional)<select aria-label="Link to goal" value={chargeGoalId} onChange={event => setChargeGoalId(event.target.value)} className="mt-2 w-full rounded-xl border border-border-subtle bg-bg-elevated px-4 py-2.5 text-sm text-text-primary"><option value="">No goal</option>{goals.map(goal => <option key={goal.id} value={goal.id}>{goal.name}</option>)}</select></label>
-          <ExpenseShare percent={sharePercent} onPercentChange={setSharePercent} sharedWith={sharedWith} onSharedWithChange={setSharedWith} amount={Number(chargeAmount)} currency={creditCards.find(card => card.id === chargeCardId)?.currency || baseCurrency} excluded={chargeExcluded} />
-          <label className="flex cursor-pointer items-start gap-3 rounded-2xl border border-border-subtle bg-bg-elevated p-4">
-            <input type="checkbox" checked={chargeExcluded} onChange={event => setChargeExcluded(event.target.checked)} className="mt-1 h-4 w-4 accent-[var(--accent-blue)]" />
-            <span><span className="block text-sm font-medium text-text-primary">Exclude from monthly totals</span><span className="mt-1 block text-xs text-text-secondary">Keep this charge in your card balance, but leave it out of spending reports and forecasts.</span></span>
-          </label>
+          <OptionGroup title="Options">
+            <ExpenseShare percent={sharePercent} onPercentChange={setSharePercent} sharedWith={sharedWith} onSharedWithChange={setSharedWith} amount={Number(chargeAmount)} currency={creditCards.find(card => card.id === chargeCardId)?.currency || baseCurrency} excluded={chargeExcluded} />
+            <MonthlyExclusion checked={chargeExcluded} onChange={setChargeExcluded} />
+            <GoalOption value={chargeGoalId} onChange={setChargeGoalId} goals={goals} />
+          </OptionGroup>
           {chargeError && (
             <p className="rounded-lg bg-red-500/10 px-3 py-2 text-xs text-red-400">
               {chargeError}

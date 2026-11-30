@@ -18,6 +18,9 @@ describe("receipt AI fallback", () => {
     expect(good.uncertain).toContain("merchant"); // still for you to check
     expect(good.uncertain).not.toContain("amount");
 
+    const slogan = await refineReceipt(receipt + "\nJoin the brand behind the flag", draft, async () => ({ merchant: "Join the brand behind the flag" }));
+    expect(slogan.merchant).toBeNull();
+
     const invented = await refineReceipt(receipt, draft, async () => ({ merchant: "Costco", total: 99.99 }));
     expect(invented.merchant).toBeNull();
     expect(invented.amount).toBe(draft.amount);
