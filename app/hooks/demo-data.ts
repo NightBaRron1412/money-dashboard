@@ -30,10 +30,11 @@ export interface DemoMoneyData {
   captureDrafts: CaptureDraft[];
 }
 
+// Calendar dates in the app's time zone (same as todayEST), not UTC, so demo items
+// dated "today" stay today in the evening.
 function dateOffset(days: number): string {
-  const d = new Date();
-  d.setDate(d.getDate() + days);
-  return d.toISOString().slice(0, 10);
+  const d = new Date(Date.now() + days * 86_400_000);
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(d);
 }
 
 function isoOffset(days: number): string {
