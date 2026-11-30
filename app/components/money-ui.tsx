@@ -149,7 +149,17 @@ export function Modal({ open, onClose, title, children, className }: ModalProps)
   }, [open]);
   return (
     <Dialog open={open} onOpenChange={(next) => { if (!next) onClose(); }}>
-      <DialogContent aria-describedby={undefined} onOpenAutoFocus={() => { if (!returnFocus.current && document.activeElement instanceof HTMLElement && document.activeElement !== document.body) returnFocus.current = document.activeElement; }} onCloseAutoFocus={event => { if (returnFocus.current?.isConnected) { event.preventDefault(); returnFocus.current.focus(); } }} className={cn("money-form-dialog max-w-lg", className)}>
+      <DialogContent aria-describedby={undefined} onOpenAutoFocus={(event) => {
+          if (!returnFocus.current && document.activeElement instanceof HTMLElement && document.activeElement !== document.body) returnFocus.current = document.activeElement;
+          // On touch screens, focusing the first field pops a picker or keyboard over the sheet
+          // before anything can be read. Only an explicit autoFocus field (an amount) gets focus.
+          if (window.matchMedia("(pointer: coarse)").matches) {
+            event.preventDefault();
+            const target = event.currentTarget instanceof HTMLElement ? event.currentTarget : null;
+            const intended = target?.querySelector<HTMLElement>("input[data-autofocus]");
+            (intended ?? target)?.focus({ preventScroll: true });
+          }
+        }} onCloseAutoFocus={event => { if (returnFocus.current?.isConnected) { event.preventDefault(); returnFocus.current.focus(); } }} className={cn("money-form-dialog max-w-lg", className)}>
         <DialogTitle className="mb-6 pr-10 text-xl">{title}</DialogTitle>
         {children}
       </DialogContent>

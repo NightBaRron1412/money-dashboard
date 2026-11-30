@@ -163,3 +163,14 @@ test("an Apple Pay tap and the bank SMS for the same purchase end up as one tran
   await sms.getByRole("button", { name: "Link, don't add" }).click();
   await expect(page.getByText("Linked to existing record").filter({ visible: true }).first()).toBeVisible();
 });
+
+test("expenses filtered by a card can still be narrowed to a month", async ({ page }) => {
+  await page.goto("/demo/expenses");
+  const account = page.getByLabel("Filter by account or card");
+  const card = await account.locator("option", { hasText: "Visa Infinite" }).getAttribute("value");
+  await account.selectOption(card!);
+  const month = page.getByLabel("Filter by month");
+  expect(await month.locator("option").count()).toBeGreaterThan(1);
+  await month.selectOption({ index: 1 });
+  await expect(page.locator("tbody tr").first()).toBeVisible();
+});

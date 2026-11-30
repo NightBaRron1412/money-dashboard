@@ -168,23 +168,25 @@ export function ExpensesContent() {
   const SortIcon = ({ col }: { col: typeof sortKey }) =>
     sortKey === col ? (sortDir === "asc" ? <ArrowUp className="ml-1 inline h-3 w-3" /> : <ArrowDown className="ml-1 inline h-3 w-3" />) : null;
 
-  const expenseTransactions = useMemo(() => {
-    let txs = transactions.filter((t) => t.type === "expense");
-    if (filterBankId) {
-      if (filterBankId.startsWith("cc:")) {
-        // Filter by credit card – find charge IDs belonging to this card
-        const cardId = filterBankId.slice(3);
-        const chargeIds = new Set(creditCardCharges.filter((c) => c.card_id === cardId).map((c) => c.id));
-        txs = txs.filter((t) => t.linked_charge_id && chargeIds.has(t.linked_charge_id));
-      } else {
-        txs = txs.filter((t) => t.account_id === filterBankId);
-      }
+  // One account/card filter feeds both the list and the month options, so they always agree.
+  const accountExpenses = useMemo(() => {
+    const txs = transactions.filter((t) => t.type === "expense");
+    if (!filterBankId) return txs;
+    if (filterBankId.startsWith("cc:")) {
+      const cardId = filterBankId.slice(3);
+      const chargeIds = new Set(creditCardCharges.filter((c) => c.card_id === cardId).map((c) => c.id));
+      return txs.filter((t) => t.linked_charge_id && chargeIds.has(t.linked_charge_id));
     }
+    return txs.filter((t) => t.account_id === filterBankId);
+  }, [transactions, creditCardCharges, filterBankId]);
+
+  const expenseTransactions = useMemo(() => {
+    let txs = accountExpenses;
     if (filterCategory) txs = txs.filter((t) => t.category === filterCategory);
     if (filterMonth) txs = txs.filter((t) => t.date.startsWith(filterMonth));
     if (search.trim()) txs = txs.filter(t => [t.merchant, t.category, t.notes, t.date].some(value => value?.toLowerCase().includes(search.trim().toLowerCase())));
     return txs;
-  }, [transactions, creditCardCharges, filterBankId, filterCategory, filterMonth, search]);
+  }, [accountExpenses, filterCategory, filterMonth, search]);
 
   const categories = useMemo(() => {
     const loaded = normalizeCategories(settings?.expense_categories ?? []);
@@ -270,13 +272,10 @@ export function ExpensesContent() {
 
   // Available months
   const months = useMemo(() => {
-    const set = new Set<string>();
-    for (const tx of transactions.filter((t) => t.type === "expense")) {
-      if (filterBankId && tx.account_id !== filterBankId) continue;
-      set.add(tx.date.slice(0, 7));
-    }
+    const set = new Set(accountExpenses.map((tx) => tx.date.slice(0, 7)));
+    if (filterMonth) set.add(filterMonth); // a month carried over from another view stays selectable
     return Array.from(set).sort().reverse();
-  }, [transactions, filterBankId]);
+  }, [accountExpenses, filterMonth]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -579,6 +578,7 @@ export function ExpensesContent() {
         <input type="search" aria-label="Search expenses" placeholder="Search merchant, category or notes…" value={search} onChange={event => setSearch(event.target.value)} className="money-filter-search" /><select aria-label="Sort transactions" className="rounded-xl border border-border-subtle bg-bg-elevated px-3 py-2 text-xs sm:hidden" value={`${sortKey}:${sortDir}`} onChange={event=>{const [key,dir]=event.target.value.split(":");setSortKey(key as typeof sortKey);setSortDir(dir as "asc"|"desc");}}><option value="date:desc">Newest first</option><option value="date:asc">Oldest first</option><option value="amount:desc">Largest first</option><option value="amount:asc">Smallest first</option></select>
         <Filter className="h-4 w-4 text-text-secondary" />
         <select
+          aria-label="Filter by account or card"
           value={filterBankId}
           onChange={(e) => setFilterBankId(e.target.value)}
           className="rounded-xl border border-border-subtle bg-bg-elevated px-3 py-2 text-xs text-text-primary outline-none focus:border-accent-purple"

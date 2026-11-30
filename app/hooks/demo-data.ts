@@ -750,6 +750,20 @@ export function getDemoMoneyData(): DemoMoneyData {
     },
   ];
 
+  // Like the real app: every card charge has a linked expense, so card spending shows in
+  // Expenses, reports and the card filter.
+  for (const charge of creditCardCharges) {
+    const card = creditCards.find((c) => c.id === charge.card_id);
+    const txId = `demo-tx-${charge.id}`;
+    charge.linked_transaction_id = txId;
+    transactions.push({
+      id: txId, user_id: USER_ID, type: "expense", date: charge.date, amount: charge.amount, currency: card?.currency ?? "CAD",
+      category: charge.category, account_id: null, from_account_id: null, to_account_id: null, merchant: charge.merchant,
+      notes: `CC: ${card?.name ?? "Card"}`, recurrence: null, is_recurring: false, exclude_from_monthly: false, goal_id: null,
+      linked_charge_id: charge.id, idempotency_key: null, received_amount: null, created_at: charge.created_at,
+    });
+  }
+
   const draft = (p: Partial<CaptureDraft> & Pick<CaptureDraft, "id" | "source">): CaptureDraft => ({
     user_id: USER_ID, status: "pending", source_label: null, kind: "expense", amount: null, currency: null,
     merchant: null, occurred_on: dateOffset(0), card_hint: null, pending: false, uncertain: [], excerpt: null,

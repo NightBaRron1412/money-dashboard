@@ -35,6 +35,7 @@ export function AmountField({ label = "Amount", value, onChange, currency, onCur
           min="0"
           inputMode="decimal"
           autoFocus={autoFocus}
+          data-autofocus={autoFocus ? "" : undefined}
           value={value}
           onChange={(e) => onChange(e.target.value)}
           placeholder="0.00"
