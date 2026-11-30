@@ -11,20 +11,18 @@ import { ChevronDown, X } from "lucide-react";
 /* ------------------------------------------------------------------ */
 interface StatCardProps {
   title: string;
-  value: string;
+  value: ReactNode;
   subtitle?: string;
   icon?: ReactNode;
   trend?: { value: number; label: string };
   className?: string;
 }
 
-export function StatCard({ title, value, subtitle, icon, trend, className }: StatCardProps) {
+// Stat cards are numbers: label, figure, context. `icon` is accepted but not drawn.
+export function StatCard({ title, value, subtitle, trend, className }: StatCardProps) {
   return (
     <div className={cn("money-surface money-stat p-5 sm:p-6", className)}>
-      <p className="money-stat-label">
-        {icon && <span className="money-stat-icon" aria-hidden>{icon}</span>}
-        <span>{title}</span>
-      </p>
+      <p className="money-stat-label">{title}</p>
       <p className="money-stat-value">{value}</p>
       {subtitle && <p className="mt-1.5 text-xs leading-snug text-text-secondary">{subtitle}</p>}
       {trend && (
@@ -70,7 +68,7 @@ export function ProgressBar({
       )}
       <div role="progressbar" aria-label={label || "Progress"} aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} className="h-2 overflow-hidden rounded-full bg-bg-elevated">
         <div
-          className={cn("h-full rounded-full transition-all duration-500", color)}
+          className={cn("h-full rounded-full transition-colors duration-500", color)}
           style={{ width: `${pct}%` }}
         />
       </div>
@@ -272,5 +270,42 @@ export function PhoneCollapse({ title, summary, children }: { title: string; sum
       </button>
       {open && <div className="-mt-4">{children}</div>}
     </section>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/*  Skeletons: hold the layout while data loads, so nothing jumps      */
+/* ------------------------------------------------------------------ */
+export function Skeleton({ className }: { className?: string }) {
+  return <span aria-hidden className={cn("block animate-pulse rounded-lg bg-bg-elevated", className)} />;
+}
+
+/** Page placeholder shaped like the real page: title, figures, then rows. */
+export function PageSkeleton({ stats = 3, rows = 6 }: { stats?: number; rows?: number }) {
+  return (
+    <div role="status" aria-label="Loading" className="animate-in fade-in duration-300">
+      <Skeleton className="h-9 w-48 sm:h-10" />
+      <Skeleton className="mt-3 h-4 w-72 max-w-full" />
+      <div className={cn("mt-8 grid gap-3 sm:gap-4", stats >= 3 ? "grid-cols-2 lg:grid-cols-3" : "grid-cols-2")}>
+        {Array.from({ length: stats }, (_, i) => (
+          <div key={i} className={cn("money-surface p-5 sm:p-6", stats === 3 && i === 0 && "col-span-2 lg:col-span-1")}>
+            <Skeleton className="h-3.5 w-24" />
+            <Skeleton className="mt-4 h-7 w-36 max-w-full" />
+          </div>
+        ))}
+      </div>
+      <div className="money-surface mt-6 divide-y divide-[color:var(--border-subtle)]">
+        {Array.from({ length: rows }, (_, i) => (
+          <div key={i} className="flex items-center justify-between gap-4 px-4 py-4 sm:px-5">
+            <div className="min-w-0 flex-1">
+              <Skeleton className="h-4 w-40 max-w-full" />
+              <Skeleton className="mt-2 h-3 w-56 max-w-full" />
+            </div>
+            <Skeleton className="h-4 w-20" />
+          </div>
+        ))}
+      </div>
+      <span className="sr-only">Loading</span>
+    </div>
   );
 }

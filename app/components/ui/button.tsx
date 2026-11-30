@@ -4,14 +4,14 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center rounded-full text-sm font-semibold transition-all focus-visible:outline-none disabled:pointer-events-none disabled:opacity-50",
+  "inline-flex items-center justify-center rounded-full text-sm font-semibold transition-colors focus-visible:outline-none disabled:pointer-events-none disabled:opacity-50",
   {
     variants: {
       variant: {
         default: "money-primary-action",
         outline: "money-secondary-action",
         ghost: "text-text-primary hover:bg-bg-elevated",
-        secondary: "bg-accent-purple text-text-on-accent hover:-translate-y-0.5 hover:opacity-90",
+        secondary: "bg-accent-purple text-text-on-accent hover:opacity-90",
         subtle: "bg-bg-elevated text-text-primary hover:bg-border-subtle"
       },
       size: {

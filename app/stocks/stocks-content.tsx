@@ -16,6 +16,7 @@ import {
   EmptyState,
   StatCard,
   todayEST,
+  PageSkeleton,
 } from "../components/money-ui";
 import {
   TrendingUp,
@@ -518,11 +519,11 @@ export function StocksContent() {
 
   /* ---------- Render ---------- */
 
-  if (loading || !fxReady) {
+  // Every figure here depends on prices: hold the page until the first quotes arrive.
+  const firstQuotesPending = uniqueSymbols.length > 0 && lastFetched === null && !quotesError;
+  if (loading || !fxReady || firstQuotesPending) {
     return (
-      <div className="flex min-h-[60vh] items-center justify-center">
-        <Loader2 className="h-8 w-8 animate-spin text-accent-purple" />
-      </div>
+      <PageSkeleton />
     );
   }
 
@@ -621,7 +622,7 @@ export function StocksContent() {
         <button
           type="submit"
           disabled={saving}
-          className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-accent-purple px-4 py-2.5 text-sm font-medium text-white shadow-glow transition hover:-translate-y-0.5 disabled:opacity-60"
+          className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-accent-purple px-4 py-2.5 text-sm font-medium text-white shadow-glow transition disabled:opacity-60"
         >
           {saving && <Loader2 className="h-4 w-4 animate-spin" />}
           {submitLabel}
@@ -635,7 +636,7 @@ export function StocksContent() {
       <div data-tour="stocks-header">
       <PageHeader
         title="Investments"
-        description="Each brokerage in its own currency; totals in the currency you pick."
+        description="Each brokerage in its own currency; totals in the currency you pick"
         action={
           <div className="flex items-center gap-2">
             <div className="inline-flex rounded-xl border border-border-subtle overflow-hidden text-xs font-medium">
@@ -658,7 +659,7 @@ export function StocksContent() {
             <button
               onClick={fetchQuotes}
               disabled={quotesLoading}
-              className="inline-flex items-center gap-2 rounded-xl border border-border-subtle bg-bg-secondary px-3 py-2 text-sm font-medium text-text-primary transition hover:-translate-y-0.5 hover:border-accent-blue/40 disabled:opacity-50"
+              className="inline-flex items-center gap-2 rounded-xl border border-border-subtle bg-bg-secondary px-3 py-2 text-sm font-medium text-text-primary transition hover:border-accent-blue/40 disabled:opacity-50"
               title="Refresh prices"
             >
               <RefreshCw
@@ -668,9 +669,9 @@ export function StocksContent() {
             <button
               onClick={openAdd}
               disabled={investingAccounts.length === 0}
-              className="inline-flex items-center gap-2 rounded-xl bg-accent-purple px-4 py-2 text-sm font-medium text-white shadow-glow transition hover:-translate-y-0.5 disabled:opacity-50"
+              className="inline-flex items-center gap-2 rounded-xl bg-accent-purple px-4 py-2 text-sm font-medium text-white shadow-glow transition disabled:opacity-50"
             >
-              <Plus className="h-4 w-4" /> Add Holding
+              <Plus className="h-4 w-4" /> Add holding
             </button>
           </div>
         }
@@ -708,7 +709,7 @@ export function StocksContent() {
           icon={<DollarSign className="h-5 w-5" />}
         />
         <StatCard
-          title="Total Gain/Loss"
+          title="Total gain/loss"
           value={missingPrices ? "Unavailable" : showBalances ? `${totalGain >= 0 ? "+" : ""}${formatMoney(totalGain, currency)}` : HIDDEN_BALANCE}
           subtitle={
             !missingPrices && showBalances && totalCostBasis > 0
@@ -724,7 +725,7 @@ export function StocksContent() {
           }
         />
         <StatCard
-          title="Today's Change"
+          title="Today's change"
           value={
             missingPrices ? "Unavailable" : showBalances
               ? `${totalDayChange >= 0 ? "+" : ""}${formatMoney(totalDayChange, currency)}`
@@ -744,14 +745,14 @@ export function StocksContent() {
         <EmptyState
           icon={<TrendingUp className="h-6 w-6" />}
           title="No holdings yet"
-          description="Add your stock and ETF holdings to track your investment portfolio."
+          description="Add your stock and ETF holdings to track your investment portfolio"
           action={
             investingAccounts.length > 0 ? (
               <button
                 onClick={openAdd}
-                className="rounded-xl bg-accent-purple px-4 py-2 text-sm font-medium text-white shadow-glow transition hover:-translate-y-0.5"
+                className="rounded-xl bg-accent-purple px-4 py-2 text-sm font-medium text-white shadow-glow transition"
               >
-                Add Holding
+                Add holding
               </button>
             ) : undefined
           }
@@ -764,7 +765,7 @@ export function StocksContent() {
               <section aria-labelledby="portfolio-allocation-heading" className="min-w-0 rounded-2xl border border-border-subtle bg-bg-secondary p-5">
                 <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
                   <h3 id="portfolio-allocation-heading" className="text-sm font-semibold text-text-primary">
-                    Portfolio Allocation
+                    Portfolio allocation
                   </h3>
                   <select
                     aria-label="Portfolio allocation account"
@@ -772,7 +773,7 @@ export function StocksContent() {
                     onChange={(e) => setPieAccountFilter(e.target.value)}
                     className="rounded-lg border border-border-subtle bg-bg-elevated px-2 py-1 text-xs text-text-primary outline-none focus:border-accent-purple"
                   >
-                    <option value="">All Accounts</option>
+                    <option value="">All accounts</option>
                     {investingAccounts.map((a) => (
                       <option key={a.id} value={a.id}>{a.name}</option>
                     ))}
@@ -864,14 +865,14 @@ export function StocksContent() {
               <div className="rounded-2xl border border-border-subtle bg-bg-secondary p-5">
                 <div className="mb-4 flex items-center justify-between gap-2">
                   <h3 className="text-sm font-semibold text-text-primary">
-                    Performance by Holding
+                    Performance by holding
                   </h3>
                   <select
                     value={perfAccountFilter}
                     onChange={(e) => setPerfAccountFilter(e.target.value)}
                     className="rounded-lg border border-border-subtle bg-bg-elevated px-2 py-1 text-xs text-text-primary outline-none focus:border-accent-purple"
                   >
-                    <option value="">All Accounts</option>
+                    <option value="">All accounts</option>
                     {investingAccounts.map((a) => (
                       <option key={a.id} value={a.id}>{a.name}</option>
                     ))}
@@ -1099,7 +1100,7 @@ export function StocksContent() {
       )}
 
       {/* Add Modal */}
-<TransactionEditDialog open={!!inlineDivId} title="Edit Dividend" saving={saving} onClose={()=>setInlineDivId(null)} onSave={async()=>{if(inlineDivId) await handleInlineDividendSave(inlineDivId);}}>
+<TransactionEditDialog open={!!inlineDivId} title="Edit dividend" saving={saving} onClose={()=>setInlineDivId(null)} onSave={async()=>{if(inlineDivId) await handleInlineDividendSave(inlineDivId);}}>
 <div className="grid gap-5 sm:grid-cols-2"><EditField label="Date"><input aria-label="Date" type="date" required value={editDivDate} onChange={event=>setEditDivDate(event.target.value)} /></EditField><EditField label="Amount"><input aria-label="Amount" type="number" min="0.01" step="0.01" required value={editDivAmount} onChange={event=>setEditDivAmount(event.target.value)} /></EditField></div>
 <label className="flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" checked={editDivReinvested} onChange={event=>setEditDivReinvested(event.target.checked)} />Reinvested</label>
 <EditField label="Notes"><textarea aria-label="Notes" value={editDivNotes} onChange={event=>setEditDivNotes(event.target.value)} /></EditField></TransactionEditDialog>
@@ -1109,9 +1110,9 @@ export function StocksContent() {
           setShowAdd(false);
           resetForm();
         }}
-        title="Add Holding"
+        title="Add holding"
       >
-        {holdingForm(handleAdd, "Add Holding")}
+        {holdingForm(handleAdd, "Add holding")}
       </Modal>
 
       {/* Edit Modal */}
@@ -1121,43 +1122,43 @@ export function StocksContent() {
           setEditing(null);
           resetForm();
         }}
-        title="Edit Holding"
+        title="Edit holding"
       >
-        {holdingForm(handleEdit, "Save Changes")}
+        {holdingForm(handleEdit, "Save changes")}
       </Modal>
 
       {/* Dividends Section */}
       <div className="mt-8">
         <div className="mb-4 flex items-center justify-between">
           <h2 className="text-lg font-semibold text-text-primary">
-            Dividend Tracker
+            Dividend tracker
           </h2>
           <button
             onClick={() => openDividendModal()}
             disabled={holdings.length === 0}
-            className="inline-flex items-center gap-2 rounded-xl bg-accent-purple/10 border border-accent-purple/20 px-3 py-2 text-sm font-medium text-accent-purple transition hover:-translate-y-0.5 hover:bg-accent-purple/20 disabled:opacity-50"
+            className="inline-flex items-center gap-2 rounded-xl bg-accent-purple/10 border border-accent-purple/20 px-3 py-2 text-sm font-medium text-accent-purple transition hover:bg-accent-purple/20 disabled:opacity-50"
           >
-            <DollarSign className="h-4 w-4" /> Log Dividend
+            <DollarSign className="h-4 w-4" /> Log dividend
           </button>
         </div>
 
         {/* Dividend summary cards */}
         <div className="mb-4 grid gap-4 sm:grid-cols-3">
           <div className="rounded-2xl border border-border-subtle bg-bg-secondary p-4">
-            <p className="text-xs text-text-secondary">Total Dividends</p>
-            <p className="mt-1 text-lg font-bold text-text-primary">
+            <p className="text-xs text-text-secondary">Total dividends</p>
+            <p className="mt-1 text-lg font-semibold text-text-primary">
               {m(totalDividends)}
             </p>
           </div>
           <div className="rounded-2xl border border-border-subtle bg-bg-secondary p-4">
             <p className="text-xs text-text-secondary">YTD Dividends</p>
-            <p className="mt-1 text-lg font-bold text-text-primary">
+            <p className="mt-1 text-lg font-semibold text-text-primary">
               {m(ytdDividends)}
             </p>
           </div>
           <div className="rounded-2xl border border-border-subtle bg-bg-secondary p-4">
-            <p className="text-xs text-text-secondary">Yield on Cost</p>
-            <p className="mt-1 text-lg font-bold text-text-primary">
+            <p className="text-xs text-text-secondary">Yield on cost</p>
+            <p className="mt-1 text-lg font-semibold text-text-primary">
               {!missingPrices && showBalances && totalCostBasis > 0
                 ? `${((ytdDividends / totalCostBasis) * 100).toFixed(2)}%`
                 : showBalances
@@ -1294,7 +1295,7 @@ export function StocksContent() {
       <Modal
         open={showDividend}
         onClose={() => setShowDividend(false)}
-        title="Log Dividend"
+        title="Log dividend"
       >
         <form onSubmit={handleAddDividend} className="space-y-4">
           <div>
@@ -1383,10 +1384,10 @@ export function StocksContent() {
             <button
               type="submit"
               disabled={divSaving}
-              className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-accent-purple px-4 py-2.5 text-sm font-medium text-white shadow-glow transition hover:-translate-y-0.5 disabled:opacity-60"
+              className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-accent-purple px-4 py-2.5 text-sm font-medium text-white shadow-glow transition disabled:opacity-60"
             >
               {divSaving && <Loader2 className="h-4 w-4 animate-spin" />}
-              Log Dividend
+              Log dividend
             </button>
           </div>
         </form>

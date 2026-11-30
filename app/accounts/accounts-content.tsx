@@ -15,6 +15,7 @@ import {
   EmptyState,
   StatCard,
   todayEST,
+  PageSkeleton,
 } from "../components/money-ui";
 import {
   PiggyBank,
@@ -469,9 +470,7 @@ export function AccountsContent() {
 
   if (loading || !fxReady) {
     return (
-      <div className="flex min-h-[60vh] items-center justify-center">
-        <Loader2 className="h-8 w-8 animate-spin text-accent-purple" />
-      </div>
+      <PageSkeleton />
     );
   }
 
@@ -479,22 +478,22 @@ export function AccountsContent() {
     <>
       <PageHeader
         title="Accounts"
-        description="Balances in each account's currency, transfers, and what your bank or broker shows today."
+        description="Balances in each account's currency, transfers, and what your bank or broker shows today"
         action={
           <div className="flex items-center gap-2">
             {accounts.length >= 2 && (
               <button
                 onClick={() => setShowTransfer(true)}
-                className="inline-flex items-center gap-2 rounded-xl border border-border-subtle bg-bg-secondary px-4 py-2 text-sm font-medium text-text-primary transition hover:-translate-y-0.5 hover:border-accent-blue/40"
+                className="inline-flex items-center gap-2 rounded-xl border border-border-subtle bg-bg-secondary px-4 py-2 text-sm font-medium text-text-primary transition hover:border-accent-blue/40"
               >
                 <ArrowRightLeft className="h-4 w-4" /> Transfer
               </button>
             )}
             <button
               onClick={() => setShowAdd(true)}
-              className="inline-flex items-center gap-2 rounded-xl bg-accent-purple px-4 py-2 text-sm font-medium text-white shadow-glow transition hover:-translate-y-0.5"
+              className="inline-flex items-center gap-2 rounded-xl bg-accent-purple px-4 py-2 text-sm font-medium text-white shadow-glow transition"
             >
-              <Plus className="h-4 w-4" /> Add Account
+              <Plus className="h-4 w-4" /> Add account
             </button>
           </div>
         }
@@ -522,7 +521,7 @@ export function AccountsContent() {
         <EmptyState
           icon={<PiggyBank className="h-6 w-6" />}
           title="No accounts"
-          description="Create your first account to start tracking."
+          description="Create your first account to start tracking"
         />
       ) : (
         <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
@@ -598,7 +597,7 @@ export function AccountsContent() {
                   {cash ? (
                     <>
                       <p className="text-xs text-text-secondary">Uninvested cash</p>
-                      <p className="text-lg font-bold text-text-primary">
+                      <p className="text-lg font-semibold text-text-primary">
                         {cash.length
                           ? showBalances ? cash.map(([currency, amount]) => (
                             formatMoney(amount, currency as CurrencyCode)
@@ -622,7 +621,7 @@ export function AccountsContent() {
                       <p className="text-xs text-text-secondary">
                         {currentAvailable !== null ? "Available balance" : "Posted balance"}
                       </p>
-                      <p className="text-2xl font-bold text-text-primary">
+                      <p className="text-2xl font-semibold text-text-primary">
                         {showBalances ? formatMoney(currentAvailable ?? bal, acct.currency) : HIDDEN_BALANCE}
                       </p>
                       {available && (
@@ -707,7 +706,7 @@ export function AccountsContent() {
           <section className="mt-8">
             <h2 className="mb-3 text-base font-semibold text-text-primary flex items-center gap-2">
               <ArrowRightLeft className="h-4 w-4 text-accent-blue" />
-              Transfer History
+              Transfer history
             </h2>
             <div className="overflow-x-auto rounded-2xl border border-border-subtle">
               <table className="w-full min-w-[500px] text-sm [&_th]:whitespace-nowrap [&_td]:whitespace-nowrap">
@@ -892,7 +891,7 @@ export function AccountsContent() {
       />
 
       {/* Add Account Modal */}
-<TransactionEditDialog open={!!editingTransferId} title="Edit Transfer" saving={saving} onClose={() => setEditingTransferId(null)} onSave={async () => {if(editingTransferId) await handleSaveTransfer(editingTransferId);}}>
+<TransactionEditDialog open={!!editingTransferId} title="Edit transfer" saving={saving} onClose={() => setEditingTransferId(null)} onSave={async () => {if(editingTransferId) await handleSaveTransfer(editingTransferId);}}>
 <div className="grid gap-5 sm:grid-cols-2">
 <EditField label="Date"><input aria-label="Date" type="date" required value={editTxDate} onChange={event=>setEditTxDate(event.target.value)} /></EditField>
 <EditField label="Amount sent"><input aria-label="Amount sent" type="number" required min="0.01" step="0.01" value={editTxAmount} onChange={event=>setEditTxAmount(event.target.value)} /></EditField>
@@ -902,7 +901,7 @@ export function AccountsContent() {
 {accounts.find(a=>a.id===editTxFrom)?.currency !== accounts.find(a=>a.id===editTxTo)?.currency && <EditField label="Amount received"><input aria-label="Amount received" type="number" required min="0.01" step="0.01" value={editTxReceivedAmount} onChange={event=>setEditTxReceivedAmount(event.target.value)} /></EditField>}
 <EditField label="Notes"><textarea aria-label="Notes" rows={2} value={editTxNote} onChange={event=>setEditTxNote(event.target.value)} /></EditField>
 </TransactionEditDialog>
-      <Modal open={showAdd} onClose={() => setShowAdd(false)} title="Add Account">
+      <Modal open={showAdd} onClose={() => setShowAdd(false)} title="Add account">
         <form onSubmit={handleAdd} className="space-y-4">
           <div>
             <label className="mb-1 block text-xs font-medium text-text-secondary" htmlFor="accounts-field-1">
@@ -974,7 +973,7 @@ export function AccountsContent() {
             <button
               type="submit"
               disabled={saving}
-              className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-accent-purple px-4 py-2.5 text-sm font-medium text-white shadow-glow transition hover:-translate-y-0.5 disabled:opacity-60"
+              className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-accent-purple px-4 py-2.5 text-sm font-medium text-white shadow-glow transition disabled:opacity-60"
             >
               {saving && <Loader2 className="h-4 w-4 animate-spin" />}
               Create
@@ -984,7 +983,7 @@ export function AccountsContent() {
       </Modal>
 
       {/* Edit Account Modal */}
-      <Modal open={editing !== null} onClose={() => setEditing(null)} title="Edit Account">
+      <Modal open={editing !== null} onClose={() => setEditing(null)} title="Edit account">
         <form onSubmit={handleEdit} className="space-y-4">
           <div>
             <label className="mb-1 block text-xs font-medium text-text-secondary" htmlFor="accounts-field-5">
@@ -1057,7 +1056,7 @@ export function AccountsContent() {
                   type="button"
                   onClick={() => setEditColor(c.slug)}
                   aria-label={c.slug}
-                  className={`h-7 w-7 rounded-full ${c.swatch} transition hover:scale-110 ${editColor === c.slug ? "ring-2 ring-accent-purple ring-offset-2 ring-offset-bg-secondary" : ""}`}
+                  className={`h-7 w-7 rounded-full ${c.swatch} transition ${editColor === c.slug ? "ring-2 ring-accent-purple ring-offset-2 ring-offset-bg-secondary" : ""}`}
                 />
               ))}
             </div>
@@ -1082,17 +1081,17 @@ export function AccountsContent() {
             <button
               type="submit"
               disabled={saving}
-              className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-accent-purple px-4 py-2.5 text-sm font-medium text-white shadow-glow transition hover:-translate-y-0.5 disabled:opacity-60"
+              className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-accent-purple px-4 py-2.5 text-sm font-medium text-white shadow-glow transition disabled:opacity-60"
             >
               {saving && <Loader2 className="h-4 w-4 animate-spin" />}
-              Save Changes
+              Save changes
             </button>
           </div>
         </form>
       </Modal>
 
       {/* Transfer Modal */}
-      <Modal open={showTransfer} onClose={() => setShowTransfer(false)} title="Transfer Between Accounts">
+      <Modal open={showTransfer} onClose={() => setShowTransfer(false)} title="Transfer between accounts">
         <form onSubmit={handleTransfer} className="space-y-4">
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
@@ -1161,7 +1160,7 @@ export function AccountsContent() {
           )}
           <div className="flex gap-3 pt-2">
             <button type="button" onClick={() => setShowTransfer(false)} className="flex-1 rounded-xl border border-border-subtle px-4 py-2.5 text-sm text-text-primary transition hover:bg-bg-elevated">Cancel</button>
-            <button type="submit" disabled={saving} className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-accent-purple px-4 py-2.5 text-sm font-medium text-white shadow-glow transition hover:-translate-y-0.5 disabled:opacity-60">
+            <button type="submit" disabled={saving} className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-accent-purple px-4 py-2.5 text-sm font-medium text-white shadow-glow transition disabled:opacity-60">
               {saving && <Loader2 className="h-4 w-4 animate-spin" />}
               Transfer
             </button>
@@ -1170,7 +1169,7 @@ export function AccountsContent() {
       </Modal>
 
       {/* Balance Correction Modal */}
-      <Modal open={showCorrection} onClose={() => setShowCorrection(false)} title="Correct Balance">
+      <Modal open={showCorrection} onClose={() => setShowCorrection(false)} title="Correct balance">
         <form onSubmit={handleCorrection} className="space-y-4">
           {(() => {
             const acct = accounts.find((a) => a.id === correctionAccountId);
@@ -1181,7 +1180,7 @@ export function AccountsContent() {
                 <div className="rounded-xl border border-border-subtle bg-bg-elevated p-4">
                   <div className="flex items-center justify-between">
                     <span className="text-sm text-text-secondary">{acct.name}</span>
-                    <span className="text-lg font-bold text-text-primary">{showBalances ? formatMoney(current, acct.currency) : HIDDEN_BALANCE}</span>
+                    <span className="text-lg font-semibold text-text-primary">{showBalances ? formatMoney(current, acct.currency) : HIDDEN_BALANCE}</span>
                   </div>
                   <p className="mt-1 text-xs text-text-secondary">Current computed balance</p>
                 </div>
@@ -1202,7 +1201,7 @@ export function AccountsContent() {
           )}
           <div className="flex gap-3 pt-2">
             <button type="button" onClick={() => setShowCorrection(false)} className="flex-1 rounded-xl border border-border-subtle px-4 py-2.5 text-sm text-text-primary transition hover:bg-bg-elevated">Cancel</button>
-            <button type="submit" disabled={saving} className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-accent-purple px-4 py-2.5 text-sm font-medium text-white shadow-glow transition hover:-translate-y-0.5 disabled:opacity-60">
+            <button type="submit" disabled={saving} className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-accent-purple px-4 py-2.5 text-sm font-medium text-white shadow-glow transition disabled:opacity-60">
               {saving && <Loader2 className="h-4 w-4 animate-spin" />}
               Apply Correction
             </button>

@@ -27,9 +27,9 @@ test("expense search filters and restores transactions", async ({page}) => {
 
 test("merchant history is selectable and dialogs restore focus", async ({page}) => {
   await page.goto("/demo/expenses");
-  const trigger = page.getByRole("button", {name:"Add Expense",exact:true}).first();
+  const trigger = page.getByRole("button", {name:"Add expense",exact:true}).first();
   await trigger.click();
-  const dialog = page.getByRole("dialog", {name:"Add Expense"});
+  const dialog = page.getByRole("dialog", {name:"Add expense"});
   await expect(dialog).toBeVisible();
   const merchant=dialog.getByRole("combobox",{name:"Merchant",exact:true});
   await merchant.focus();
@@ -48,8 +48,8 @@ test("merchant history is selectable and dialogs restore focus", async ({page}) 
 
 test("excluded credit card charge updates its linked expense", async ({page}) => {
   await page.goto("/demo/credit-cards");
-  await page.getByRole("button",{name:"Add Charge",exact:true}).first().click();
-  const dialog=page.getByRole("dialog",{name:"Add Charge"});
+  await page.getByRole("button",{name:"Add charge",exact:true}).first().click();
+  const dialog=page.getByRole("dialog",{name:"Add charge"});
   await dialog.locator('select').first().selectOption({index:1});
   await dialog.locator('input[type=number]').fill("12.34");
   const merchant = dialog.getByRole("combobox", {name:"Merchant", exact:true});
@@ -62,7 +62,7 @@ test("excluded credit card charge updates its linked expense", async ({page}) =>
   await expect(merchant).toBeFocused();
   await dialog.getByRole("combobox",{name:"Merchant",exact:true}).fill("UX exclusion check");
   await dialog.getByRole("checkbox",{name:/Exclude from monthly totals/}).check();
-  await dialog.getByRole("button",{name:"Add Charge",exact:true}).click();
+  await dialog.getByRole("button",{name:"Add charge",exact:true}).click();
   await expect(dialog).not.toBeVisible();
   const row=page.getByRole("row").filter({hasText:"UX exclusion check"});
   await expect(row.getByText("Excluded", {exact:true})).toBeVisible();
@@ -83,8 +83,8 @@ test("excluded credit card charge updates its linked expense", async ({page}) =>
 
 test("shared card expense keeps full payment and counts only the personal share", async ({page}) => {
   await page.goto("/demo/credit-cards");
-  await page.getByRole("button",{name:"Add Charge",exact:true}).first().click();
-  const dialog=page.getByRole("dialog",{name:"Add Charge"});
+  await page.getByRole("button",{name:"Add charge",exact:true}).first().click();
+  const dialog=page.getByRole("dialog",{name:"Add charge"});
   await dialog.locator('select').first().selectOption({index:1});
   await dialog.locator('input[type=number]').first().fill("100");
   await dialog.getByRole("combobox",{name:"Merchant",exact:true}).fill("Shared dinner test");
@@ -92,7 +92,7 @@ test("shared card expense keeps full payment and counts only the personal share"
   await dialog.getByRole("spinbutton",{name:"Your share (%)"}).fill("60");
   await dialog.getByRole("textbox",{name:"Shared with"}).fill("Alex");
   await expect(dialog.getByText(/60.00/)).toBeVisible();
-  await dialog.getByRole("button",{name:"Add Charge",exact:true}).click();
+  await dialog.getByRole("button",{name:"Add charge",exact:true}).click();
   const row=page.getByRole("row").filter({hasText:"Shared dinner test"});
   await expect(row.getByText("Shared with Alex · 60% yours")).toBeVisible();
   await row.getByRole("button",{name:"Edit charge"}).click();

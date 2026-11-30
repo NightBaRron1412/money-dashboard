@@ -20,6 +20,7 @@ import {
   StatCard,
   todayEST,
   getCategoryColorTw,
+  PageSkeleton,
 } from "../components/money-ui";
 import {
   Plus,
@@ -521,9 +522,7 @@ export function ExpensesContent() {
 
   if (loading || !fxReady) {
     return (
-      <div className="flex min-h-[60vh] items-center justify-center">
-        <Loader2 className="h-8 w-8 animate-spin text-accent-purple" />
-      </div>
+      <PageSkeleton />
     );
   }
 
@@ -532,13 +531,13 @@ export function ExpensesContent() {
       <div data-tour="expenses-header">
       <PageHeader
         title="Expenses"
-        description="Everything you spent from bank accounts and cards, with refunds and shared costs applied."
+        description="Everything you spent from bank accounts and cards, with refunds and shared costs applied"
         action={
           <button
             onClick={() => setShowAdd(true)}
-            className="inline-flex items-center gap-2 rounded-xl bg-accent-purple px-4 py-2 text-sm font-medium text-white shadow-glow transition hover:-translate-y-0.5"
+            className="inline-flex items-center gap-2 rounded-xl bg-accent-purple px-4 py-2 text-sm font-medium text-white shadow-glow transition"
           >
-            <Plus className="h-4 w-4" /> Add Expense
+            <Plus className="h-4 w-4" /> Add expense
           </button>
         }
       />
@@ -589,10 +588,10 @@ export function ExpensesContent() {
             </option>
           ))}
           {creditCards.length > 0 && (
-            <optgroup label="Credit Cards">
+            <optgroup label="Credit cards">
               {creditCards.map((cc) => (
                 <option key={cc.id} value={`cc:${cc.id}`}>
-                  💳 {cc.name}
+                  {cc.name} (card)
                 </option>
               ))}
             </optgroup>
@@ -653,9 +652,9 @@ export function ExpensesContent() {
             !filterCategory && !filterMonth && !filterBankId && !search ? (
               <button
                 onClick={() => setShowAdd(true)}
-                className="rounded-xl bg-accent-purple px-4 py-2 text-sm font-medium text-white shadow-glow transition hover:-translate-y-0.5"
+                className="rounded-xl bg-accent-purple px-4 py-2 text-sm font-medium text-white shadow-glow transition"
               >
-                Add Expense
+                Add expense
               </button>
             ) : undefined
           }
@@ -700,7 +699,7 @@ export function ExpensesContent() {
                 const linkedCard = linkedCharge
                   ? creditCards.find((c) => c.id === linkedCharge.card_id)
                   : null;
-                const accountDisplay = acct?.name || (linkedCard ? `💳 ${linkedCard.name}` : null) || "—";
+                const accountDisplay = acct?.name || (linkedCard ? `${linkedCard.name} (card)` : null) || "—";
 
                 return (
                   <tr
@@ -807,13 +806,13 @@ export function ExpensesContent() {
       )}
 
       {/* Add Modal */}
-      <TransactionEditDialog open={!!editingId} title="Edit Expense" saving={saving} onClose={() => setEditingId(null)} onSave={async () => {if (editingId) await handleSaveEdit(editingId);}}>
+      <TransactionEditDialog open={!!editingId} title="Edit expense" saving={saving} onClose={() => setEditingId(null)} onSave={async () => {if (editingId) await handleSaveEdit(editingId);}}>
         <div className="grid gap-5 sm:grid-cols-2"><EditField label="Date"><input aria-label="Date" type="date" required value={editDate} onChange={event => setEditDate(event.target.value)} /></EditField><EditField label={`Amount (${transactions.find(tx => tx.id === editingId)?.currency || baseCurrency})`}><input aria-label="Amount" type="number" required min="0.01" step="0.01" value={editAmount} onChange={event => setEditAmount(event.target.value)} /></EditField><EditField label="Category"><select aria-label="Category" value={editCategory} onChange={event => setEditCategory(event.target.value)}>{!categories.includes(editCategory) && <option value={editCategory}>{editCategory}</option>}{categories.map(value => <option key={value} value={value}>{value}</option>)}</select></EditField><EditField label="Pay from"><select aria-label="Account" required value={editAccountId} onChange={event => setEditAccountId(event.target.value)}><option value="">Select an account</option>{accounts.map(account => <option key={account.id} value={account.id}>{account.name} ({account.currency})</option>)}{creditCards.map(card => <option key={card.id} value={`cc:${card.id}`}>{card.name} ({card.currency})</option>)}</select></EditField></div>
         <EditField label="Merchant"><MerchantInput value={editMerchant} onChange={setEditMerchant} records={merchantHistory} /></EditField>
         <EditField label="Notes"><textarea aria-label="Notes" rows={2} placeholder="Add a note…" value={editNotes} onChange={event => setEditNotes(event.target.value)} /></EditField>
         <section className="transaction-editor-options"><h3 className="text-sm font-semibold text-text-primary">Spending preferences</h3><div className="grid items-center gap-3 sm:grid-cols-2"><label className="flex min-h-11 items-center gap-3 text-sm text-text-primary"><input type="checkbox" checked={editIsRecurring} onChange={event => setEditIsRecurring(event.target.checked)} />Recurring</label>{editIsRecurring && <EditField label="Frequency"><select aria-label="Frequency" value={editRecurrence} onChange={event => setEditRecurrence(event.target.value as RecurrenceFrequency)}><option value="weekly">Weekly</option><option value="bi-weekly">Bi-weekly</option><option value="monthly">Monthly</option><option value="yearly">Yearly</option></select></EditField>}</div><ExpenseShare percent={editSharePercent} onPercentChange={setEditSharePercent} sharedWith={editSharedWith} onSharedWithChange={setEditSharedWith} amount={Number(editAmount)} currency={transactions.find(tx => tx.id === editingId)?.currency || baseCurrency} excluded={editExcludeFromMonthly} /><MonthlyExclusion checked={editExcludeFromMonthly} onChange={setEditExcludeFromMonthly} /><EditField label="Link to goal"><select aria-label="Link to goal" value={editGoalId} onChange={event => setEditGoalId(event.target.value)}><option value="">No goal</option>{goals.map(goal => <option key={goal.id} value={goal.id}>{goal.name}</option>)}</select></EditField></section>
       </TransactionEditDialog>
-            <Modal open={showAdd} onClose={() => setShowAdd(false)} title="Add Expense">
+            <Modal open={showAdd} onClose={() => setShowAdd(false)} title="Add expense">
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
@@ -888,7 +887,7 @@ export function ExpensesContent() {
             </div>
             <div>
               <label className="mb-1 block text-xs font-medium text-text-secondary">
-                Pay From
+                Pay from
               </label>
               {accounts.length === 0 && creditCards.length === 0 ? (
                 <p className="rounded-xl border border-yellow-500/20 bg-yellow-500/5 px-4 py-2.5 text-xs text-yellow-400">
@@ -911,7 +910,7 @@ export function ExpensesContent() {
                     </optgroup>
                   )}
                   {creditCards.length > 0 && (
-                    <optgroup label="Credit Cards">
+                    <optgroup label="Credit cards">
                       {creditCards.map((cc) => (
                         <option key={cc.id} value={`cc:${cc.id}`}>
                           {cc.name} ({cc.currency})
@@ -1000,10 +999,10 @@ export function ExpensesContent() {
             <button
               type="submit"
               disabled={saving || (accounts.length === 0 && creditCards.length === 0)}
-              className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-accent-purple px-4 py-2.5 text-sm font-medium text-white shadow-glow transition hover:-translate-y-0.5 disabled:opacity-60"
+              className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-accent-purple px-4 py-2.5 text-sm font-medium text-white shadow-glow transition disabled:opacity-60"
             >
               {saving && <Loader2 className="h-4 w-4 animate-spin" />}
-              Add Expense
+              Add expense
             </button>
           </div>
         </form>

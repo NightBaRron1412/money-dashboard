@@ -15,7 +15,7 @@ export function TakeTourButton() {
       title="Take a guided tour"
     >
       <HelpCircle className="h-3.5 w-3.5" />
-      {hasCompleted ? "Replay Tour" : "Take Tour"}
+      {hasCompleted ? "Replay tour" : "Take tour"}
     </button>
   );
 }

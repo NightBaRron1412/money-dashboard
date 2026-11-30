@@ -32,7 +32,7 @@ const config: Config = {
 				}
 			},
 			boxShadow: {
-				glow: '0 12px 30px -22px var(--accent-purple)',
+				glow: '0 1px 2px rgba(0,0,0,0.05)', // neutral: no coloured glow
 				soft: 'var(--card-shadow)',
 				card: 'var(--card-shadow)'
 			},

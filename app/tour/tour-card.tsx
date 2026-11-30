@@ -61,7 +61,7 @@ export function TourCard({
         {/* Progress bar */}
         <div className="mt-2 h-1 w-full overflow-hidden rounded-full bg-border-subtle">
           <div
-            className="h-full rounded-full bg-accent-purple transition-all duration-300"
+            className="h-full rounded-full bg-accent-purple transition-colors duration-300"
             style={{ width: `${progress}%` }}
           />
         </div>
@@ -101,7 +101,7 @@ export function TourCard({
             )}
             <button
               onClick={nextStep}
-              className="inline-flex items-center gap-1 rounded-xl bg-accent-purple px-4 py-2 text-sm font-medium text-white shadow-glow transition hover:-translate-y-0.5"
+              className="inline-flex items-center gap-1 rounded-xl bg-accent-purple px-4 py-2 text-sm font-medium text-white shadow-glow transition"
             >
               {isLast ? "Finish" : "Next"}
               {!isLast && <ChevronRight className="h-3.5 w-3.5" />}

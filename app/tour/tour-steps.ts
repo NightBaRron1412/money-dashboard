@@ -7,7 +7,7 @@ export const demoTourSteps: Tour[] = [
       // ── Dashboard (/demo) ─────────────────────────────────────────
       {
         icon: "👋",
-        title: "Welcome to the Finance Dashboard",
+        title: "Welcome to the Money demo",
         content:
           "This is a fully interactive demo loaded with sample data. " +
           "We'll walk you through the key features — use Next to continue or Skip to explore on your own.",
@@ -32,7 +32,7 @@ export const demoTourSteps: Tour[] = [
       },
       {
         icon: "👁️",
-        title: "Privacy Mode",
+        title: "Privacy mode",
         content:
           "Hide or show all monetary values with the eye icon " +
           "in the sidebar (desktop) or the More menu (mobile).",
@@ -45,7 +45,7 @@ export const demoTourSteps: Tour[] = [
       },
       {
         icon: "🌅",
-        title: "AI Greeting",
+        title: "AI greeting",
         content:
           "A personalized daily greeting with AI-generated insight " +
           "about your finances and a timeline of upcoming events.",
@@ -58,7 +58,7 @@ export const demoTourSteps: Tour[] = [
       },
       {
         icon: "💰",
-        title: "Financial Summary",
+        title: "Financial summary",
         content:
           "Cash, portfolio value, and net worth at a glance — " +
           "all converted to your base currency automatically.",
@@ -71,7 +71,7 @@ export const demoTourSteps: Tour[] = [
       },
       {
         icon: "🤖",
-        title: "AI Insights",
+        title: "AI insights",
         content:
           "Powered by Google Gemini — analyzes your spending patterns " +
           "and gives actionable advice tailored to your situation.",
@@ -84,7 +84,7 @@ export const demoTourSteps: Tour[] = [
       },
       {
         icon: "📈",
-        title: "Charts & Trends",
+        title: "Charts & trends",
         content:
           "Net worth over time, spending by category, " +
           "income vs expenses, and goal progress — all interactive.",
@@ -97,7 +97,7 @@ export const demoTourSteps: Tour[] = [
       },
       {
         icon: "🎙️",
-        title: "Voice Transactions",
+        title: "Voice transactions",
         content:
           "See the purple mic button? Tap it to add transactions by voice — " +
           "try saying \"Spent $12 on lunch at Chipotle\".",
@@ -112,7 +112,7 @@ export const demoTourSteps: Tour[] = [
       // ── Income (/demo/income) ─────────────────────────────────────
       {
         icon: "💵",
-        title: "Income Tracking",
+        title: "Income tracking",
         content:
           "Track all income sources — paychecks, bonuses, freelance, dividends. " +
           "Supports recurring entries and multi-currency.",
@@ -129,7 +129,7 @@ export const demoTourSteps: Tour[] = [
       // ── Expenses (/demo/expenses) ─────────────────────────────────
       {
         icon: "🛒",
-        title: "Expense Tracking",
+        title: "Expense tracking",
         content:
           "Track expenses across all accounts and credit cards. " +
           "AI auto-categorizes transactions so you see where your money goes.",
@@ -146,7 +146,7 @@ export const demoTourSteps: Tour[] = [
       // ── Credit Cards (/demo/credit-cards) ─────────────────────────
       {
         icon: "💳",
-        title: "Credit Cards",
+        title: "Credit cards",
         content:
           "Manage credit cards, track charges and payments, " +
           "and monitor cashback rewards — all with multi-currency support.",
@@ -163,7 +163,7 @@ export const demoTourSteps: Tour[] = [
       // ── Stocks (/demo/stocks) ─────────────────────────────────────
       {
         icon: "📊",
-        title: "Stock Portfolio",
+        title: "Stock portfolio",
         content:
           "Track your stock portfolio with live Yahoo Finance quotes. " +
           "Supports USD and CAD holdings with automatic FX conversion.",
@@ -180,7 +180,7 @@ export const demoTourSteps: Tour[] = [
       // ── Goals (/demo/goals) ───────────────────────────────────────
       {
         icon: "🎯",
-        title: "Savings Goals",
+        title: "Savings goals",
         content:
           "Set savings goals with target amounts and dates. " +
           "Smart allocation distributes savings across your goals automatically.",
@@ -246,7 +246,7 @@ export const demoTourSteps: Tour[] = [
       // ── Finale ────────────────────────────────────────────────────
       {
         icon: "🎉",
-        title: "You're all set!",
+        title: "You're all set",
         content:
           "That covers all the features! Explore reconciliation, " +
           "accounts, and settings on your own. Enjoy the demo!",

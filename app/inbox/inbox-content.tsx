@@ -20,7 +20,7 @@ import { validateRefund } from "@/lib/money/refunds";
 import { useMoneyData } from "../hooks/use-money-data";
 import { useAddIntent } from "../hooks/use-add-intent";
 import { useBalanceVisibility } from "../balance-visibility-provider";
-import { EmptyState, formatMoney, HIDDEN_BALANCE, PageHeader, todayEST } from "../components/money-ui";
+import { EmptyState, formatMoney, HIDDEN_BALANCE, PageHeader, Skeleton, todayEST } from "../components/money-ui";
 import { cn } from "@/lib/utils";
 
 const SOURCE_META: Record<CaptureDraft["source"], { label: string; icon: typeof Inbox }> = {
@@ -133,12 +133,20 @@ export function InboxContent() {
       {error && <p role="alert" className="mb-4 text-sm money-status-negative">{error}</p>}
 
       {drafts === null || loading ? (
-        <div className="flex justify-center py-16"><Loader2 className="h-6 w-6 animate-spin text-text-secondary" aria-label="Loading inbox" /></div>
+        <div role="status" aria-label="Loading inbox" className="space-y-4">
+          {[0, 1].map((i) => (
+            <div key={i} className="money-surface p-5">
+              <div className="flex items-center justify-between"><Skeleton className="h-4 w-40" /><Skeleton className="h-6 w-24" /></div>
+              <Skeleton className="mt-4 h-10 w-full" />
+              <div className="mt-4 grid grid-cols-2 gap-3"><Skeleton className="h-11" /><Skeleton className="h-11" /></div>
+            </div>
+          ))}
+        </div>
       ) : drafts.length === 0 ? (
         <EmptyState
           icon={<CheckCircle2 className="h-6 w-6" />}
           title="All caught up"
-          description="New drafts appear here when you paste an alert or your iPhone Shortcut sends one."
+          description="New drafts appear here when you paste an alert or your iPhone Shortcut sends one"
         />
       ) : (
         <ul className="space-y-4" aria-label="Drafts to review">

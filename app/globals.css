@@ -24,13 +24,7 @@
   --status-negative: #c0555d;
   --status-negative-soft: rgba(192, 85, 93, 0.1);
 
-  --cursor-glow: color-mix(in srgb, var(--accent-purple) 16%, transparent);
-
-  --glass-bg: rgba(255, 255, 255, 0.9);
-  --glass-blur: 14px;
   --panel-bg: #ffffff;
-  --glow-1: rgba(63, 99, 216, 0.08);
-  --glow-2: rgba(185, 109, 69, 0.06);
 
   --card-bg: #ffffff;
   --sidebar-bg: rgba(250, 249, 246, 0.94);
@@ -60,13 +54,7 @@
   --status-negative: #ef8b92;
   --status-negative-soft: rgba(239, 139, 146, 0.12);
 
-  --cursor-glow: color-mix(in srgb, var(--accent-purple) 18%, transparent);
-
-  --glass-bg: rgba(21, 24, 30, 0.9);
-  --glass-blur: 14px;
   --panel-bg: #15181e;
-  --glow-1: rgba(145, 169, 255, 0.1);
-  --glow-2: rgba(223, 163, 125, 0.06);
 
   --card-bg: #15181e;
   --sidebar-bg: rgba(14, 16, 20, 0.92);
@@ -153,23 +141,22 @@ button,
 .section-card {
   border: 1px solid var(--border-subtle);
   background: var(--panel-bg);
-  border-radius: 1.75rem;
+  border-radius: 20px;
   box-shadow: var(--card-shadow);
 }
 
 .money-surface {
   border: 1px solid var(--border-subtle);
   background: var(--card-bg);
-  border-radius: 1.75rem;
+  border-radius: 20px;
   box-shadow: var(--card-shadow);
 }
 
 .money-interactive-surface {
-  transition: transform 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
+  transition: border-color 160ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 160ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .money-interactive-surface:hover {
-  transform: translateY(-2px);
   border-color: color-mix(in srgb, var(--accent-purple) 25%, var(--border-subtle));
   box-shadow: var(--card-shadow-hover);
 }
@@ -181,8 +168,7 @@ button,
 }
 
 .money-primary-action:hover {
-  transform: translateY(-1px);
-  opacity: 0.92;
+  opacity: 0.88;
 }
 
 .money-secondary-action {
@@ -192,7 +178,6 @@ button,
 }
 
 .money-secondary-action:hover {
-  transform: translateY(-1px);
   border-color: color-mix(in srgb, var(--text-primary) 22%, var(--border-subtle));
   background: var(--bg-elevated);
 }
@@ -208,26 +193,25 @@ button,
 .money-section-heading h2,
 .money-section-heading h3 {
   font-size: 1.05rem;
-  font-weight: 650;
-  letter-spacing: -0.025em;
+  font-weight: 600;
+  letter-spacing: 0;
 }
 
 .money-row {
   border: 1px solid transparent;
   background: var(--bg-elevated);
-  border-radius: 1.25rem;
+  border-radius: 12px;
   transition: transform 180ms ease, border-color 180ms ease, background-color 180ms ease;
 }
 
 .money-row:hover {
-  transform: translateY(-1px);
   border-color: var(--border-subtle);
 }
 
 main .overflow-x-auto:has(> table) {
   overflow: auto;
   border: 1px solid var(--border-subtle);
-  border-radius: 1.5rem;
+  border-radius: 16px;
   background: var(--card-bg);
   box-shadow: var(--card-shadow);
 }
@@ -243,10 +227,8 @@ main table thead tr {
 }
 
 main table th {
-  font-size: 0.68rem;
-  font-weight: 650;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-size: 0.75rem;
+  font-weight: 500;
 }
 
 main table tbody tr {
@@ -400,7 +382,7 @@ main select:focus {
 }
 
 main .rounded-2xl.border.border-border-subtle.bg-bg-secondary {
-  border-radius: 1.75rem;
+  border-radius: 20px;
   background: var(--card-bg);
   box-shadow: var(--card-shadow);
 }
@@ -417,23 +399,9 @@ main .bg-accent-purple.shadow-glow:hover {
   opacity: 0.92;
 }
 
-.home-page-bg {
-  background:
-    radial-gradient(circle at 22% 18%, var(--glow-1), transparent 28%),
-    radial-gradient(circle at 82% 0%, color-mix(in srgb, var(--glow-1) 68%, var(--glow-2) 32%), transparent 30%);
-}
-
-@media (max-width: 767px) {
-  .home-page-bg {
-    background:
-      radial-gradient(circle at 24% 12%, var(--glow-1), transparent 34%),
-      radial-gradient(circle at 86% -10%, color-mix(in srgb, var(--glow-1) 74%, var(--glow-2) 26%), transparent 42%);
-  }
-}
-
 @layer base {
   h1 {
-    @apply text-3xl sm:text-4xl lg:text-5xl font-bold leading-tight text-text-primary;
+    @apply text-3xl sm:text-4xl lg:text-5xl font-semibold leading-tight text-text-primary;
   }
 
   h2 {
@@ -592,8 +560,6 @@ input[type="date"]::-webkit-calendar-picker-indicator {
     0 0 20px color-mix(in srgb, var(--accent-purple) 20%, transparent);
 }
 
-
-
 /* Money workspace: readable data, restrained surfaces, and deliberate interaction. */
 .money-content { animation: money-enter 220ms ease-out; }
 .money-content :is(h1,h2,h3) { text-wrap: balance; }
@@ -611,7 +577,7 @@ input[type="date"]::-webkit-calendar-picker-indicator {
 .money-command [cmdk-item] { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 12px; cursor: pointer; }
 .money-command [cmdk-item][data-selected=true] { background: var(--bg-elevated); }
 .money-more-sheet { left: 12px; right: 12px; top: auto; bottom: max(12px, env(safe-area-inset-bottom)); width: auto; max-width: none; max-height: calc(100dvh - 32px - env(safe-area-inset-top)); transform: none; padding: 20px; }
-.money-disclosure { margin: 24px 0; border: 1px solid var(--border-subtle); border-radius: 24px; background: var(--card-bg); padding: 20px; }
+.money-disclosure { margin: 24px 0; border: 1px solid var(--border-subtle); border-radius: 20px; background: var(--card-bg); padding: 20px; }
 .money-disclosure > summary { display: flex; justify-content: space-between; align-items: center; gap: 16px; cursor: pointer; font-size: 15px; font-weight: 600; list-style: none; min-height: 44px; }
 .money-disclosure > summary::-webkit-details-marker { display: none; }
 .money-disclosure > summary::after { content: '+'; color: var(--text-secondary); font-size: 24px; font-weight: 400; }
@@ -727,8 +693,6 @@ input[type="date"]::-webkit-calendar-picker-indicator {
 /* Stat cards lead with the number; the label and glyph stay quiet. */
 .money-stat { display: flex; flex-direction: column; min-height: 0; }
 .money-stat-label { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 500; color: var(--text-secondary); }
-.money-stat-icon { display: inline-flex; color: var(--text-secondary); opacity: .75; }
-.money-stat-icon svg { width: 14px; height: 14px; }
 .money-stat-value { margin-top: 10px; font-size: clamp(1.4rem, 2.2vw, 2rem); font-weight: 600; letter-spacing: -0.035em; line-height: 1.05; color: var(--text-primary); font-variant-numeric: tabular-nums; overflow-wrap: normal; word-break: keep-all; }
 /* Two cards per row on phones: size amounts to fit so they never break mid-number. */
 @media (max-width: 639px) { .money-stat-value { font-size: clamp(0.95rem, 4.7vw, 1.35rem); margin-top: 8px; } }

@@ -6,17 +6,17 @@ import { DEFAULT_FX } from "@/lib/money/fx";
 
 const CACHE_KEY = "money:fx-rates";
 
-function loadCachedRates(): FxRates {
+const FRESH_MS = 10 * 60 * 1000;
+
+function loadCachedRates(): { rates: FxRates; ageMs: number } | null {
   try {
     const raw = localStorage.getItem(CACHE_KEY);
     if (raw) {
       const { rates, ts } = JSON.parse(raw);
-      if (Date.now() - ts < 60 * 60 * 1000 && rates?.USDCAD > 0 && rates?.USDEGP > 0) {
-        return rates;
-      }
+      if (rates?.USDCAD > 0 && rates?.USDEGP > 0) return { rates, ageMs: Date.now() - ts };
     }
   } catch {}
-  return DEFAULT_FX;
+  return null;
 }
 
 function saveCachedRates(rates: FxRates) {
@@ -50,15 +50,21 @@ export function useMoneyFx() {
     }
   }, []);
 
+  // Show final numbers once: fresh cached rates are used as-is (no refetch that would
+  // nudge every total a moment later); otherwise totals wait for live rates.
   useEffect(() => {
     const cached = loadCachedRates();
-    if (cached.USDCAD !== 1 || cached.USDEGP !== 1) {
-      setFx(cached);
+    let first: ReturnType<typeof setTimeout> | undefined;
+    if (cached && cached.ageMs < FRESH_MS) {
+      setFx(cached.rates);
       setReady(true);
+      first = setTimeout(refresh, FRESH_MS - cached.ageMs);
+    } else {
+      if (cached) setFx(cached.rates); // fallback if the live fetch fails
+      refresh();
     }
-    refresh();
-    const id = setInterval(refresh, 10 * 60 * 1000);
-    return () => clearInterval(id);
+    const id = setInterval(refresh, FRESH_MS);
+    return () => { clearInterval(id); if (first) clearTimeout(first); };
   }, [refresh]);
 
   return { fx, loading, ready, refresh };
