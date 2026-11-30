@@ -66,7 +66,9 @@ describe("POST /api/capture", () => {
     expect(first.status).toBe(201);
     expect((await first.json()).summary).toBe("EGP 10.00 · SAMPLE SHOP");
 
-    expect(await (await post(alert, `Bearer ${TOKEN}`)).json()).toMatchObject({ duplicate: true });
+    // Re-sent while still pending: re-read in place, still one draft.
+    expect((await post(alert, `Bearer ${TOKEN}`)).status).toBe(201);
+    expect(rows).toHaveLength(1);
 
     raceOnce = true; // both requests passed the existence check; the insert hits the unique rule
     const raced = await post(alert, `Bearer ${TOKEN}`);
