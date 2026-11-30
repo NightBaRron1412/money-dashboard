@@ -440,7 +440,7 @@ export function GoalsContent() {
         />
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
-        <div>
+        <div className="sm:col-span-2">
           <AmountField id="goals-field-2" label="Target amount" value={goalTarget} onChange={setGoalTarget} currency={baseCurrency} />
           <p className="mt-1 text-[11px] text-text-secondary">Leave empty for no target</p>
         </div>
