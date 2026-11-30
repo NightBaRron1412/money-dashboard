@@ -17,11 +17,12 @@ export function requireGeminiKey(): GoogleGenerativeAI {
   return client;
 }
 
-// Chosen by a finance benchmark on this key (free tier, so Pro models have no quota):
-// 3.5 Flash reasons best about dates and goals; Flash-Lite is the fast fallback.
-export const TEXT_MODELS = ["gemini-3.5-flash", "gemini-3.1-flash-lite", "gemini-2.5-flash"];
-export const JSON_MODELS = ["gemini-3.1-flash-lite", "gemini-3.5-flash", "gemini-2.5-flash-lite"];
-export const AUDIO_MODELS = ["gemini-3.5-flash", "gemini-2.5-flash"];
+// Chosen by benchmark on this key (Nov 2026, free tier): 3.6 Flash is the newest model
+// that answered reliably; 3.7/3.8 Flash and the 4.x previews were overloaded or had no
+// free quota. Older models follow so a busy day still gets an answer.
+export const TEXT_MODELS = ["gemini-3.6-flash", "gemini-3.5-flash", "gemini-3.1-flash-lite"];
+export const JSON_MODELS = ["gemini-3.1-flash-lite", "gemini-3.6-flash", "gemini-2.5-flash-lite"];
+export const AUDIO_MODELS = ["gemini-3.6-flash", "gemini-3.5-flash", "gemini-2.5-flash"];
 const MAX_RETRIES = 2;
 const GEMINI_TIMEOUT_MS = 25_000;
 

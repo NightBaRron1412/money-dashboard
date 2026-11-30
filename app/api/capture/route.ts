@@ -19,6 +19,14 @@ function hasCaptureToken(req: Request): boolean {
   return a.length === b.length && timingSafeEqual(a, b);
 }
 
+function summaryOf(draft: ReturnType<typeof parseCapture>): string {
+  return [
+    draft.amount != null ? `${draft.currency ?? "?"} ${draft.amount.toFixed(2)}` : "Amount needed",
+    draft.merchant ?? draft.source_label,
+    draft.uncertain.length ? `check ${draft.uncertain.join(", ")}` : null,
+  ].filter(Boolean).join(" · ");
+}
+
 function todayEST(): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Toronto" }).format(new Date());
 }
@@ -73,8 +81,18 @@ export async function POST(req: Request) {
     .eq("user_id", OWNER_ID)
     .eq("dedupe_hash", dedupe_hash)
     .maybeSingle();
-  if (existing) {
+  if (existing && existing.status !== "dismissed") {
     return NextResponse.json({ ok: true, duplicate: true, id: existing.id, summary: "Already in your inbox" });
+  }
+  if (existing) {
+    // Sent again after you dismissed it: bring it back as a fresh draft.
+    const { error: reviveError } = await supabase
+      .from("money_capture_drafts")
+      .update({ ...draft, status: "pending", transaction_id: null, resolved_at: null, created_at: new Date().toISOString() })
+      .eq("id", existing.id)
+      .eq("user_id", OWNER_ID);
+    if (reviveError) return NextResponse.json({ error: "Could not save draft", summary: "Not saved: server error, try again" }, { status: 500 });
+    return NextResponse.json({ ok: true, id: existing.id, summary: summaryOf(draft) }, { status: 201 });
   }
 
   const { data, error } = await supabase
@@ -90,12 +108,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Could not save draft", summary: "Not saved: server error, try again" }, { status: 500 });
   }
 
-  const summary = [
-    draft.amount != null ? `${draft.currency ?? "?"} ${draft.amount.toFixed(2)}` : "Amount needed",
-    draft.merchant ?? draft.source_label,
-    draft.uncertain.length ? `check ${draft.uncertain.join(", ")}` : null,
-  ].filter(Boolean).join(" · ");
-  return NextResponse.json({ ok: true, id: data.id, summary }, { status: 201 });
+  return NextResponse.json({ ok: true, id: data.id, summary: summaryOf(draft) }, { status: 201 });
 }
 
 /** GET /api/capture: tells the signed-in app whether Shortcuts can authenticate. */

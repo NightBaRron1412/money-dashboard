@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // In-memory stand-in for the drafts table, enforcing the unique dedupe rule.
-const rows: { id: string; dedupe_hash: string }[] = [];
+const rows: { id: string; dedupe_hash: string; status: string }[] = [];
 let raceOnce = false;
 
 vi.mock("@/lib/supabase-server", () => ({
@@ -13,11 +13,16 @@ vi.mock("@/lib/supabase-server", () => ({
         select: () => q,
         eq: (col: string, v: string) => { if (col === "dedupe_hash") hash = v; return q; },
         maybeSingle: async () => ({ data: raceOnce ? null : rows.find((r) => r.dedupe_hash === hash) ?? null }),
+        update: (vals: { status: string }) => ({
+          eq: (_c: string, id: string) => ({
+            eq: async () => { const r = rows.find((x) => x.id === id); if (r) r.status = vals.status; return { error: null }; },
+          }),
+        }),
         insert: (row: { dedupe_hash: string }) => ({
           select: () => ({
             single: async () => {
               if (rows.some((r) => r.dedupe_hash === row.dedupe_hash)) return { data: null, error: { code: "23505" } };
-              const saved = { id: `d${rows.length + 1}`, dedupe_hash: row.dedupe_hash };
+              const saved = { id: `d${rows.length + 1}`, dedupe_hash: row.dedupe_hash, status: "pending" };
               rows.push(saved);
               return { data: saved, error: null };
             },
@@ -68,6 +73,15 @@ describe("POST /api/capture", () => {
     expect(raced.status).toBe(200);
     expect(await raced.json()).toMatchObject({ ok: true, duplicate: true });
     expect(rows).toHaveLength(1);
+  });
+
+  it("brings back an alert you dismissed when it is sent again", async () => {
+    await post(alert, `Bearer ${TOKEN}`);
+    rows[0].status = "dismissed";
+    const again = await post(alert, `Bearer ${TOKEN}`);
+    expect(again.status).toBe(201);
+    expect(rows).toHaveLength(1);
+    expect(rows[0].status).toBe("pending");
   });
 
   it("rejects an empty capture", async () => {
