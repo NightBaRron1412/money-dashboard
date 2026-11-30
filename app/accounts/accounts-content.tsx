@@ -894,7 +894,7 @@ export function AccountsContent() {
       {/* Add Account Modal */}
 <TransactionEditDialog open={!!editingTransferId} title="Edit transfer" saving={saving} onClose={() => setEditingTransferId(null)} onSave={async () => {if(editingTransferId) await handleSaveTransfer(editingTransferId);}}>
 <div className="grid gap-5 sm:grid-cols-2">
-<EditField label="Date"><input aria-label="Date" type="date" required value={editTxDate} onChange={event=>setEditTxDate(event.target.value)} /></EditField>
+<DateField value={editTxDate} onChange={setEditTxDate} />
 <EditField label="Amount sent"><input aria-label="Amount sent" type="number" required min="0.01" step="0.01" value={editTxAmount} onChange={event=>setEditTxAmount(event.target.value)} /></EditField>
 <EditField label="From"><select aria-label="From" required value={editTxFrom} onChange={event=>setEditTxFrom(event.target.value)}>{accounts.map(a=><option key={a.id} value={a.id}>{a.name} ({a.currency})</option>)}</select></EditField>
 <EditField label="To"><select aria-label="To" required value={editTxTo} onChange={event=>setEditTxTo(event.target.value)}>{accounts.map(a=><option key={a.id} value={a.id}>{a.name} ({a.currency})</option>)}</select></EditField>
@@ -946,7 +946,7 @@ export function AccountsContent() {
             </div>
             <div>
               <label className="money-label" htmlFor="accounts-field-4">
-                Starting Balance
+                Starting balance
               </label>
               <input
                 type="number"
@@ -1027,7 +1027,7 @@ export function AccountsContent() {
             </div>
             <div>
               <label className="money-label" htmlFor="accounts-field-8">
-                Starting Balance
+                Starting balance
               </label>
               <input
                 type="number"
@@ -1178,7 +1178,7 @@ export function AccountsContent() {
                   <p className="mt-1 text-xs text-text-secondary">Current computed balance</p>
                 </div>
                 <div>
-                  <label className="money-label" htmlFor="accounts-field-15">Correct Balance ({acct.currency})</label>
+                  <label className="money-label" htmlFor="accounts-field-15">Correct balance ({acct.currency})</label>
                   <input type="number" step="0.01" value={correctionAmount} onChange={(e) => setCorrectionAmount(e.target.value)} placeholder={current.toFixed(2)} className="money-input" id="accounts-field-15" />
                 </div>
                 {correctionAmount && !isNaN(parseFloat(correctionAmount)) && parseFloat(correctionAmount) !== current && (

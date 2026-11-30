@@ -1,5 +1,6 @@
 "use client";
 import { TransactionEditDialog, EditField } from "../components/transaction-edit-dialog";
+import { AmountField, DateField } from "../components/form-fields";
 
 import { useState, useEffect, useMemo, useCallback } from "react";
 import { useMoneyData } from "../hooks/use-money-data";
@@ -1102,7 +1103,7 @@ export function StocksContent() {
 
       {/* Add Modal */}
 <TransactionEditDialog open={!!inlineDivId} title="Edit dividend" saving={saving} onClose={()=>setInlineDivId(null)} onSave={async()=>{if(inlineDivId) await handleInlineDividendSave(inlineDivId);}}>
-<div className="grid gap-5 sm:grid-cols-2"><EditField label="Date"><input aria-label="Date" type="date" required value={editDivDate} onChange={event=>setEditDivDate(event.target.value)} /></EditField><EditField label="Amount"><input aria-label="Amount" type="number" min="0.01" step="0.01" required value={editDivAmount} onChange={event=>setEditDivAmount(event.target.value)} /></EditField></div>
+<div className="grid gap-5 sm:grid-cols-2"><DateField value={editDivDate} onChange={setEditDivDate} /><AmountField value={editDivAmount} onChange={setEditDivAmount} /></div>
 <label className="flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" checked={editDivReinvested} onChange={event=>setEditDivReinvested(event.target.checked)} />Reinvested</label>
 <EditField label="Notes"><textarea aria-label="Notes" value={editDivNotes} onChange={event=>setEditDivNotes(event.target.value)} /></EditField></TransactionEditDialog>
       <Modal

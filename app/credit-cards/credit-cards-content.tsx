@@ -1286,7 +1286,7 @@ export function CreditCardsContent() {
 
       {/* Add Card Modal */}
       <TransactionEditDialog open={!!editingChargeId} title="Edit charge" saving={saving} onClose={() => setEditingChargeId(null)} onSave={async () => {if (editingChargeId) await handleSaveEditCharge(editingChargeId);}}>
-        <div className="grid gap-5 sm:grid-cols-2"><EditField label="Date"><input aria-label="Date" type="date" required value={editChargeDate} onChange={event => setEditChargeDate(event.target.value)} /></EditField><EditField label={`Amount (${creditCards.find(card => card.id === creditCardCharges.find(charge => charge.id === editingChargeId)?.card_id)?.currency || baseCurrency})`}><input aria-label="Amount" type="number" required min="0.01" step="0.01" value={editChargeAmount} onChange={event => setEditChargeAmount(event.target.value)} /></EditField><EditField label="Category"><select aria-label="Category" value={editChargeCategory} onChange={event => setEditChargeCategory(event.target.value)}>{!chargeCategories.includes(editChargeCategory) && <option value={editChargeCategory}>{editChargeCategory}</option>}{chargeCategories.map(value => <option key={value} value={value}>{value}</option>)}</select></EditField><EditField label="Card"><div className="rounded-xl bg-bg-elevated px-3 py-3 text-sm text-text-primary">{creditCards.find(card => card.id === creditCardCharges.find(charge => charge.id === editingChargeId)?.card_id)?.name || "Credit card"}</div></EditField></div>
+        <div className="grid gap-5 sm:grid-cols-2"><DateField value={editChargeDate} onChange={setEditChargeDate} /><AmountField value={editChargeAmount} onChange={setEditChargeAmount} currency={(creditCards.find(card => card.id === creditCardCharges.find(charge => charge.id === editingChargeId)?.card_id)?.currency || baseCurrency) as CurrencyCode} /><EditField label="Category"><select aria-label="Category" value={editChargeCategory} onChange={event => setEditChargeCategory(event.target.value)}>{!chargeCategories.includes(editChargeCategory) && <option value={editChargeCategory}>{editChargeCategory}</option>}{chargeCategories.map(value => <option key={value} value={value}>{value}</option>)}</select></EditField><EditField label="Card"><div className="rounded-xl bg-bg-elevated px-3 py-3 text-sm text-text-primary">{creditCards.find(card => card.id === creditCardCharges.find(charge => charge.id === editingChargeId)?.card_id)?.name || "Credit card"}</div></EditField></div>
         <EditField label="Merchant"><MerchantInput value={editChargeMerchant} onChange={setEditChargeMerchant} records={merchantHistory} /></EditField>
         <EditField label="Notes"><textarea aria-label="Notes" rows={2} placeholder="Add a note…" value={editChargeNotes} onChange={event => setEditChargeNotes(event.target.value)} /></EditField>
         {transactions.some(tx => tx.linked_charge_id === editingChargeId || tx.id === creditCardCharges.find(charge => charge.id === editingChargeId)?.linked_transaction_id) && <OptionGroup title="Options">
@@ -1297,7 +1297,7 @@ export function CreditCardsContent() {
       </TransactionEditDialog>
       <TransactionEditDialog open={!!editingPayId} title="Edit payment" saving={saving} onClose={()=>setEditingPayId(null)} onSave={async()=>{if(editingPayId) await handleSavePaymentEdit(editingPayId);}}>
 <div className="grid gap-5 sm:grid-cols-2">
-<EditField label="Date"><input aria-label="Date" required type="date" value={editPayDate} onChange={event=>setEditPayDate(event.target.value)} /></EditField>
+<DateField value={editPayDate} onChange={setEditPayDate} />
 <EditField label="Amount"><input aria-label="Amount" required type="number" min="0.01" step="0.01" value={editPayAmount} onChange={event=>setEditPayAmount(event.target.value)} /></EditField>
 </div><EditField label="Paid from"><select aria-label="Paid from" value={editPayAccountId} onChange={event=>setEditPayAccountId(event.target.value)}><option value="">Credit / refund</option>{accounts.map(a=><option key={a.id} value={a.id}>{a.name} ({a.currency})</option>)}</select></EditField>
 {!editPayAccountId && <RefundExpensePicker required={false} transactions={transactions.filter(t=>creditCardCharges.some(c=>c.card_id===creditCardPayments.find(p=>p.id===editingPayId)?.card_id && (c.id===t.linked_charge_id || c.linked_transaction_id===t.id)))} value={editPayRefundId} onChange={setEditPayRefundId} currency={creditCards.find(c=>c.id===creditCardPayments.find(p=>p.id===editingPayId)?.card_id)?.currency || baseCurrency} amount={Number(editPayAmount)} restoredAmount={creditCardPayments.find(p=>p.id===editingPayId)?.refund_of_transaction_id === editPayRefundId ? creditCardPayments.find(p=>p.id===editingPayId)?.amount : 0} />}
@@ -1310,7 +1310,7 @@ export function CreditCardsContent() {
         <form onSubmit={handleAddCard} className="space-y-4">
           <div>
             <label className="money-label" htmlFor="credit-cards-field-1">
-              Card Name
+              Card name
             </label>
             <input
               type="text"
@@ -1339,7 +1339,7 @@ export function CreditCardsContent() {
             </div>
             <div>
               <label className="money-label" htmlFor="credit-cards-field-3">
-                Credit Limit
+                Credit limit
               </label>
               <input
                 type="number"
@@ -1403,7 +1403,7 @@ export function CreditCardsContent() {
         <form onSubmit={handleEditCard} className="space-y-4">
           <div>
             <label className="money-label" htmlFor="credit-cards-field-5">
-              Card Name
+              Card name
             </label>
             <input
               type="text"
@@ -1431,7 +1431,7 @@ export function CreditCardsContent() {
             </div>
             <div>
               <label className="money-label" htmlFor="credit-cards-field-7">
-                Credit Limit
+                Credit limit
               </label>
               <input
                 type="number"
@@ -1445,7 +1445,7 @@ export function CreditCardsContent() {
           <CycleFields idPrefix="edit-card" statementDay={editStatementDay} dueDay={editDueDay} onStatementDay={setEditStatementDay} onDueDay={setEditDueDay} />
           <div>
             <label className="money-label" htmlFor="credit-cards-field-8">
-              Linked Account
+              Linked account
             </label>
             <select
               value={editCardLinkedAccount}
@@ -1715,7 +1715,7 @@ export function CreditCardsContent() {
 
                 <div>
                   <label className="money-label">
-                    Payment Amount
+                    Payment amount
                   </label>
                   <div className="flex gap-2">
                     <button
@@ -1824,7 +1824,7 @@ export function CreditCardsContent() {
                   <p className="mt-1 text-xs text-text-secondary">Current computed balance</p>
                 </div>
                 <div>
-                  <label className="money-label" htmlFor="credit-cards-field-14">Actual Balance ({card.currency})</label>
+                  <label className="money-label" htmlFor="credit-cards-field-14">Actual balance ({card.currency})</label>
                   <input type="number" step="0.01" min="0" value={ccCorrectionAmount} onChange={(e) => setCcCorrectionAmount(e.target.value)} placeholder={current.toFixed(2)}
                     className="money-input" id="credit-cards-field-14" />
                 </div>
