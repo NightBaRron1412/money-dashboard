@@ -515,7 +515,9 @@ export function IncomeContent() {
   };
   const thisMonthBase = sumBase(countedIncome.filter((t) => t.date.startsWith(nowMonth)));
   const prior3 = [1, 2, 3].map(monthsBack);
-  const avg3Base = sumBase(countedIncome.filter((t) => prior3.includes(t.date.slice(0, 7)))) / 3;
+  const prior3Income = countedIncome.filter((t) => prior3.includes(t.date.slice(0, 7)));
+  // Average over months that have income, so a short history isn't divided by 3.
+  const avg3Base = sumBase(prior3Income) / Math.max(1, new Set(prior3Income.map((t) => t.date.slice(0, 7))).size);
   const ytdBase = sumBase(countedIncome.filter((t) => t.date.startsWith(nowMonth.slice(0, 4))));
   const notEarningsBase = filteredIncomeTransactions
     .filter((t) => t.exclude_from_monthly || t.refund_of_transaction_id)

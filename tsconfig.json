@@ -21,16 +21,6 @@
       "node"
     ],
     "paths": {
-      "@/components/*": [
-        "./@/components/*",
-        "./app/components/*"
-      ],
-      "@/hooks/*": [
-        "./@/hooks/*"
-      ],
-      "@/data/*": [
-        "./data/*"
-      ],
       "@/lib/*": [
         "./lib/*"
       ]

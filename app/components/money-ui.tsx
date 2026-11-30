@@ -163,7 +163,6 @@ export function Modal({ open, onClose, title, children, className }: ModalProps)
 /*  Money formatter                                                   */
 /* ------------------------------------------------------------------ */
 export { formatMoney, formatMoneyCompact } from "@/lib/money/format";
-export { formatMoney as formatMoneyExact } from "@/lib/money/format";
 
 export const HIDDEN_BALANCE = "••••••";
 
