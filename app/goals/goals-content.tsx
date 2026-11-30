@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { OptionRow } from "../components/option-rows";
 import { AmountField } from "../components/form-fields";
 import { useMoneyData } from "../hooks/use-money-data";
 import { useMoneyFx } from "../hooks/use-money-fx";
@@ -25,6 +26,8 @@ import {
   Pencil,
   Trash2,
   CalendarClock,
+  TrendingUp,
+  Wallet,
 } from "lucide-react";
 import {
   createTransaction,
@@ -80,7 +83,9 @@ export function GoalsContent() {
       .then((d) => d?.results && setQuotes(d.results))
       .catch(() => { /* goals fall back to ledger balances */ });
   }, [holdingSymbols]);
-  const goalProgress = computeGoalProgress(goals, goalAccounts, valueBalances({ accounts, balances, holdings, quotes, convert: (n, from, to) => convertCurrency(n, from, to, fx) }), accounts, baseCurrency, fx);
+  // What each account is worth for goals: market value + cash for investing accounts.
+  const valued = valueBalances({ accounts, balances, holdings, quotes, convert: (n, from, to) => convertCurrency(n, from, to, fx) });
+  const goalProgress = computeGoalProgress(goals, goalAccounts, valued, accounts, baseCurrency, fx);
 
   // Sum expense amounts linked to each goal, converted to base currency
   const spentByGoal: Record<string, number> = {};
@@ -465,62 +470,51 @@ export function GoalsContent() {
             Create accounts first.
           </p>
         ) : (
-          <div className="space-y-2 rounded-xl border border-border-subtle bg-bg-elevated p-3">
+          <div className="money-option-group">
             {accounts.map((a) => {
               const checked = goalAccountIds.includes(a.id);
               const allocationValue = goalAccountAmounts[a.id] ?? "";
               return (
-                <div key={a.id} className="rounded-lg border border-border-subtle/70 bg-bg-secondary/40 p-3">
-                  <label className="flex items-center gap-2 text-sm text-text-primary">
+                <OptionRow
+                  key={a.id}
+                  icon={a.type === "investing" ? <TrendingUp className="h-4 w-4" /> : <Wallet className="h-4 w-4" />}
+                  title={a.name}
+                  description={`${a.type === "investing" ? "Investing" : "Bank"} · ${a.currency} · ${a.type === "investing" ? "worth" : "balance"} ${showBalances ? formatMoney(Math.max(0, valued[a.id] || 0), a.currency) : HIDDEN_BALANCE}`}
+                  checked={checked}
+                  onChange={(on) => {
+                    if (on) {
+                      setGoalAccountIds((prev) => Array.from(new Set([...prev, a.id])));
+                    } else {
+                      setGoalAccountIds((prev) => prev.filter((id) => id !== a.id));
+                      setGoalAccountAmounts((prev) => {
+                        const next = { ...prev };
+                        delete next[a.id];
+                        return next;
+                      });
+                    }
+                  }}
+                >
+                  <label className="block">
+                    <span className="money-label">Amount from this account ({a.currency})</span>
                     <input
-                      type="checkbox"
-                      checked={checked}
-                      onChange={(e) => {
-                        if (e.target.checked) {
-                          setGoalAccountIds((prev) => Array.from(new Set([...prev, a.id])));
-                        } else {
-                          setGoalAccountIds((prev) => prev.filter((id) => id !== a.id));
-                          setGoalAccountAmounts((prev) => {
-                            const next = { ...prev };
-                            delete next[a.id];
-                            return next;
-                          });
-                        }
-                      }}
-                      className="h-4 w-4 rounded border-border-subtle bg-bg-secondary accent-accent-purple"
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      inputMode="decimal"
+                      value={allocationValue}
+                      onChange={(e) => setGoalAccountAmounts((prev) => ({ ...prev, [a.id]: e.target.value }))}
+                      placeholder="Optional"
+                      className="money-input tabular-nums"
                     />
-                    <span>
-                      {a.name} ({a.type}, {a.currency})
-                    </span>
+                    <span className="mt-1 block text-[11px] text-text-secondary">Leave empty to share this account&apos;s balance automatically</span>
                   </label>
-                  {checked && (
-                    <div className="mt-2 grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
-                      <input
-                        type="number"
-                        step="0.01"
-                        min="0"
-                        value={allocationValue}
-                        onChange={(e) =>
-                          setGoalAccountAmounts((prev) => ({
-                            ...prev,
-                            [a.id]: e.target.value,
-                          }))
-                        }
-                        placeholder="Allocated amount (blank = auto split)"
-                        className="w-full rounded-lg border border-border-subtle bg-bg-elevated px-3 py-2 text-xs text-text-primary outline-none focus:border-accent-purple"
-                      />
-                      <span className="text-[11px] text-text-secondary">
-                        Bal: {m(Math.max(0, balances[a.id] || 0))}
-                      </span>
-                    </div>
-                  )}
-                </div>
+                </OptionRow>
               );
             })}
           </div>
         )}
         <p className="mt-1 text-xs text-text-secondary">
-          Selected: {goalAccountIds.length} | Explicit allocated: {m(selectedExplicitAllocation)} (blank amounts auto-split remaining balance)
+          {goalAccountIds.length} linked · {m(selectedExplicitAllocation)} set aside explicitly; empty amounts share the rest automatically
         </p>
       </div>
       {formError && (
