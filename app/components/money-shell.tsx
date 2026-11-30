@@ -20,7 +20,7 @@ function NotConfigured() {
         <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-accent-purple to-accent-pink shadow-glow">
           <Loader2 className="h-6 w-6 text-white" />
         </div>
-        <h1 className="text-xl font-bold text-text-primary">Supabase Not Configured</h1>
+        <h1 className="text-xl font-semibold text-text-primary">Supabase not configured</h1>
         <p className="mt-2 text-sm text-text-secondary">
           Add <code className="rounded bg-bg-elevated px-1.5 py-0.5 text-xs font-mono text-accent-blue">NEXT_PUBLIC_SUPABASE_URL</code> to your{" "}
           <code className="rounded bg-bg-elevated px-1.5 py-0.5 text-xs font-mono text-accent-blue">.env.local</code> file, plus server-only{" "}
@@ -88,7 +88,7 @@ function AuthGateInner({
         demoMode={demoMode}
         routeBase={routeBase}
       />
-      <main className={cn("min-h-screen transition-all duration-200", sidebarCollapsed ? "md:ml-20" : "md:ml-64")}>
+      <main className={cn("min-h-screen transition-colors duration-200", sidebarCollapsed ? "md:ml-20" : "md:ml-64")}>
         <a href="#main-content" className="money-skip-link">Skip to content</a>
         <div className="mx-auto max-w-[1400px] px-4 sm:px-8 lg:px-10 xl:px-12">
           <MoneyToolbar routeBase={routeBase} demoMode={demoMode}><VoiceTransactionOverlay demoMode={demoMode} /></MoneyToolbar>

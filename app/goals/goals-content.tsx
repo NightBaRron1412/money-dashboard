@@ -11,6 +11,7 @@ import {
   HIDDEN_BALANCE,
   EmptyState,
   todayEST,
+  PageSkeleton,
 } from "../components/money-ui";
 import {
   Target,
@@ -43,7 +44,7 @@ import { valueBalances } from "@/lib/money/net-worth";
 export function GoalsContent() {
   const { accounts, goals, goalAccounts, plans, balances, holdings, transactions, settings, loading, refresh } =
     useMoneyData();
-  const { fx } = useMoneyFx();
+  const { fx, ready: fxReady } = useMoneyFx();
   const { showBalances } = useBalanceVisibility();
   const baseCurrency: CurrencyCode = settings?.base_currency ?? "CAD";
   const m = (v: number) => showBalances ? formatMoney(v, baseCurrency) : HIDDEN_BALANCE;
@@ -404,11 +405,10 @@ export function GoalsContent() {
     setPhase2Dismissed(true);
   };
 
-  if (loading) {
+  // Wait for live rates too, so goal totals never start at 1:1 and then jump.
+  if (loading || !fxReady) {
     return (
-      <div className="flex min-h-[60vh] items-center justify-center">
-        <Loader2 className="h-8 w-8 animate-spin text-accent-purple" />
-      </div>
+      <PageSkeleton />
     );
   }
 
@@ -551,7 +551,7 @@ export function GoalsContent() {
         <button
           type="submit"
           disabled={saving}
-          className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-accent-purple px-4 py-2.5 text-sm font-medium text-white shadow-glow transition hover:-translate-y-0.5 disabled:opacity-60"
+          className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-accent-purple px-4 py-2.5 text-sm font-medium text-white shadow-glow transition disabled:opacity-60"
         >
           {saving && <Loader2 className="h-4 w-4 animate-spin" />}
           {submitLabel}
@@ -593,9 +593,9 @@ export function GoalsContent() {
         action={
           <button
             onClick={openAdd}
-            className="inline-flex items-center gap-2 rounded-xl bg-accent-purple px-4 py-2 text-sm font-medium text-white shadow-glow transition hover:-translate-y-0.5"
+            className="inline-flex items-center gap-2 rounded-xl bg-accent-purple px-4 py-2 text-sm font-medium text-white shadow-glow transition"
           >
-            <Plus className="h-4 w-4" /> Add Goal
+            <Plus className="h-4 w-4" /> Add goal
           </button>
         }
       />
@@ -605,13 +605,13 @@ export function GoalsContent() {
         <EmptyState
           icon={<Target className="h-6 w-6" />}
           title="No goals set"
-          description="Create your first goal to start tracking progress."
+          description="Create your first goal to start tracking progress"
           action={
             <button
               onClick={openAdd}
-              className="rounded-xl bg-accent-purple px-4 py-2 text-sm font-medium text-white shadow-glow transition hover:-translate-y-0.5"
+              className="rounded-xl bg-accent-purple px-4 py-2 text-sm font-medium text-white shadow-glow transition"
             >
-              Add Goal
+              Add goal
             </button>
           }
         />
@@ -679,7 +679,7 @@ export function GoalsContent() {
                     </p>
                   )}
                   <div className="flex items-baseline justify-between">
-                    <span className="text-2xl font-bold text-text-primary">
+                    <span className="text-2xl font-semibold text-text-primary">
                       {m(current)}
                     </span>
                     {target && (
@@ -820,7 +820,7 @@ export function GoalsContent() {
                   className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl border border-border-subtle px-4 py-2 text-sm text-text-primary transition hover:border-accent-blue hover:text-accent-blue"
                  aria-label="Add" title="Add">
                   <Plus className="h-4 w-4" />
-                  {linkedAccountIds.length === 0 ? "Link accounts first" : "Add Contribution"}
+                  {linkedAccountIds.length === 0 ? "Link accounts first" : "Add contribution"}
                 </button>
               </div>
             );
@@ -829,13 +829,13 @@ export function GoalsContent() {
       )}
 
       {/* Add Goal Modal */}
-      <Modal open={showAdd} onClose={() => { setShowAdd(false); resetForm(); }} title="Add Goal">
-        {goalForm(handleAddGoal, "Create Goal")}
+      <Modal open={showAdd} onClose={() => { setShowAdd(false); resetForm(); }} title="Add goal">
+        {goalForm(handleAddGoal, "Create goal")}
       </Modal>
 
       {/* Edit Goal Modal */}
-      <Modal open={editing !== null} onClose={() => { setEditing(null); resetForm(); }} title="Edit Goal">
-        {goalForm(handleEditGoal, "Save Changes")}
+      <Modal open={editing !== null} onClose={() => { setEditing(null); resetForm(); }} title="Edit goal">
+        {goalForm(handleEditGoal, "Save changes")}
       </Modal>
 
       {/* Contribute Modal */}
@@ -847,7 +847,7 @@ export function GoalsContent() {
           setContributeSourceAccountId("");
           setContributeError("");
         }}
-        title="Add Contribution"
+        title="Add contribution"
       >
         <div className="space-y-4">
           {contributingGoalAccountIds.length > 1 && (
@@ -943,7 +943,7 @@ export function GoalsContent() {
             />
           </div>
           <div className="space-y-2 rounded-xl border border-border-subtle bg-bg-elevated p-3">
-            <p className="text-xs font-medium text-text-secondary">Split Adjustments</p>
+            <p className="text-xs font-medium text-text-secondary">Split adjustments</p>
             <label className="flex items-center gap-2 text-xs text-text-primary">
               <input
                 type="checkbox"
@@ -995,7 +995,7 @@ export function GoalsContent() {
                 contributingSourceAccounts.length === 0 ||
                 !contributeSourceAccountId
               }
-              className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-accent-purple px-4 py-2.5 text-sm font-medium text-white shadow-glow transition hover:-translate-y-0.5 disabled:opacity-60"
+              className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-accent-purple px-4 py-2.5 text-sm font-medium text-white shadow-glow transition disabled:opacity-60"
             >
               {saving && <Loader2 className="h-4 w-4 animate-spin" />}
               Contribute
@@ -1011,7 +1011,7 @@ export function GoalsContent() {
           setShowPhase2Modal(false);
           setPhase2Dismissed(true);
         }}
-        title="🎉 Emergency Fund Complete!"
+        title="Emergency fund complete"
       >
         <div className="space-y-4">
           <p className="text-sm text-text-secondary">
@@ -1035,7 +1035,7 @@ export function GoalsContent() {
             </button>
             <button
               onClick={handleSwitchToPhase2}
-              className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-medium text-white transition hover:-translate-y-0.5"
+              className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-medium text-white transition"
             >
               Switch to Phase 2 <ArrowRight className="h-4 w-4" />
             </button>

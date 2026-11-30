@@ -23,7 +23,7 @@ const AccordionTrigger = React.forwardRef<React.ElementRef<typeof AccordionPrimi
       <AccordionPrimitive.Trigger
         ref={ref}
         className={cn(
-          "flex flex-1 items-center justify-between py-4 text-left text-base font-medium transition-all hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-blue",
+          "flex flex-1 items-center justify-between py-4 text-left text-base font-medium transition-colors hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-blue",
           className
         )}
         suppressHydrationWarning
@@ -42,7 +42,7 @@ const AccordionContent = React.forwardRef<React.ElementRef<typeof AccordionPrimi
     <AccordionPrimitive.Content
       ref={ref}
       className={cn(
-        "overflow-hidden text-sm text-text-secondary transition-all data-[state=closed]:animate-accordion-up data-[state=open]:animate-accordion-down",
+        "overflow-hidden text-sm text-text-secondary transition-colors data-[state=closed]:animate-accordion-up data-[state=open]:animate-accordion-down",
         className
       )}
       suppressHydrationWarning

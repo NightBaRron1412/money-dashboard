@@ -4,7 +4,7 @@ for(const kind of ['expenses','income']) test(`${kind} can edit notes recurrence
  await page.goto(`/demo/${kind}`);
  const edit=kind==='income' ? page.getByRole('row').filter({has:page.getByText('Paycheck',{exact:true})}).getByRole('button',{name:'Edit income',exact:true}).first() : page.getByRole('button',{name:'Edit expense',exact:true}).first();
  await edit.click();
- await expect(page.getByRole("dialog", {name:kind === "expenses" ? "Edit Expense" : "Edit Income"})).toBeVisible();
+ await expect(page.getByRole("dialog", {name:kind === "expenses" ? "Edit expense" : "Edit income"})).toBeVisible();
  await expect(page.locator("tbody input, tbody textarea, tbody select")).toHaveCount(0);
  await page.getByRole('textbox',{name:'Notes',exact:true}).fill('Updated note after creation');
  await page.getByRole('checkbox',{name:'Recurring',exact:true}).check();
@@ -23,7 +23,7 @@ for(const kind of ['expenses','income']) test(`${kind} can edit notes recurrence
 test('subscription pencil opens complete editable form',async({page})=>{
  await page.goto('/demo/subscriptions');
  await page.getByRole('button',{name:'Edit subscription',exact:true}).first().click();
- const d=page.getByRole('dialog',{name:'Edit Subscription'});
+ const d=page.getByRole('dialog',{name:'Edit subscription'});
  await d.getByRole('textbox',{name:'Name',exact:true}).fill('Updated subscription');
  await d.getByRole('textbox',{name:'Notes',exact:true}).fill('New billing instructions');
  await d.getByRole('combobox',{name:'Category',exact:true}).selectOption({index:1});
@@ -31,7 +31,7 @@ test('subscription pencil opens complete editable form',async({page})=>{
  await d.getByRole('combobox',{name:'Default pay from',exact:true}).selectOption({index:1});
  const payment=await d.getByRole('combobox',{name:'Default pay from',exact:true}).inputValue();
  await d.getByRole('combobox',{name:'Frequency',exact:true}).selectOption('yearly');
- await d.getByRole('button',{name:'Save Changes',exact:true}).click();
+ await d.getByRole('button',{name:'Save changes',exact:true}).click();
  await expect(d).not.toBeVisible();
  await page.getByRole('row').filter({hasText:'Updated subscription'}).getByRole('button',{name:'Edit subscription'}).click();
  await expect(d.getByRole('textbox',{name:'Notes',exact:true})).toHaveValue('New billing instructions');

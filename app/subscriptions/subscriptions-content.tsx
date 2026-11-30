@@ -14,6 +14,7 @@ import {
   EmptyState,
   StatCard,
   todayEST,
+  PageSkeleton,
 } from "../components/money-ui";
 import {
   CreditCard,
@@ -501,9 +502,7 @@ export function SubscriptionsContent() {
   /* Render */
   if (loading || !fxReady) {
     return (
-      <div className="flex min-h-[60vh] items-center justify-center">
-        <Loader2 className="h-8 w-8 animate-spin text-accent-purple" />
-      </div>
+      <PageSkeleton />
     );
   }
 
@@ -584,7 +583,7 @@ export function SubscriptionsContent() {
                 <button
                   onClick={() => openPaymentModal(sub)}
                   className="rounded-lg p-1 text-text-secondary hover:bg-emerald-500/10 hover:text-emerald-400"
-                  title="Mark as Paid"
+                  title="Mark as paid"
                 >
                   <Check className="h-4 w-4" />
                 </button>
@@ -628,13 +627,13 @@ export function SubscriptionsContent() {
       <div data-tour="subscriptions-header">
       <PageHeader
         title="Subscriptions"
-        description="Upcoming renewals, what recurring bills cost, and which ones need a payment matched."
+        description="Upcoming renewals, what recurring bills cost, and which ones need a payment matched"
         action={
           <button
             onClick={openAdd}
-            className="inline-flex items-center gap-2 rounded-xl bg-accent-purple px-4 py-2 text-sm font-medium text-white shadow-glow transition hover:-translate-y-0.5"
+            className="inline-flex items-center gap-2 rounded-xl bg-accent-purple px-4 py-2 text-sm font-medium text-white shadow-glow transition"
           >
-            <Plus className="h-4 w-4" /> Add Subscription
+            <Plus className="h-4 w-4" /> Add subscription
           </button>
         }
       />
@@ -643,17 +642,17 @@ export function SubscriptionsContent() {
       {/* Summary stats */}
       <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard
-          title="Monthly Cost"
+          title="Monthly cost"
           value={m(totalMonthly)}
           icon={<DollarSign className="h-5 w-5" />}
         />
         <StatCard
-          title="Yearly Cost"
+          title="Yearly cost"
           value={m(totalYearly)}
           icon={<CreditCard className="h-5 w-5" />}
         />
         <StatCard
-          title="Active Subs"
+          title="Active subs"
           value={activeSubs.length.toString()}
           subtitle={
             inactiveSubs.length > 0
@@ -663,7 +662,7 @@ export function SubscriptionsContent() {
           icon={<Play className="h-5 w-5" />}
         />
         <StatCard
-          title="Due Soon"
+          title="Due soon"
           value={upcomingCount.toString()}
           subtitle="Within 7 days"
           icon={<Calendar className="h-5 w-5" />}
@@ -674,7 +673,7 @@ export function SubscriptionsContent() {
       {byCategory.length > 0 && showBalances && (
         <div className="mb-6 rounded-2xl border border-border-subtle bg-bg-secondary p-5">
           <h3 className="mb-3 text-sm font-semibold text-text-primary">
-            Monthly by Category
+            Monthly by category
           </h3>
           <div className="flex flex-wrap gap-2">
             {byCategory.map(([cat, amt]) => (
@@ -697,7 +696,7 @@ export function SubscriptionsContent() {
         <div className="mb-6 rounded-2xl border border-accent-purple/30 bg-accent-purple/5 p-5">
           <h3 className="mb-3 flex items-center gap-2 text-sm font-semibold text-text-primary">
             <Sparkles className="h-4 w-4 text-accent-purple" />
-            Detected Recurring Charges
+            Detected recurring charges
           </h3>
           <p className="mb-3 text-xs text-text-secondary">
             These look like subscriptions based on your transaction history.
@@ -750,13 +749,13 @@ export function SubscriptionsContent() {
         <EmptyState
           icon={<CreditCard className="h-6 w-6" />}
           title="No subscriptions yet"
-          description="Add recurring subscriptions to track your monthly commitments."
+          description="Add recurring subscriptions to track your monthly commitments"
           action={
             <button
               onClick={openAdd}
-              className="rounded-xl bg-accent-purple px-4 py-2 text-sm font-medium text-white shadow-glow transition hover:-translate-y-0.5"
+              className="rounded-xl bg-accent-purple px-4 py-2 text-sm font-medium text-white shadow-glow transition"
             >
-              Add Subscription
+              Add subscription
             </button>
           }
         />
@@ -838,7 +837,7 @@ export function SubscriptionsContent() {
           setEditing(null);
           resetForm();
         }}
-        title={editing ? "Edit Subscription" : "Add Subscription"}
+        title={editing ? "Edit subscription" : "Add subscription"}
       >
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="grid gap-4 sm:grid-cols-2">
@@ -978,7 +977,7 @@ export function SubscriptionsContent() {
                 </optgroup>
               )}
               {creditCards.length > 0 && (
-                <optgroup label="Credit Cards">
+                <optgroup label="Credit cards">
                   {creditCards.map((cc) => (
                     <option key={cc.id} value={`cc:${cc.id}`}>
                       {cc.name} ({cc.currency})
@@ -1008,10 +1007,10 @@ export function SubscriptionsContent() {
             <button
               type="submit"
               disabled={saving}
-              className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-accent-purple px-4 py-2.5 text-sm font-medium text-white shadow-glow transition hover:-translate-y-0.5 disabled:opacity-60"
+              className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-accent-purple px-4 py-2.5 text-sm font-medium text-white shadow-glow transition disabled:opacity-60"
             >
               {saving && <Loader2 className="h-4 w-4 animate-spin" />}
-              {editing ? "Save Changes" : "Add Subscription"}
+              {editing ? "Save changes" : "Add subscription"}
             </button>
           </div>
         </form>
@@ -1026,7 +1025,7 @@ export function SubscriptionsContent() {
           setPaymentAccountId("");
           setPaymentError("");
         }}
-        title="Mark as Paid"
+        title="Mark as paid"
       >
         {payingSub && (
           <form onSubmit={handleMarkAsPaid} className="space-y-4">
@@ -1113,7 +1112,7 @@ export function SubscriptionsContent() {
                     </optgroup>
                   )}
                   {creditCards.length > 0 && (
-                    <optgroup label="Credit Cards">
+                    <optgroup label="Credit cards">
                       {creditCards.map((cc) => (
                         <option key={cc.id} value={`cc:${cc.id}`}>
                           {cc.name} ({cc.currency})
@@ -1160,10 +1159,10 @@ export function SubscriptionsContent() {
               <button
                 type="submit"
                 disabled={saving || (accounts.length === 0 && creditCards.length === 0)}
-                className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-emerald-500 px-4 py-2.5 text-sm font-medium text-white shadow-glow transition hover:-translate-y-0.5 disabled:opacity-60"
+                className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-emerald-500 px-4 py-2.5 text-sm font-medium text-white shadow-glow transition disabled:opacity-60"
               >
                 {saving && <Loader2 className="h-4 w-4 animate-spin" />}
-                {matchedTxId ? "Match renewal" : "Mark as Paid"}
+                {matchedTxId ? "Match renewal" : "Mark as paid"}
               </button>
             </div>
           </form>

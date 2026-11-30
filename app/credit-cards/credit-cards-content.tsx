@@ -19,6 +19,7 @@ import {
   EmptyState,
   StatCard,
   todayEST,
+  PageSkeleton,
 } from "../components/money-ui";
 import {
   CreditCard as CreditCardIcon,
@@ -719,9 +720,7 @@ export function CreditCardsContent() {
 
   if (loading || !fxReady) {
     return (
-      <div className="flex min-h-[60vh] items-center justify-center">
-        <Loader2 className="h-8 w-8 animate-spin text-accent-purple" />
-      </div>
+      <PageSkeleton />
     );
   }
 
@@ -729,23 +728,23 @@ export function CreditCardsContent() {
     <>
       <div data-tour="credit-cards-header">
       <PageHeader
-        title="Credit Cards"
-        description="What you owe on each card, plus purchases, payments, refunds and credits."
+        title="Credit cards"
+        description="What you owe on each card, plus purchases, payments, refunds and credits"
         action={
           <div className="flex items-center gap-2">
             {creditCards.length > 0 && (
               <button
                 onClick={() => setShowAddCharge(true)}
-                className="inline-flex items-center gap-2 rounded-xl border border-border-subtle bg-bg-secondary px-4 py-2 text-sm font-medium text-text-primary transition hover:-translate-y-0.5 hover:border-accent-blue/40"
+                className="inline-flex items-center gap-2 rounded-xl border border-border-subtle bg-bg-secondary px-4 py-2 text-sm font-medium text-text-primary transition hover:border-accent-blue/40"
               >
-                <ShoppingCart className="h-4 w-4" /> Add Charge
+                <ShoppingCart className="h-4 w-4" /> Add charge
               </button>
             )}
             <button
               onClick={() => setShowAddCard(true)}
-              className="inline-flex items-center gap-2 rounded-xl bg-accent-purple px-4 py-2 text-sm font-medium text-white shadow-glow transition hover:-translate-y-0.5"
+              className="inline-flex items-center gap-2 rounded-xl bg-accent-purple px-4 py-2 text-sm font-medium text-white shadow-glow transition"
             >
-              <Plus className="h-4 w-4" /> Add Card
+              <Plus className="h-4 w-4" /> Add card
             </button>
           </div>
         }
@@ -778,13 +777,13 @@ export function CreditCardsContent() {
         <EmptyState
           icon={<CreditCardIcon className="h-6 w-6" />}
           title="No credit cards"
-          description="Add a credit card to start tracking charges and payments."
+          description="Add a credit card to start tracking charges and payments"
           action={
             <button
               onClick={() => setShowAddCard(true)}
-              className="rounded-xl bg-accent-purple px-4 py-2 text-sm font-medium text-white shadow-glow transition hover:-translate-y-0.5"
+              className="rounded-xl bg-accent-purple px-4 py-2 text-sm font-medium text-white shadow-glow transition"
             >
-              Add Card
+              Add card
             </button>
           }
         />
@@ -849,7 +848,7 @@ export function CreditCardsContent() {
 
                 <div className="mt-4">
                   <div className="flex items-baseline justify-between">
-                    <p className="text-2xl font-bold text-text-primary">
+                    <p className="text-2xl font-semibold text-text-primary">
                       {showBalances
                         ? formatMoney(bal, card.currency)
                         : HIDDEN_BALANCE}
@@ -864,7 +863,7 @@ export function CreditCardsContent() {
                     <div className="mt-2">
                       <div className="h-1.5 w-full rounded-full bg-bg-elevated">
                         <div
-                          className={`h-1.5 rounded-full transition-all ${
+                          className={`h-1.5 rounded-full transition-colors ${
                             isHighUtil ? "bg-red-500" : colorClasses.bar
                           }`}
                           style={{
@@ -955,7 +954,7 @@ export function CreditCardsContent() {
         <section className="mt-8">
           <h2 className="mb-3 flex items-center gap-2 text-base font-semibold text-text-primary">
             <ShoppingCart className="h-4 w-4 text-accent-purple" />
-            Recent Charges
+            Recent charges
           </h2>
           <div className="mb-3 flex flex-wrap items-center gap-3">
             <Filter className="h-4 w-4 text-text-secondary" />
@@ -1139,7 +1138,7 @@ export function CreditCardsContent() {
         <section>
           <h2 className="mb-3 flex items-center gap-2 text-base font-semibold text-text-primary">
             <DollarSign className="h-4 w-4 text-emerald-400" />
-            Payment History
+            Payment history
           </h2>
           <div className="mb-3 flex flex-wrap items-center gap-3">
             <Filter className="h-4 w-4 text-text-secondary" />
@@ -1284,13 +1283,13 @@ export function CreditCardsContent() {
       )}
 
       {/* Add Card Modal */}
-      <TransactionEditDialog open={!!editingChargeId} title="Edit Charge" saving={saving} onClose={() => setEditingChargeId(null)} onSave={async () => {if (editingChargeId) await handleSaveEditCharge(editingChargeId);}}>
+      <TransactionEditDialog open={!!editingChargeId} title="Edit charge" saving={saving} onClose={() => setEditingChargeId(null)} onSave={async () => {if (editingChargeId) await handleSaveEditCharge(editingChargeId);}}>
         <div className="grid gap-5 sm:grid-cols-2"><EditField label="Date"><input aria-label="Date" type="date" required value={editChargeDate} onChange={event => setEditChargeDate(event.target.value)} /></EditField><EditField label={`Amount (${creditCards.find(card => card.id === creditCardCharges.find(charge => charge.id === editingChargeId)?.card_id)?.currency || baseCurrency})`}><input aria-label="Amount" type="number" required min="0.01" step="0.01" value={editChargeAmount} onChange={event => setEditChargeAmount(event.target.value)} /></EditField><EditField label="Category"><select aria-label="Category" value={editChargeCategory} onChange={event => setEditChargeCategory(event.target.value)}>{!chargeCategories.includes(editChargeCategory) && <option value={editChargeCategory}>{editChargeCategory}</option>}{chargeCategories.map(value => <option key={value} value={value}>{value}</option>)}</select></EditField><EditField label="Card"><div className="rounded-xl bg-bg-elevated px-3 py-3 text-sm text-text-primary">{creditCards.find(card => card.id === creditCardCharges.find(charge => charge.id === editingChargeId)?.card_id)?.name || "Credit card"}</div></EditField></div>
         <EditField label="Merchant"><MerchantInput value={editChargeMerchant} onChange={setEditChargeMerchant} records={merchantHistory} /></EditField>
         <EditField label="Notes"><textarea aria-label="Notes" rows={2} placeholder="Add a note…" value={editChargeNotes} onChange={event => setEditChargeNotes(event.target.value)} /></EditField>
         {transactions.some(tx => tx.linked_charge_id === editingChargeId || tx.id === creditCardCharges.find(charge => charge.id === editingChargeId)?.linked_transaction_id) && <section className="transaction-editor-options"><h3 className="text-sm font-semibold text-text-primary">Spending preferences</h3><ExpenseShare percent={editSharePercent} onPercentChange={setEditSharePercent} sharedWith={editSharedWith} onSharedWithChange={setEditSharedWith} amount={Number(editChargeAmount)} currency={creditCards.find(card => card.id === creditCardCharges.find(charge => charge.id === editingChargeId)?.card_id)?.currency || baseCurrency} excluded={editChargeExcluded} /><MonthlyExclusion checked={editChargeExcluded} onChange={setEditChargeExcluded} /><EditField label="Link to goal"><select aria-label="Link to goal" value={editChargeGoalId} onChange={event => setEditChargeGoalId(event.target.value)}><option value="">No goal</option>{goals.map(goal => <option key={goal.id} value={goal.id}>{goal.name}</option>)}</select></EditField></section>}
       </TransactionEditDialog>
-      <TransactionEditDialog open={!!editingPayId} title="Edit Payment" saving={saving} onClose={()=>setEditingPayId(null)} onSave={async()=>{if(editingPayId) await handleSavePaymentEdit(editingPayId);}}>
+      <TransactionEditDialog open={!!editingPayId} title="Edit payment" saving={saving} onClose={()=>setEditingPayId(null)} onSave={async()=>{if(editingPayId) await handleSavePaymentEdit(editingPayId);}}>
 <div className="grid gap-5 sm:grid-cols-2">
 <EditField label="Date"><input aria-label="Date" required type="date" value={editPayDate} onChange={event=>setEditPayDate(event.target.value)} /></EditField>
 <EditField label="Amount"><input aria-label="Amount" required type="number" min="0.01" step="0.01" value={editPayAmount} onChange={event=>setEditPayAmount(event.target.value)} /></EditField>
@@ -1300,7 +1299,7 @@ export function CreditCardsContent() {
       <Modal
         open={showAddCard}
         onClose={() => setShowAddCard(false)}
-        title="Add Credit Card"
+        title="Add credit card"
       >
         <form onSubmit={handleAddCard} className="space-y-4">
           <div>
@@ -1380,7 +1379,7 @@ export function CreditCardsContent() {
             <button
               type="submit"
               disabled={saving}
-              className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-accent-purple px-4 py-2.5 text-sm font-medium text-white shadow-glow transition hover:-translate-y-0.5 disabled:opacity-60"
+              className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-accent-purple px-4 py-2.5 text-sm font-medium text-white shadow-glow transition disabled:opacity-60"
             >
               {saving && <Loader2 className="h-4 w-4 animate-spin" />}
               Create
@@ -1393,7 +1392,7 @@ export function CreditCardsContent() {
       <Modal
         open={editCard !== null}
         onClose={() => setEditCard(null)}
-        title="Edit Credit Card"
+        title="Edit credit card"
       >
         <form onSubmit={handleEditCard} className="space-y-4">
           <div>
@@ -1474,7 +1473,7 @@ export function CreditCardsContent() {
                   type="button"
                   onClick={() => setEditCardColor(c.slug)}
                   aria-label={c.slug}
-                  className={`h-7 w-7 rounded-full ${c.swatch} transition hover:scale-110 ${editCardColor === c.slug ? "ring-2 ring-accent-purple ring-offset-2 ring-offset-bg-secondary" : ""}`}
+                  className={`h-7 w-7 rounded-full ${c.swatch} transition ${editCardColor === c.slug ? "ring-2 ring-accent-purple ring-offset-2 ring-offset-bg-secondary" : ""}`}
                 />
               ))}
             </div>
@@ -1499,10 +1498,10 @@ export function CreditCardsContent() {
             <button
               type="submit"
               disabled={saving}
-              className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-accent-purple px-4 py-2.5 text-sm font-medium text-white shadow-glow transition hover:-translate-y-0.5 disabled:opacity-60"
+              className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-accent-purple px-4 py-2.5 text-sm font-medium text-white shadow-glow transition disabled:opacity-60"
             >
               {saving && <Loader2 className="h-4 w-4 animate-spin" />}
-              Save Changes
+              Save changes
             </button>
           </div>
         </form>
@@ -1512,7 +1511,7 @@ export function CreditCardsContent() {
       <Modal
         open={showAddCharge}
         onClose={() => setShowAddCharge(false)}
-        title="Add Charge"
+        title="Add charge"
       >
         <form onSubmit={handleAddCharge} className="space-y-4">
           <div className="grid gap-4 sm:grid-cols-2">
@@ -1623,10 +1622,10 @@ export function CreditCardsContent() {
             <button
               type="submit"
               disabled={saving || creditCards.length === 0}
-              className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-accent-purple px-4 py-2.5 text-sm font-medium text-white shadow-glow transition hover:-translate-y-0.5 disabled:opacity-60"
+              className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-accent-purple px-4 py-2.5 text-sm font-medium text-white shadow-glow transition disabled:opacity-60"
             >
               {saving && <Loader2 className="h-4 w-4 animate-spin" />}
-              Add Charge
+              Add charge
             </button>
           </div>
         </form>
@@ -1636,7 +1635,7 @@ export function CreditCardsContent() {
       <Modal
         open={showPay}
         onClose={() => setShowPay(false)}
-        title={paySource === "credit" ? "Credit Card Credit / Refund" : "Pay Credit Card"}
+        title={paySource === "credit" ? "Credit Card Credit / Refund" : "Pay credit card"}
       >
         <form onSubmit={handlePay} className="space-y-4">
           {(() => {
@@ -1649,7 +1648,7 @@ export function CreditCardsContent() {
                     <span className="text-sm text-text-secondary">
                       {card?.name || "Card"}
                     </span>
-                    <span className="text-lg font-bold text-text-primary">
+                    <span className="text-lg font-semibold text-text-primary">
                       {showBalances
                         ? formatMoney(bal, card?.currency ?? baseCurrency)
                         : HIDDEN_BALANCE}
@@ -1674,7 +1673,7 @@ export function CreditCardsContent() {
 
                 <div>
                   <label className="mb-2 block text-xs font-medium text-text-secondary">
-                    Pay From
+                    Pay from
                   </label>
                   <div className="flex gap-2 mb-2">
                     <button
@@ -1748,7 +1747,7 @@ export function CreditCardsContent() {
                           : "border-border-subtle text-text-secondary hover:border-accent-blue/40"
                       }`}
                     >
-                      Full Balance
+                      Full balance
                     </button>
                     {(() => {
                       const pc = creditCards.find((c) => c.id === payCardId);
@@ -1781,7 +1780,7 @@ export function CreditCardsContent() {
                           : "border-border-subtle text-text-secondary hover:border-accent-blue/40"
                       }`}
                     >
-                      Custom Amount
+                      Custom amount
                     </button>
                   </div>
                   {payMode === "custom" && (
@@ -1814,7 +1813,7 @@ export function CreditCardsContent() {
             <button
               type="submit"
               disabled={saving}
-              className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-emerald-500 px-4 py-2.5 text-sm font-medium text-white shadow-glow transition hover:-translate-y-0.5 disabled:opacity-60"
+              className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-emerald-500 px-4 py-2.5 text-sm font-medium text-white shadow-glow transition disabled:opacity-60"
             >
               {saving && <Loader2 className="h-4 w-4 animate-spin" />}
               {paySource === "credit" ? "Save credit / refund" : "Pay"}
@@ -1824,7 +1823,7 @@ export function CreditCardsContent() {
       </Modal>
 
       {/* CC Balance Correction Modal */}
-      <Modal open={showCCCorrection} onClose={() => setShowCCCorrection(false)} title="Correct Card Balance">
+      <Modal open={showCCCorrection} onClose={() => setShowCCCorrection(false)} title="Correct card balance">
         <form onSubmit={handleCCCorrection} className="space-y-4">
           {(() => {
             const card = creditCards.find((c) => c.id === ccCorrectionCardId);
@@ -1837,7 +1836,7 @@ export function CreditCardsContent() {
                 <div className="rounded-xl border border-border-subtle bg-bg-elevated p-4">
                   <div className="flex items-center justify-between">
                     <span className="text-sm text-text-secondary">{card.name}</span>
-                    <span className="text-lg font-bold text-text-primary">{showBalances ? formatMoney(current, card.currency) : HIDDEN_BALANCE}</span>
+                    <span className="text-lg font-semibold text-text-primary">{showBalances ? formatMoney(current, card.currency) : HIDDEN_BALANCE}</span>
                   </div>
                   <p className="mt-1 text-xs text-text-secondary">Current computed balance</p>
                 </div>
@@ -1864,7 +1863,7 @@ export function CreditCardsContent() {
           })()}
           <div className="flex gap-3 pt-2">
             <button type="button" onClick={() => setShowCCCorrection(false)} className="flex-1 rounded-xl border border-border-subtle px-4 py-2.5 text-sm text-text-primary transition hover:bg-bg-elevated">Cancel</button>
-            <button type="submit" disabled={saving} className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-accent-purple px-4 py-2.5 text-sm font-medium text-white shadow-glow transition hover:-translate-y-0.5 disabled:opacity-60">
+            <button type="submit" disabled={saving} className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-accent-purple px-4 py-2.5 text-sm font-medium text-white shadow-glow transition disabled:opacity-60">
               {saving && <Loader2 className="h-4 w-4 animate-spin" />}
               Correct
             </button>

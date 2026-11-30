@@ -13,6 +13,8 @@ import {
   nowEST,
   todayEST,
   PhoneCollapse,
+  Skeleton,
+  PageSkeleton,
 } from "./components/money-ui";
 import {
   DollarSign,
@@ -169,14 +171,20 @@ export function DashboardContent({
   );
   const symbolsQuery = useMemo(() => uniqueSymbols.join(","), [uniqueSymbols]);
 
+  // Which symbol set the current quotes belong to: price-based figures wait for it
+  // instead of rendering a partial value that changes a second later.
+  const [quotesFor, setQuotesFor] = useState<string | null>(null);
   const fetchQuotes = useCallback(async () => {
     if (!symbolsQuery) return;
     try {
       const quotesRes = await fetch(`/api/stocks?symbols=${symbolsQuery}`);
       const data = await quotesRes.json();
       if (data.results) setStockQuotes(data.results);
-    } catch { /* silent */ }
+    } catch { /* silent */ } finally {
+      setQuotesFor(symbolsQuery);
+    }
   }, [symbolsQuery]);
+  const pricesPending = !!symbolsQuery && quotesFor !== symbolsQuery;
 
   useEffect(() => {
     fetchQuotes();
@@ -428,9 +436,7 @@ export function DashboardContent({
 
   if (loading || !fxReady) {
     return (
-      <div className="flex min-h-[60vh] items-center justify-center">
-        <Loader2 className="h-8 w-8 animate-spin text-accent-purple" />
-      </div>
+      <PageSkeleton />
     );
   }
 
@@ -496,13 +502,9 @@ export function DashboardContent({
       ? monthSavingsRate - previousMonthSavingsRate
       : null;
 
-  const displayName = settings?.display_name?.trim() || "there";
-
-  const currentHour = today.getHours();
-  const greeting = currentHour < 12 ? "Good morning" : currentHour < 18 ? "Good afternoon" : "Good evening";
   const todayLabel = today.toLocaleDateString("en-US", {
     weekday: "long",
-    month: "short",
+    month: "long",
     day: "numeric",
   });
   const rentReminderDays = Math.min(30, Math.max(0, settings?.rent_reminder_days ?? 7));
@@ -551,27 +553,18 @@ export function DashboardContent({
   const greetingTheme =
     greetingMode === "over_budget"
       ? {
-          card: "border-[color:color-mix(in_srgb,var(--status-negative)_25%,transparent)] bg-[var(--card-bg)] shadow-card",
-          wash: "bg-[linear-gradient(90deg,var(--status-negative-soft),transparent)]",
-          glowA: "hidden",
-          glowB: "hidden",
+          card: "border-border-subtle bg-[var(--card-bg)] shadow-card",
           accent: "text-[var(--status-negative)]",
           chip: "border-[color:color-mix(in_srgb,var(--status-negative)_30%,transparent)] bg-[var(--status-negative-soft)] text-[var(--status-negative)]",
         }
       : greetingMode === "bills_due"
         ? {
-            card: "border-[color:color-mix(in_srgb,var(--status-warning)_25%,transparent)] bg-[var(--card-bg)] shadow-card",
-            wash: "bg-[linear-gradient(90deg,var(--status-warning-soft),transparent)]",
-            glowA: "hidden",
-            glowB: "hidden",
+            card: "border-border-subtle bg-[var(--card-bg)] shadow-card",
             accent: "text-[var(--status-warning)]",
             chip: "border-[color:color-mix(in_srgb,var(--status-warning)_30%,transparent)] bg-[var(--status-warning-soft)] text-[var(--status-warning)]",
           }
         : {
             card: "border-border-subtle bg-[var(--card-bg)] shadow-card",
-            wash: "bg-gradient-to-r from-accent-purple/[0.07] to-transparent dark:from-accent-purple/[0.08]",
-            glowA: "hidden",
-            glowB: "hidden",
             accent: "text-accent-blue",
             chip: "border-accent-blue/35 bg-accent-blue/10 text-text-primary dark:bg-accent-blue/18 dark:text-blue-100",
           };
@@ -631,11 +624,11 @@ export function DashboardContent({
   if (accounts.length === 0) {
     return (
       <>
-        <PageHeader title="Overview" description="Add your first account to see where your money is." />
+        <PageHeader title="Overview" description="Add your first account to see where your money is" />
         <EmptyState
           icon={<Wallet className="h-6 w-6" />}
           title="Welcome to your Finance Dashboard"
-          description="Add your first account to start tracking balances, spending, and the things you’re saving for."
+          description="Add your first account to start tracking balances, spending, and the things you’re saving for"
           action={
             <Link href={`${appBase}/accounts` as any} className="money-primary-action inline-flex rounded-full px-5 py-3 text-sm font-semibold">Set up an account</Link>
           }
@@ -648,29 +641,26 @@ export function DashboardContent({
     <>
       <PageHeader
         title="Overview"
-        description="What you can spend, how your money is changing, and what needs you."
+        description="What you can spend, how your money is changing, and what needs you"
         action={demoMode ? <TakeTourButton /> : undefined}
       />
 
-      <section data-tour="greeting" className={`relative mb-7 overflow-hidden rounded-[2rem] border ${greetingTheme.card}`}>
-        <div className={`pointer-events-none absolute inset-0 ${greetingTheme.wash}`} />
+      <section data-tour="greeting" className={`relative mb-7 overflow-hidden rounded-[20px] border ${greetingTheme.card}`}>
         <div className="money-hero relative p-6 sm:p-8 lg:p-8">
           <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
             <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-text-secondary">{todayLabel}</p>
-                <span className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-semibold ${greetingTheme.chip}`}>
+              {/* The title names the day; the AI note below keeps the personal tone. */}
+              <div className="flex flex-wrap items-center gap-3">
+                <p className="text-2xl font-semibold tracking-[-0.03em] text-text-primary sm:text-3xl">{todayLabel}</p>
+                <span className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium ${greetingTheme.chip}`}>
                   <span className="h-1.5 w-1.5 rounded-full bg-current" />
                   {greetingMode === "stable" ? "On track" : greetingMode === "bills_due" ? "Payment due" : "Needs attention"}
                 </span>
               </div>
-              <p className="mt-4 text-2xl font-semibold tracking-[-0.04em] text-text-primary sm:text-3xl">
-                {greeting}, <span className={greetingTheme.accent}>{displayName}</span>.
-              </p>
               <p className="mt-2 max-w-2xl text-sm leading-6 text-text-secondary">
               {aiGreetingLoading ? (
                 <span className="inline-flex items-center gap-1.5 text-text-secondary/60">
-                  <Loader2 className="h-3 w-3 animate-spin" /> Thinking...
+                  <Loader2 className="h-3 w-3 animate-spin" /> Thinking…
                 </span>
               ) : (
                 aiGreeting ?? fallbackToneLine()
@@ -686,18 +676,18 @@ export function DashboardContent({
           </div>
 
           <div data-tour="summary-stats" className="mt-8 grid gap-4 lg:grid-cols-[minmax(0,1.45fr)_minmax(260px,0.55fr)]">
-            <div className="flex min-h-[250px] flex-col justify-between rounded-[1.75rem] border border-border-subtle bg-bg-elevated p-6 text-text-primary sm:p-8">
+            <div className="flex min-h-[250px] flex-col justify-between rounded-[16px] border border-border-subtle bg-bg-elevated p-6 text-text-primary sm:p-8">
               <div>
-                <p className="text-xs font-semibold uppercase tracking-[0.14em] text-text-secondary">Total net worth</p>
+                <p className="text-xs font-semibold text-text-secondary">Total net worth</p>
                 <p className="mt-4 break-words text-4xl font-semibold leading-none tracking-[-0.065em] tabular-nums sm:text-5xl lg:text-6xl">
-                  {portfolioPricesMissing && showBalances ? "≈ " : ""}{m(netWorthBase)}
+                  {pricesPending ? <Skeleton className="h-12 w-64 max-w-full sm:h-14" /> : <>{portfolioPricesMissing && showBalances ? "≈ " : ""}{m(netWorthBase)}</>}
                 </p>
-                {portfolioPricesMissing && (
+                {!pricesPending && portfolioPricesMissing && (
                   <p className="mt-3 text-xs money-status-warning">Excludes {investments.missingSymbols.join(", ")} until a price is available.</p>
                 )}
               </div>
               <div className="mt-10 flex flex-wrap items-center gap-3 text-xs font-semibold">
-                <Link href={`${appBase}/reports` as any} className="rounded-full border border-border-subtle bg-[var(--card-bg)] px-4 py-2 text-text-primary transition hover:-translate-y-0.5">
+                <Link href={`${appBase}/reports` as any} className="rounded-full border border-border-subtle bg-[var(--card-bg)] px-4 py-2 text-text-primary transition">
                   View reports
                 </Link>
                 <span className="text-text-secondary">Cash + investments − credit cards</span>
@@ -705,9 +695,9 @@ export function DashboardContent({
             </div>
 
             <div className="money-hero-accounts grid grid-cols-2 gap-3 lg:grid-cols-1">
-              <Link href={`${appBase}/accounts` as any} className="money-interactive-surface flex min-h-[116px] items-center justify-between rounded-[1.5rem] bg-bg-elevated p-5">
+              <Link href={`${appBase}/accounts` as any} className="money-interactive-surface flex min-h-[116px] items-center justify-between rounded-[16px] bg-bg-elevated p-5">
                 <div>
-                  <p className="text-xs font-semibold uppercase tracking-[0.1em] text-text-secondary">Available to spend</p>
+                  <p className="text-xs font-semibold text-text-secondary">Available to spend</p>
                   <p className="mt-2 text-2xl font-semibold tracking-[-0.04em] text-text-primary tabular-nums">{m(spendableBase)}</p>
                   {showBalances && Math.abs(spendableBase - cashTotalBase) >= 0.01 && (
                     <p className="mt-1 text-[11px] text-text-secondary tabular-nums">Posted {formatMoney(cashTotalBase, baseCurrency)}</p>
@@ -715,10 +705,10 @@ export function DashboardContent({
                 </div>
                 <span className="flex h-11 w-11 items-center justify-center rounded-full bg-[var(--card-bg)] text-accent-purple"><Wallet className="h-5 w-5" /></span>
               </Link>
-              <Link href={`${appBase}/stocks` as any} className="money-interactive-surface flex min-h-[116px] items-center justify-between rounded-[1.5rem] bg-bg-elevated p-5">
+              <Link href={`${appBase}/stocks` as any} className="money-interactive-surface flex min-h-[116px] items-center justify-between rounded-[16px] bg-bg-elevated p-5">
                 <div>
-                  <p className="text-xs font-semibold uppercase tracking-[0.1em] text-text-secondary">Investments</p>
-                  <p className="mt-2 text-2xl font-semibold tracking-[-0.04em] text-text-primary tabular-nums">{portfolioPricesMissing ? "Awaiting prices" : m(portfolioMarketValueBase)}</p>
+                  <p className="text-xs font-semibold text-text-secondary">Investments</p>
+                  <p className="mt-2 text-2xl font-semibold tracking-[-0.04em] text-text-primary tabular-nums">{pricesPending ? <Skeleton className="mt-1 h-7 w-32" /> : portfolioPricesMissing ? "Awaiting prices" : m(portfolioMarketValueBase)}</p>
                   <p className="mt-1 text-[11px] text-text-secondary">Market value + uninvested cash</p>
                 </div>
                 <span className="flex h-11 w-11 items-center justify-center rounded-full bg-[var(--card-bg)] text-accent-purple"><TrendingUp className="h-5 w-5" /></span>
@@ -726,21 +716,21 @@ export function DashboardContent({
             </div>
           </div>
 
-          <div className="money-month-summary mt-4 grid overflow-hidden rounded-[1.5rem] border border-border-subtle bg-[var(--card-bg)] sm:grid-cols-3">
+          <div className="money-month-summary mt-4 grid overflow-hidden rounded-[16px] border border-border-subtle bg-[var(--card-bg)] sm:grid-cols-3">
             <Link href={`${appBase}/income` as any} className="block p-5 transition hover:bg-bg-elevated sm:border-r sm:border-border-subtle">
-              <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.1em] text-text-secondary">
+              <div className="flex items-center gap-2 text-xs font-semibold text-text-secondary">
                 <span className="h-2 w-2 rounded-full bg-[var(--status-positive)]" /> Income this month
               </div>
               <p className="mt-2 text-xl font-semibold tracking-[-0.035em] text-text-primary">{m(monthIncomeBase)}</p>
             </Link>
             <Link href={`${appBase}/expenses` as any} className="block border-t border-border-subtle p-5 transition hover:bg-bg-elevated sm:border-r sm:border-t-0">
-              <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.1em] text-text-secondary">
+              <div className="flex items-center gap-2 text-xs font-semibold text-text-secondary">
                 <span className="h-2 w-2 rounded-full bg-[var(--status-negative)]" /> Spending this month
               </div>
               <p className="mt-2 text-xl font-semibold tracking-[-0.035em] text-text-primary">{m(monthExpensesBase)}</p>
             </Link>
             <Link href={`${appBase}/reports` as any} className="block border-t border-border-subtle p-5 transition hover:bg-bg-elevated sm:border-t-0">
-              <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.1em] text-text-secondary">
+              <div className="flex items-center gap-2 text-xs font-semibold text-text-secondary">
                 <span className="h-2 w-2 rounded-full bg-accent-purple" /> Saved this month
               </div>
               <div className="mt-2 flex items-baseline gap-2">
@@ -750,14 +740,14 @@ export function DashboardContent({
             </Link>
           </div>
 
-          {(inboxCount > 0 || portfolioPricesMissing) && (
+          {(inboxCount > 0 || (!pricesPending && portfolioPricesMissing)) && (
             <nav aria-label="Needs attention" className="mt-4 flex flex-wrap gap-2">
               {inboxCount > 0 && (
                 <Link href={`${appBase}/inbox` as any} className="inline-flex min-h-9 items-center gap-2 rounded-full bg-text-primary px-3.5 text-xs font-semibold text-bg-main">
                   <Inbox className="h-3.5 w-3.5" aria-hidden /> {inboxCount} to review in Inbox
                 </Link>
               )}
-              {portfolioPricesMissing && (
+              {!pricesPending && portfolioPricesMissing && (
                 <Link href={`${appBase}/stocks` as any} className="inline-flex min-h-9 items-center gap-2 rounded-full border border-border-subtle bg-[var(--card-bg)] px-3.5 text-xs font-semibold text-text-primary">
                   <AlertTriangle className="h-3.5 w-3.5 money-status-warning" aria-hidden /> Missing price: {investments.missingSymbols.join(", ")}
                 </Link>
@@ -781,7 +771,7 @@ export function DashboardContent({
       {/* Quick account balances */}
       <div className="mt-10">
         <div className="money-section-heading">
-          <h2 className="text-text-primary">Account Balances</h2>
+          <h2 className="text-text-primary">Account balances</h2>
           <Link href={`${appBase}/accounts` as any} className="text-xs font-semibold text-text-secondary transition hover:text-text-primary">Manage accounts →</Link>
         </div>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -874,7 +864,7 @@ export function DashboardContent({
           <div className="flex items-start justify-between">
             <div className="flex items-center gap-2">
               <span className="flex h-9 w-9 items-center justify-center rounded-full bg-bg-elevated text-accent-purple"><BarChart3 className="h-4 w-4" /></span>
-              <h3 className="text-sm font-semibold text-text-primary">AI Insights</h3>
+              <h3 className="text-sm font-semibold text-text-primary">AI insights</h3>
             </div>
             {(aiInsights || aiInsightsLoading) && (
               <button
@@ -900,9 +890,9 @@ export function DashboardContent({
                 <Loader2 className="h-3.5 w-3.5 animate-spin text-accent-purple/70" />
                 <span className="text-xs font-medium text-accent-purple/80">Loading insights…</span>
               </div>
-              <div className="h-3 w-[90%] animate-pulse rounded-full bg-accent-purple/20" />
-              <div className="h-3 w-[75%] animate-pulse rounded-full bg-accent-purple/20" />
-              <div className="h-3 w-[60%] animate-pulse rounded-full bg-accent-purple/20" />
+              <div className="h-3 w-[90%] animate-pulse rounded-full bg-bg-elevated" />
+              <div className="h-3 w-[75%] animate-pulse rounded-full bg-bg-elevated" />
+              <div className="h-3 w-[60%] animate-pulse rounded-full bg-bg-elevated" />
             </div>
           )}
         </div>
@@ -951,7 +941,7 @@ export function DashboardContent({
             <div className="flex items-center justify-between mb-3">
               <div className="flex items-center gap-2">
                 <Target className="h-4 w-4 text-text-secondary" />
-                <h2 className="text-lg font-semibold text-text-primary">Monthly Budget</h2>
+                <h2 className="text-lg font-semibold text-text-primary">Monthly budget</h2>
               </div>
               <span className="text-xs text-text-secondary">
                 {showBalances ? `${formatMoney(monthExpensesExRent, baseCurrency)} / ${formatMoney(budgetExRent, baseCurrency)}` : HIDDEN_BALANCE}
@@ -1011,7 +1001,7 @@ export function DashboardContent({
           <div className="money-section-heading">
             <div className="flex items-center gap-2">
               <Repeat className="h-4 w-4 text-accent-purple" />
-              <h2 className="text-lg font-semibold text-text-primary">Recurring Transactions</h2>
+              <h2 className="text-lg font-semibold text-text-primary">Recurring transactions</h2>
             </div>
             <span className="text-[10px] text-text-secondary">
               {recurringItems.filter(i => i.loggedThisPeriod).length}/{recurringItems.length} logged this period
@@ -1121,7 +1111,7 @@ export function DashboardContent({
         <PhoneCollapse title="Goals" summary={`${goals.length} active`}>
       <div className="mt-10">
         <div className="money-section-heading">
-          <h2 className="text-text-primary">Goal Progress</h2>
+          <h2 className="text-text-primary">Goal progress</h2>
           <Link href={`${appBase}/goals` as any} className="text-xs font-semibold text-text-secondary transition hover:text-text-primary">View goals →</Link>
         </div>
         <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
@@ -1166,7 +1156,7 @@ export function DashboardContent({
 
       {/* Portfolio summary */}
       {holdings.length > 0 && (
-        <PhoneCollapse title="Portfolio" summary={portfolioPricesMissing ? "Awaiting prices" : m(portfolioMarketValueBase)}>
+        <PhoneCollapse title="Portfolio" summary={pricesPending ? <Skeleton className="h-4 w-24" /> : portfolioPricesMissing ? "Awaiting prices" : m(portfolioMarketValueBase)}>
         <div className="mt-10">
           <div className="money-section-heading">
             <h2 className="text-text-primary">Portfolio</h2>
@@ -1179,13 +1169,13 @@ export function DashboardContent({
           </div>
           <div className="mb-5 grid gap-5 sm:grid-cols-3">
             <StatCard
-              title="Portfolio Value"
-              value={portfolioPricesMissing ? "Unavailable" : m(portfolioMarketValueBase)}
+              title="Portfolio value"
+              value={pricesPending ? <Skeleton className="h-7 w-32" /> : portfolioPricesMissing ? "Unavailable" : m(portfolioMarketValueBase)}
               icon={<BarChart3 className="h-5 w-5" />}
             />
             <StatCard
-              title="Total Gain/Loss"
-              value={portfolioPricesMissing ? "Unavailable" : showBalances ? `${portfolioGainBase >= 0 ? "+" : ""}${formatMoney(portfolioGainBase, baseCurrency)}` : HIDDEN_BALANCE}
+              title="Total gain/loss"
+              value={pricesPending ? <Skeleton className="h-7 w-32" /> : portfolioPricesMissing ? "Unavailable" : showBalances ? `${portfolioGainBase >= 0 ? "+" : ""}${formatMoney(portfolioGainBase, baseCurrency)}` : HIDDEN_BALANCE}
               subtitle={
                 !portfolioPricesMissing && showBalances && portfolioCostBase > 0
                   ? `${portfolioGainBase >= 0 ? "+" : ""}${((portfolioGainBase / portfolioCostBase) * 100).toFixed(1)}%`
@@ -1194,8 +1184,8 @@ export function DashboardContent({
               icon={portfolioGainBase >= 0 ? <TrendingUp className="h-5 w-5" /> : <TrendingDown className="h-5 w-5" />}
             />
             <StatCard
-              title="Today's Change"
-              value={portfolioPricesMissing ? "Unavailable" : showBalances ? `${portfolioDayChangeBase >= 0 ? "+" : ""}${formatMoney(portfolioDayChangeBase, baseCurrency)}` : HIDDEN_BALANCE}
+              title="Today's change"
+              value={pricesPending ? <Skeleton className="h-7 w-32" /> : portfolioPricesMissing ? "Unavailable" : showBalances ? `${portfolioDayChangeBase >= 0 ? "+" : ""}${formatMoney(portfolioDayChangeBase, baseCurrency)}` : HIDDEN_BALANCE}
               icon={<DollarSign className="h-5 w-5" />}
             />
           </div>
@@ -1250,15 +1240,15 @@ export function DashboardContent({
           </div>
           <div className="mt-5 grid overflow-hidden rounded-[1.25rem] border border-border-subtle sm:grid-cols-3">
             <div className="p-5 sm:border-r sm:border-border-subtle">
-              <p className="text-[10px] font-semibold uppercase tracking-[0.1em] text-text-secondary">Avg monthly income</p>
+              <p className="text-[10px] font-semibold text-text-secondary">Avg monthly income</p>
               <p className="mt-2 text-xl font-semibold tracking-[-0.035em] text-emerald-600 dark:text-emerald-300">{m(cashForecast.monthlyIncome)}</p>
             </div>
             <div className="border-t border-border-subtle p-5 sm:border-r sm:border-t-0">
-              <p className="text-[10px] font-semibold uppercase tracking-[0.1em] text-text-secondary">Avg monthly expenses</p>
+              <p className="text-[10px] font-semibold text-text-secondary">Avg monthly expenses</p>
               <p className="mt-2 text-xl font-semibold tracking-[-0.035em] text-[var(--status-negative)]">{m(cashForecast.monthlyExpenses)}</p>
             </div>
             <div className="border-t border-border-subtle p-5 sm:border-t-0">
-              <p className="text-[10px] font-semibold uppercase tracking-[0.1em] text-text-secondary">Monthly net</p>
+              <p className="text-[10px] font-semibold text-text-secondary">Monthly net</p>
               <p className={`mt-2 text-xl font-semibold tracking-[-0.035em] ${cashForecast.monthlyNet >= 0 ? "text-emerald-600 dark:text-emerald-300" : "text-red-500"}`}>
                 {m(cashForecast.monthlyNet)}
               </p>
@@ -1269,8 +1259,8 @@ export function DashboardContent({
               .filter((p) => p.label)
               .map((p) => (
                 <div key={p.label} className="money-row px-4 py-3">
-                  <p className="text-[10px] font-medium uppercase tracking-wider text-text-secondary">{p.label}</p>
-                  <p className={`text-sm font-bold ${p.balance >= 0 ? "text-text-primary" : "text-red-400"}`}>
+                  <p className="text-[10px] font-medium r text-text-secondary">{p.label}</p>
+                  <p className={`text-sm font-semibold ${p.balance >= 0 ? "text-text-primary" : "text-red-400"}`}>
                     {m(p.balance)}
                   </p>
                   <p className="text-[10px] text-text-secondary">{p.date}</p>
@@ -1285,7 +1275,7 @@ export function DashboardContent({
         <summary>Explore charts &amp; trends<span className="ml-auto text-xs font-normal text-text-secondary">Your money over time</span></summary>
       {/* Charts */}
       <div className="money-section-heading mt-10">
-        <h2 className="flex items-center gap-2 text-text-primary"><BarChart3 className="h-4 w-4 text-accent-purple" /> Charts &amp; Trends</h2>
+        <h2 className="flex items-center gap-2 text-text-primary"><BarChart3 className="h-4 w-4 text-accent-purple" /> Charts &amp; trends</h2>
         <Link href={`${appBase}/reports` as any} className="text-xs font-semibold text-text-secondary transition hover:text-text-primary">Open reports →</Link>
       </div>
       <div className="grid gap-6 lg:grid-cols-2">

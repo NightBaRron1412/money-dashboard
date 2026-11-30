@@ -11,7 +11,9 @@ import { effectOn, explainDifference } from "@/lib/money/reconcile";
 import { getCurrentAvailableBalance } from "@/lib/money/account-balances";
 import { useMoneyData } from "../hooks/use-money-data";
 import { useBalanceVisibility } from "../balance-visibility-provider";
-import { formatMoney, HIDDEN_BALANCE, PageHeader, todayEST } from "../components/money-ui";
+import { formatMoney, HIDDEN_BALANCE, PageHeader, todayEST,
+  PageSkeleton,
+} from "../components/money-ui";
 
 const REASONS = ["Bank fee", "Interest earned", "Unrecorded cash", "FX or rounding", "Opening balance fix", "Other"];
 
@@ -102,7 +104,7 @@ export function ReconcileContent() {
   };
 
   if (loading) {
-    return <div className="flex min-h-[60vh] items-center justify-center"><Loader2 className="h-6 w-6 animate-spin text-text-secondary" aria-label="Loading" /></div>;
+    return <PageSkeleton />;
   }
 
   const balanced = result && Math.round(result.difference * 100) === 0;
@@ -172,7 +174,7 @@ export function ReconcileContent() {
                     <Inbox className="mt-0.5 h-4 w-4 shrink-0 text-text-secondary" aria-hidden />
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-text-primary">Inbox draft: {d.merchant ?? d.source_label ?? d.source} · {d.occurred_on}</p>
-                      <p className="text-xs text-text-secondary">Matches the difference and isn&apos;t in the ledger yet. <Link className="text-accent-blue underline" href={`${base}/inbox` as never}>Review in Inbox</Link></p>
+                      <p className="text-xs text-text-secondary">Matches the difference and isn&apos;t in the ledger yet. <Link className="text-accent-blue underline" href={`${base}/inbox` as never}>Review in inbox</Link></p>
                     </div>
                   </li>
                 ))}

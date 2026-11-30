@@ -137,8 +137,8 @@ export function LoginForm() {
               <CircleDollarSign className="h-5 w-5" />
             </span>
             <div>
-              <p className="text-base font-semibold tracking-[-0.03em]">Money</p>
-              <p className="text-[10px] font-semibold uppercase tracking-[0.14em] opacity-55">Personal finance</p>
+              <p className="text-base font-semibold">Money</p>
+              <p className="text-[10px] font-semibold opacity-55">Personal finance</p>
             </div>
           </div>
           <div className="relative z-10">
@@ -171,7 +171,7 @@ export function LoginForm() {
               {Array.from({ length: PIN_LENGTH }).map((_, i) => (
                 <div
                   key={i}
-                  className={`h-3 w-3 rounded-full border transition-all duration-200 ${
+                  className={`h-3 w-3 rounded-full border transition-colors duration-200 ${
                     i < currentPin.length
                       ? "scale-110 border-accent-purple bg-accent-purple"
                       : "border-border-subtle bg-bg-elevated"
@@ -197,7 +197,7 @@ export function LoginForm() {
                   onClick={() => handleDigit(String(n))}
                   disabled={loading}
                   aria-label={`Enter ${n}`}
-                  className="flex h-14 items-center justify-center rounded-2xl border border-border-subtle bg-[var(--card-bg)] text-lg font-semibold text-text-primary transition hover:-translate-y-0.5 hover:bg-bg-elevated active:scale-95 disabled:opacity-50"
+                  className="flex h-14 items-center justify-center rounded-2xl border border-border-subtle bg-[var(--card-bg)] text-lg font-semibold text-text-primary transition hover:bg-bg-elevated active:scale-95 disabled:opacity-50"
                 >
                   {n}
                 </button>
@@ -207,7 +207,7 @@ export function LoginForm() {
                 onClick={() => handleDigit("0")}
                 disabled={loading}
                 aria-label="Enter 0"
-                className="flex h-14 items-center justify-center rounded-2xl border border-border-subtle bg-[var(--card-bg)] text-lg font-semibold text-text-primary transition hover:-translate-y-0.5 hover:bg-bg-elevated active:scale-95 disabled:opacity-50"
+                className="flex h-14 items-center justify-center rounded-2xl border border-border-subtle bg-[var(--card-bg)] text-lg font-semibold text-text-primary transition hover:bg-bg-elevated active:scale-95 disabled:opacity-50"
               >
                 0
               </button>
@@ -215,7 +215,7 @@ export function LoginForm() {
                 onClick={handleDelete}
                 disabled={loading}
                 aria-label="Delete last digit"
-                className="flex h-14 items-center justify-center rounded-2xl border border-border-subtle bg-[var(--card-bg)] text-text-secondary transition hover:-translate-y-0.5 hover:bg-bg-elevated hover:text-text-primary active:scale-95 disabled:opacity-50"
+                className="flex h-14 items-center justify-center rounded-2xl border border-border-subtle bg-[var(--card-bg)] text-text-secondary transition hover:bg-bg-elevated hover:text-text-primary active:scale-95 disabled:opacity-50"
               >
                 <Delete className="h-5 w-5" />
               </button>

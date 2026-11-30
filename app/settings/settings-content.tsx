@@ -2,7 +2,9 @@
 
 import { useState, useEffect } from "react";
 import { useMoneyData } from "../hooks/use-money-data";
-import { PageHeader, formatMoney, HIDDEN_BALANCE } from "../components/money-ui";
+import { PageHeader, formatMoney, HIDDEN_BALANCE,
+  PageSkeleton,
+} from "../components/money-ui";
 import {
   Loader2,
   Save,
@@ -187,9 +189,7 @@ export function SettingsContent() {
 
   if (loading) {
     return (
-      <div className="flex min-h-[60vh] items-center justify-center">
-        <Loader2 className="h-8 w-8 animate-spin text-accent-purple" />
-      </div>
+      <PageSkeleton />
     );
   }
 
@@ -197,12 +197,12 @@ export function SettingsContent() {
     <>
       <PageHeader
         title="Settings"
-        description="Currency, categories, reminders, budget and notifications."
+        description="Currency, categories, reminders, budget and notifications"
         action={
           <button
             onClick={handleSave}
             disabled={saving}
-            className="inline-flex items-center gap-2 rounded-xl bg-accent-purple px-4 py-2 text-sm font-medium text-white shadow-glow transition hover:-translate-y-0.5 disabled:opacity-60"
+            className="inline-flex items-center gap-2 rounded-xl bg-accent-purple px-4 py-2 text-sm font-medium text-white shadow-glow transition disabled:opacity-60"
            aria-label="Save" title="Save">
             {saving ? (
               <Loader2 className="h-4 w-4 animate-spin" />
@@ -211,12 +211,12 @@ export function SettingsContent() {
             ) : (
               <Save className="h-4 w-4" />
             )}
-            {saved ? "Saved!" : "Save Changes"}
+            {saved ? "Saved" : "Save changes"}
           </button>
         }
       />
 
-      <nav aria-label="Settings sections" className="money-settings-nav"><a href="#settings-currency" onClick={() => { const target = document.getElementById("settings-currency"); if (target instanceof HTMLDetailsElement) target.open = true; }}>Currency</a><a href="#settings-personalization" onClick={() => { const target = document.getElementById("settings-personalization"); if (target instanceof HTMLDetailsElement) target.open = true; }}>AI Greeting Preferences</a><a href="#settings-expense-categories" onClick={() => { const target = document.getElementById("settings-expense-categories"); if (target instanceof HTMLDetailsElement) target.open = true; }}>Expense Categories</a><a href="#settings-reminders" onClick={() => { const target = document.getElementById("settings-reminders"); if (target instanceof HTMLDetailsElement) target.open = true; }}>Reminder Timing</a><a href="#settings-budget" onClick={() => { const target = document.getElementById("settings-budget"); if (target instanceof HTMLDetailsElement) target.open = true; }}>Budget & Paycheck</a></nav>
+      <nav aria-label="Settings sections" className="money-settings-nav"><a href="#settings-currency" onClick={() => { const target = document.getElementById("settings-currency"); if (target instanceof HTMLDetailsElement) target.open = true; }}>Currency</a><a href="#settings-personalization" onClick={() => { const target = document.getElementById("settings-personalization"); if (target instanceof HTMLDetailsElement) target.open = true; }}>AI greeting preferences</a><a href="#settings-expense-categories" onClick={() => { const target = document.getElementById("settings-expense-categories"); if (target instanceof HTMLDetailsElement) target.open = true; }}>Expense categories</a><a href="#settings-reminders" onClick={() => { const target = document.getElementById("settings-reminders"); if (target instanceof HTMLDetailsElement) target.open = true; }}>Reminder timing</a><a href="#settings-budget" onClick={() => { const target = document.getElementById("settings-budget"); if (target instanceof HTMLDetailsElement) target.open = true; }}>Budget & paycheck</a></nav>
       <div className="space-y-8">
         {/* Currency */}
         <details id="settings-currency" className="money-settings-group rounded-2xl border border-border-subtle bg-bg-secondary p-6" open><summary><h2 className="text-base font-semibold text-text-primary">Currency</h2></summary>
@@ -242,7 +242,7 @@ export function SettingsContent() {
         </details>
 
         {/* Greeting Preferences */}
-        <details id="settings-personalization" className="money-settings-group rounded-2xl border border-border-subtle bg-bg-secondary p-6"><summary><h2 className="text-base font-semibold text-text-primary">AI Greeting Preferences</h2></summary>
+        <details id="settings-personalization" className="money-settings-group rounded-2xl border border-border-subtle bg-bg-secondary p-6"><summary><h2 className="text-base font-semibold text-text-primary">AI greeting preferences</h2></summary>
           <div className="space-y-4">
             <div>
               <label className="mb-1 block text-xs font-medium text-text-secondary" htmlFor="settings-field-2">
@@ -298,7 +298,7 @@ export function SettingsContent() {
         </details>
 
         {/* Expense Categories */}
-        <details id="settings-expense-categories" className="money-settings-group rounded-2xl border border-border-subtle bg-bg-secondary p-6"><summary><h2 className="text-base font-semibold text-text-primary">Expense Categories</h2></summary>
+        <details id="settings-expense-categories" className="money-settings-group rounded-2xl border border-border-subtle bg-bg-secondary p-6"><summary><h2 className="text-base font-semibold text-text-primary">Expense categories</h2></summary>
           <div className="space-y-3">
             <div className="flex flex-wrap gap-2">
               {expenseCategories.map((categoryName) => (
@@ -352,7 +352,7 @@ export function SettingsContent() {
         </details>
 
         {/* Subscription Categories */}
-        <details className="money-settings-group rounded-2xl border border-border-subtle bg-bg-secondary p-6"><summary><h2 className="text-base font-semibold text-text-primary">Subscription Categories</h2></summary>
+        <details className="money-settings-group rounded-2xl border border-border-subtle bg-bg-secondary p-6"><summary><h2 className="text-base font-semibold text-text-primary">Subscription categories</h2></summary>
           <div className="space-y-3">
             <div className="flex flex-wrap gap-2">
               {subscriptionCategories.map((categoryName) => (
@@ -408,7 +408,7 @@ export function SettingsContent() {
         <BackgroundNotificationSettings />
 
         {/* Reminder Timing */}
-        <details id="settings-reminders" className="money-settings-group rounded-2xl border border-border-subtle bg-bg-secondary p-6"><summary><h2 className="text-base font-semibold text-text-primary">Reminder Timing</h2></summary>
+        <details id="settings-reminders" className="money-settings-group rounded-2xl border border-border-subtle bg-bg-secondary p-6"><summary><h2 className="text-base font-semibold text-text-primary">Reminder timing</h2></summary>
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
               <label className="mb-1 block text-xs font-medium text-text-secondary" htmlFor="settings-field-4">
@@ -446,7 +446,7 @@ export function SettingsContent() {
         </details>
 
         {/* Rent Settings */}
-        <details className="money-settings-group rounded-2xl border border-border-subtle bg-bg-secondary p-6"><summary><h2 className="text-base font-semibold text-text-primary">Rent Settings</h2></summary>
+        <details className="money-settings-group rounded-2xl border border-border-subtle bg-bg-secondary p-6"><summary><h2 className="text-base font-semibold text-text-primary">Rent settings</h2></summary>
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
               <label className="mb-1 block text-xs font-medium text-text-secondary" htmlFor="settings-field-6">
@@ -476,7 +476,7 @@ export function SettingsContent() {
         </details>
 
         {/* Budget Settings */}
-        <details id="settings-budget" className="money-settings-group rounded-2xl border border-border-subtle bg-bg-secondary p-6"><summary><h2 className="text-base font-semibold text-text-primary">Budget & Paycheck</h2></summary>
+        <details id="settings-budget" className="money-settings-group rounded-2xl border border-border-subtle bg-bg-secondary p-6"><summary><h2 className="text-base font-semibold text-text-primary">Budget & paycheck</h2></summary>
           <div className="grid gap-4 sm:grid-cols-3">
             <div>
               <label className="mb-1 block text-xs font-medium text-text-secondary" htmlFor="settings-field-8">
@@ -520,7 +520,7 @@ export function SettingsContent() {
         </details>
 
         {/* Dismissed Recurring Charges */}
-        <details className="money-settings-group rounded-2xl border border-border-subtle bg-bg-secondary p-6"><summary><h2 className="text-base font-semibold text-text-primary">Dismissed Recurring Charges</h2></summary>
+        <details className="money-settings-group rounded-2xl border border-border-subtle bg-bg-secondary p-6"><summary><h2 className="text-base font-semibold text-text-primary">Dismissed recurring charges</h2></summary>
           <p className="mb-4 text-[11px] text-text-secondary">
             Merchants you dismiss from detected subscriptions won&apos;t appear again. Restore them here to re-enable detection.
           </p>
@@ -687,7 +687,7 @@ export function SettingsContent() {
                         <span className="font-medium text-text-secondary">
                           Total
                         </span>
-                        <span className="font-bold text-text-primary">
+                        <span className="font-semibold text-text-primary">
                           {m(
                             Object.entries(alloc).reduce(
                               (s, [k, v]) => k === "__goals__" ? s : s + (Number(v) || 0),
@@ -710,7 +710,7 @@ export function SettingsContent() {
             <div className="w-full max-w-md rounded-2xl border border-border-subtle bg-bg-secondary p-6 shadow-xl">
               <div className="mb-4 flex items-center justify-between">
                 <h3 className="text-base font-semibold text-text-primary">
-                  {editingPlanId ? "Edit Plan" : "New Allocation Plan"}
+                  {editingPlanId ? "Edit plan" : "New allocation plan"}
                 </h3>
                 <button
                   onClick={() => setShowPlanModal(false)}
@@ -782,7 +782,7 @@ export function SettingsContent() {
                   </div>
                   <p className="mt-2 text-right text-xs text-text-secondary">
                     Total:{" "}
-                    <span className="font-bold text-text-primary">
+                    <span className="font-semibold text-text-primary">
                       {formatMoney(
                         Object.values(planAllocations).reduce(
                           (s, v) => s + (parseFloat(v) || 0),
@@ -870,12 +870,12 @@ export function SettingsContent() {
                     }
                   }}
                   disabled={planSaving}
-                  className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-accent-purple px-4 py-2.5 text-sm font-medium text-white shadow-glow transition hover:-translate-y-0.5 disabled:opacity-60"
+                  className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-accent-purple px-4 py-2.5 text-sm font-medium text-white shadow-glow transition disabled:opacity-60"
                 >
                   {planSaving && (
                     <Loader2 className="h-4 w-4 animate-spin" />
                   )}
-                  {editingPlanId ? "Update Plan" : "Create Plan"}
+                  {editingPlanId ? "Update plan" : "Create plan"}
                 </button>
               </div>
             </div>
@@ -886,7 +886,7 @@ export function SettingsContent() {
         <ChangePinSection />
 
         {/* Danger Zone */}
-        <details className="money-settings-group rounded-2xl border border-red-500/20 bg-red-500/5 p-6"><summary><h2 className="text-base font-semibold text-text-primary">Danger Zone</h2></summary>
+        <details className="money-settings-group rounded-2xl border border-red-500/20 bg-red-500/5 p-6"><summary><h2 className="text-base font-semibold text-text-primary">Danger zone</h2></summary>
           <p className="mb-4 text-xs text-text-secondary">
             Reset all dashboard data. This will delete all accounts,
             transactions, goals, and settings. Seed data will be recreated on
@@ -1071,7 +1071,7 @@ function ChangePinSection() {
       <button
         onClick={handleChangePin}
         disabled={saving}
-        className="mt-4 inline-flex items-center gap-2 rounded-xl bg-accent-purple px-4 py-2 text-sm font-medium text-white shadow-glow transition hover:-translate-y-0.5 disabled:opacity-60"
+        className="mt-4 inline-flex items-center gap-2 rounded-xl bg-accent-purple px-4 py-2 text-sm font-medium text-white shadow-glow transition disabled:opacity-60"
       >
         {saving ? (
           <Loader2 className="h-4 w-4 animate-spin" />

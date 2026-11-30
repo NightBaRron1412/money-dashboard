@@ -110,13 +110,13 @@ test("Add opens from anywhere with N and lands in the right form", async ({ page
   const sheet = page.getByRole("dialog", { name: "Add" });
   await sheet.getByRole("button", { name: /Expense/ }).click();
   await expect(page).toHaveURL(/\/demo\/expenses$/);
-  await expect(page.getByRole("dialog", { name: "Add Expense" })).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "Add expense" })).toBeVisible();
   await page.keyboard.press("Escape");
   // Already on the page: opens without navigating.
   await page.getByRole("button", { name: "Add a transaction" }).click();
   await page.getByRole("dialog", { name: "Add" }).getByRole("button", { name: /Transfer/ }).click();
   await expect(page).toHaveURL(/\/demo\/accounts$/);
-  await expect(page.getByRole("dialog", { name: "Transfer Between Accounts" })).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "Transfer between accounts" })).toBeVisible();
 });
 
 test("a month chosen in Expenses carries to Reports, and a category leads back to its expenses", async ({ page, isMobile }) => {

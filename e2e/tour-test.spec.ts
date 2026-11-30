@@ -15,7 +15,7 @@ test("tour steps through all pages", async ({ page }, testInfo) => {
   await expect(cardTitle()).toContainText("Welcome");
   console.log("✓ Welcome");
 
-  const dashSteps = ["Navigation", "Privacy", "AI Greeting", "Financial Summary", "AI Insights", "Charts", "Voice"];
+  const dashSteps = ["Navigation", "Privacy", "AI greeting", "Financial summary", "AI insights", "Charts", "Voice"];
   for (const t of dashSteps) {
     await nextBtn().click();
     await expect(cardTitle()).toContainText(t, { timeout: 5000 });
@@ -25,9 +25,9 @@ test("tour steps through all pages", async ({ page }, testInfo) => {
   const pages = [
     { url: "income", title: "Income" },
     { url: "expenses", title: "Expense" },
-    { url: "credit-cards", title: "Credit Cards" },
+    { url: "credit-cards", title: "Credit cards" },
     { url: "stocks", title: "Stock" },
-    { url: "goals", title: "Savings Goals" },
+    { url: "goals", title: "Savings goals" },
     { url: "subscriptions", title: "Subscriptions" },
     { url: "reports", title: "Reports" },
     { url: "chat", title: "AI Assistant" },

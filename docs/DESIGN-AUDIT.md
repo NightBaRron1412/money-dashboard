@@ -44,6 +44,9 @@ Covers every route in the demo workspace (the same components the signed-in app 
 | 32 | Phone ledger rows took 4 lines each | Expenses, Income, Accounts, Cards | Two lines: merchant + amount, then date · category · account with actions; lists about 25% shorter |
 | 33 | Logo blank on phones (duplicate SVG gradient ids with the hidden sidebar copy) | Toolbar | Unique ids per instance |
 
+| 34 | Unslop pass ([unslop](https://github.com/heydamir/unslop) by Damir Sokolovsky, CC BY 4.0): uppercase tracked labels, coloured button glow, hover lifts and `transition-all`, gradient washes, greeting headline, bold headings, 28px card radii, icons in stat cards, Title Case labels, trailing periods, emoji and "!" | All screens | Sentence case, neutral shadows, colour-only hover, one easing, neutral hero with the date as title, 20/16/12px radii, number-only stat cards |
+| 35 | Spinner instead of page structure; totals changed a moment after appearing (stale cached FX replaced by live rates; Goals rendered at 1:1; net worth before quotes) | All data screens | Page-shaped skeletons; fresh FX used as-is, otherwise wait for live rates; price-based figures hold a skeleton until quotes arrive |
+
 ## Navigation
 
 Inbox joins Overview at the top of the sidebar and takes a phone tab. Investments moves to More on phone. Inbox is also reachable from the command palette, the overview attention row, Reconcile and Subscriptions.

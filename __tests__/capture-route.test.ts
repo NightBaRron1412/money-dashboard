@@ -31,7 +31,7 @@ vi.mock("@/lib/supabase-server", () => ({
 
 const TOKEN = "t".repeat(32);
 const post = async (body: unknown, auth?: string) => {
-  const { POST } = await import("@/app/api/capture/route");
+  const { POST } = await import("../app/api/capture/route");
   return POST(new Request("https://x.test/api/capture", {
     method: "POST",
     headers: { "content-type": "application/json", ...(auth ? { authorization: auth } : {}) },

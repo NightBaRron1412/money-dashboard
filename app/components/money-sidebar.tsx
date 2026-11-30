@@ -49,7 +49,7 @@ const navSections = [
       { href: "/income", label: "Income", icon: Wallet },
       { href: "/expenses", label: "Expenses", icon: ArrowDownUp },
       { href: "/accounts", label: "Accounts", icon: PiggyBank },
-      { href: "/credit-cards", label: "Credit Cards", icon: CreditCard },
+      { href: "/credit-cards", label: "Credit cards", icon: CreditCard },
       { href: "/subscriptions", label: "Subscriptions", icon: Receipt },
     ],
   },
@@ -104,12 +104,12 @@ export function MoneySidebar({
   const mobileOverflowItems = [
     { href: remapHref("/stocks"), label: "Investments", icon: TrendingUp },
     { href: remapHref("/income"), label: "Income", icon: Wallet },
-    { href: remapHref("/credit-cards"), label: "Credit Cards", icon: CreditCard },
+    { href: remapHref("/credit-cards"), label: "Credit cards", icon: CreditCard },
     { href: remapHref("/goals"), label: "Goals", icon: Target },
     { href: remapHref("/subscriptions"), label: "Subscriptions", icon: Receipt },
     { href: remapHref("/reports"), label: "Reports", icon: BarChart3 },
     { href: remapHref("/reconcile"), label: "Reconcile", icon: Scale },
-    { href: remapHref("/chat"), label: "AI Chat", icon: MessageSquare },
+    { href: remapHref("/chat"), label: "AI chat", icon: MessageSquare },
     { href: remapHref("/settings"), label: "Settings", icon: Settings },
   ];
 
@@ -237,7 +237,7 @@ export function MoneySidebar({
                   className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm text-text-secondary transition hover:bg-bg-elevated hover:text-text-primary"
                 >
                   {isDark ? <Sun className="h-5 w-5 flex-shrink-0" /> : <Moon className="h-5 w-5 flex-shrink-0" />}
-                  <span>{isDark ? "Light Mode" : "Dark Mode"}</span>
+                  <span>{isDark ? "Light mode" : "Dark mode"}</span>
                 </button>
                 <button
                   type="button"
@@ -248,7 +248,7 @@ export function MoneySidebar({
                   className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm text-text-secondary transition hover:bg-bg-elevated hover:text-text-primary"
                 >
                   {showBalances ? <EyeOff className="h-5 w-5 flex-shrink-0" /> : <Eye className="h-5 w-5 flex-shrink-0" />}
-                  <span>{showBalances ? "Hide Balances" : "Show Balances"}</span>
+                  <span>{showBalances ? "Hide balances" : "Show balances"}</span>
                 </button>
                 {demoMode ? (
                   <Link
@@ -257,7 +257,7 @@ export function MoneySidebar({
                     className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm text-text-secondary transition hover:bg-bg-elevated hover:text-text-primary"
                   >
                     <LogOut className="h-5 w-5 flex-shrink-0" />
-                    <span>Exit Demo</span>
+                    <span>Exit demo</span>
                   </Link>
                 ) : (
                   <button
@@ -269,7 +269,7 @@ export function MoneySidebar({
                     className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm text-red-400 transition hover:bg-red-500/10"
                   >
                     <LogOut className="h-5 w-5 flex-shrink-0" />
-                    <span>Sign Out</span>
+                    <span>Sign out</span>
                   </button>
                 )}
               </div>
@@ -279,7 +279,7 @@ export function MoneySidebar({
       <aside
         data-tour="sidebar"
         className={cn(
-          "fixed inset-y-0 left-0 z-40 hidden h-screen shrink-0 flex-col border-r border-border-subtle bg-[var(--sidebar-bg)] backdrop-blur-xl transition-all duration-200 md:flex",
+          "fixed inset-y-0 left-0 z-40 hidden h-screen shrink-0 flex-col border-r border-border-subtle bg-[var(--sidebar-bg)] backdrop-blur-xl transition-colors duration-200 md:flex",
           collapsed ? "w-20" : "w-64"
         )}
       >
@@ -292,7 +292,7 @@ export function MoneySidebar({
             <BrandMark className="h-10 w-10 flex-shrink-0 rounded-[11px] shadow-sm ring-1 ring-black/5 dark:ring-white/15" />
             {!collapsed && (
               <span className="min-w-0">
-                <span className="block text-base font-semibold tracking-[-0.03em] text-text-primary">Money</span>
+                <span className="block text-base font-semibold text-text-primary">Money</span>
                 <span className="block text-[11px] font-medium text-text-secondary">Personal finance</span>
               </span>
             )}
@@ -314,7 +314,7 @@ export function MoneySidebar({
           {mappedNavSections.map((section) => (
             <div key={section.label} className="space-y-1">
               {!collapsed && (
-                <p className="px-3 pb-1 text-[9px] font-semibold uppercase tracking-[0.14em] text-text-secondary/70">
+                <p className="px-3 pb-1 text-[9px] font-semibold text-text-secondary/70">
                   {section.label}
                 </p>
               )}
@@ -354,7 +354,7 @@ export function MoneySidebar({
               "flex w-full items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium text-text-secondary transition hover:bg-bg-elevated hover:text-text-primary",
               collapsed && "justify-center px-0"
             )}
-            title={collapsed ? "Toggle Theme" : undefined}
+            title={collapsed ? "Toggle theme" : undefined}
           >
             <Sun className="hidden h-4 w-4 flex-shrink-0 dark:block" />
             <Moon className="h-4 w-4 flex-shrink-0 dark:hidden" />
@@ -367,7 +367,7 @@ export function MoneySidebar({
               "flex w-full items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium text-text-secondary transition hover:bg-bg-elevated hover:text-text-primary",
               collapsed && "justify-center px-0"
             )}
-            title={collapsed ? (showBalances ? "Hide Balances" : "Show Balances") : undefined}
+            title={collapsed ? (showBalances ? "Hide balances" : "Show balances") : undefined}
           >
             {showBalances ? (
               <Eye className="h-4 w-4 flex-shrink-0" />
@@ -375,7 +375,7 @@ export function MoneySidebar({
               <EyeOff className="h-4 w-4 flex-shrink-0" />
             )}
             {!collapsed && (
-              <span>{showBalances ? "Hide Balances" : "Show Balances"}</span>
+              <span>{showBalances ? "Hide balances" : "Show balances"}</span>
             )}
           </button>
           <Link
@@ -384,10 +384,10 @@ export function MoneySidebar({
               "flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium text-text-secondary transition hover:bg-bg-elevated hover:text-text-primary",
               collapsed && "justify-center px-0"
             )}
-            title={collapsed ? "Back to Site" : undefined}
+            title={collapsed ? "Back to site" : undefined}
           >
             <Home className="h-4 w-4 flex-shrink-0" />
-            {!collapsed && <span>Back to Site</span>}
+            {!collapsed && <span>Back to site</span>}
           </Link>
           {demoMode ? (
             <Link
@@ -396,10 +396,10 @@ export function MoneySidebar({
                 "flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium text-text-secondary transition hover:bg-bg-elevated hover:text-text-primary",
                 collapsed && "justify-center px-0"
               )}
-              title={collapsed ? "Exit Demo" : undefined}
+              title={collapsed ? "Exit demo" : undefined}
             >
               <LogOut className="h-4 w-4 flex-shrink-0" />
-              {!collapsed && <span>Exit Demo</span>}
+              {!collapsed && <span>Exit demo</span>}
             </Link>
           ) : (
             <button
@@ -408,10 +408,10 @@ export function MoneySidebar({
                 "flex w-full items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium text-text-secondary transition hover:bg-red-500/10 hover:text-red-400",
                 collapsed && "justify-center px-0"
               )}
-              title={collapsed ? "Sign Out" : undefined}
+              title={collapsed ? "Sign out" : undefined}
             >
               <LogOut className="h-4 w-4 flex-shrink-0" />
-              {!collapsed && <span>Sign Out</span>}
+              {!collapsed && <span>Sign out</span>}
             </button>
           )}
         </div>

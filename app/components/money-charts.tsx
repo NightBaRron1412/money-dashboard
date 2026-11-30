@@ -79,7 +79,7 @@ export function NetWorthChart({ baseCurrency, netWorthSnapshots }: ChartsProps) 
   if (data.length === 0) return <EmptyChart label="Collecting snapshots — check back tomorrow" />;
 
   return (
-    <ChartCard title="Net Worth Over Time">
+    <ChartCard title="Net worth over time">
       <ResponsiveContainer width="100%" height={280}>
         <LineChart data={data}>
           <CartesianGrid strokeDasharray="2 8" stroke={CHART_GRID_COLOR} vertical={false} />
@@ -101,7 +101,7 @@ export function NetWorthChart({ baseCurrency, netWorthSnapshots }: ChartsProps) 
             itemStyle={{ color: CHART_TOOLTIP_TEXT }}
             labelStyle={{ color: CHART_TOOLTIP_LABEL }}
             cursor={{ fill: CHART_CURSOR }}
-            formatter={(value) => [showBalances ? formatMoney(Number(value ?? 0), baseCurrency) : HIDDEN, "Net Worth"]}
+            formatter={(value) => [showBalances ? formatMoney(Number(value ?? 0), baseCurrency) : HIDDEN, "Net worth"]}
           />
           <Line
             type="monotone"
@@ -145,7 +145,7 @@ export function ExpensesByCategoryChart({
   if (data.length === 0) return <EmptyChart label="No expenses yet" />;
 
   return (
-    <ChartCard title="Expenses by Category">
+    <ChartCard title="Expenses by category">
       <ResponsiveContainer width="100%" height={280}>
         <PieChart>
           <Pie
@@ -227,7 +227,7 @@ export function IncomeVsExpensesChart({
   if (data.length === 0) return <EmptyChart label="No data yet" />;
 
   return (
-    <ChartCard title="Income vs Expenses">
+    <ChartCard title="Income vs expenses">
       <ResponsiveContainer width="100%" height={280}>
         <BarChart data={data}>
           <CartesianGrid strokeDasharray="2 8" stroke={CHART_GRID_COLOR} vertical={false} />
@@ -282,7 +282,7 @@ export function GoalProgressChart({ goals, baseCurrency }: GoalChartProps) {
   if (data.length === 0) return <EmptyChart label="No goals with targets" />;
 
   return (
-    <ChartCard title="Goal Progress">
+    <ChartCard title="Goal progress">
       <ResponsiveContainer width="100%" height={280}>
         <BarChart data={data} layout="vertical">
           <CartesianGrid strokeDasharray="2 8" stroke={CHART_GRID_COLOR} vertical={false} />
@@ -330,7 +330,7 @@ function ChartCard({
 }) {
   return (
     <div className="money-surface p-6 sm:p-7">
-      <h3 className="mb-6 text-base font-semibold tracking-[-0.025em] text-text-primary">{title}</h3>
+      <h3 className="mb-6 text-base font-semibold text-text-primary">{title}</h3>
       {children}
     </div>
   );

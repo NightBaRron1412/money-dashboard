@@ -370,7 +370,7 @@ export function VoiceTransaction({ accounts, creditCards, settings, refresh, dem
                 <div key={i} className="w-[3px] rounded-full bg-white/90" style={{ height: "4px" }} />
               ))}
             </div>
-            <span className="text-xs font-mono font-bold text-white ml-0.5">
+            <span className="text-xs font-mono font-semibold text-white ml-0.5">
               {formatDuration(duration)}
             </span>
           </div>
@@ -412,7 +412,7 @@ export function VoiceTransaction({ accounts, creditCards, settings, refresh, dem
             aria-label={recorderState === "recording" ? "Stop recording" : "Record a transaction"}
             disabled={sending || recorderState === "requesting" || recorderState === "processing"}
             className={cn(
-              "money-tool-button flex h-11 w-11 items-center justify-center transition-all duration-200",
+              "money-tool-button flex h-11 w-11 items-center justify-center transition-colors duration-200",
               recorderState === "recording"
                 ? "scale-110 bg-[#405fcb] text-white hover:opacity-90"
                 : sending || recorderState === "requesting"
@@ -433,13 +433,13 @@ export function VoiceTransaction({ accounts, creditCards, settings, refresh, dem
       </div>
 
       {/* Confirmation dialog */}
-      <Modal open={!!parsed} onClose={resetForm} title="Confirm Transaction">
+      <Modal open={!!parsed} onClose={resetForm} title="Confirm transaction">
         {parsed && (
           <div className="space-y-4">
             {/* Transcript */}
             <div className="rounded-xl bg-bg-elevated px-3 py-2.5">
               <p className="text-xs text-text-secondary mb-1">What I heard:</p>
-              <p className="text-sm text-text-primary italic" dir="auto">&ldquo;{parsed.transcript}&rdquo;</p>
+              <p className="text-sm text-text-primary" dir="auto">&ldquo;{parsed.transcript}&rdquo;</p>
               {parsed.confidence < 0.6 && (
                 <div className="mt-2 flex items-center gap-1.5 text-xs text-yellow-500">
                   <AlertTriangle className="h-3.5 w-3.5" />
@@ -612,7 +612,7 @@ export function VoiceTransaction({ accounts, creditCards, settings, refresh, dem
                     <option key={a.id} value={a.id}>{a.name} ({a.currency})</option>
                   ))}
                   {txType === "expense" && creditCards.length > 0 && (
-                    <optgroup label="Credit Cards">
+                    <optgroup label="Credit cards">
                       {creditCards.map((c) => (
                         <option key={c.id} value={`cc:${c.id}`}>{c.name} ({c.currency})</option>
                       ))}

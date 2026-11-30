@@ -14,6 +14,7 @@ import {
   HIDDEN_BALANCE,
   EmptyState,
   nowEST,
+  PageSkeleton,
 } from "../components/money-ui";
 import {
   BarChart3,
@@ -204,16 +205,14 @@ export function ReportsContent() {
         selectedMonth.slice(0, 4)
       : view === "year"
         ? selectedYear
-        : "All Time";
+        : "All time";
 
   /* ---------------------------------------------------------------- */
   /*  Render                                                          */
   /* ---------------------------------------------------------------- */
   if (loading || !fxReady) {
     return (
-      <div className="flex min-h-[60vh] items-center justify-center">
-        <Loader2 className="h-8 w-8 animate-spin text-accent-purple" />
-      </div>
+      <PageSkeleton />
     );
   }
 
@@ -224,7 +223,7 @@ export function ReportsContent() {
         <EmptyState
           icon={<BarChart3 className="h-6 w-6" />}
           title="No data yet"
-          description="Add some transactions to see your financial reports."
+          description="Add some transactions to see your financial reports"
         />
       </>
     );
@@ -250,7 +249,7 @@ export function ReportsContent() {
                       : "text-text-secondary hover:text-text-primary"
                   }`}
                 >
-                  {v === "month" ? "Monthly" : v === "year" ? "Yearly" : "All Time"}
+                  {v === "month" ? "Monthly" : v === "year" ? "Yearly" : "All time"}
                 </button>
               ))}
             </div>
@@ -305,12 +304,12 @@ export function ReportsContent() {
           icon={<Calendar className="h-5 w-5" />}
         />
         <StatCard
-          title="Net Savings"
+          title="Net savings"
           value={m(totalSavings)}
           icon={<PiggyBank className="h-5 w-5" />}
         />
         <StatCard
-          title="Savings Rate"
+          title="Savings rate"
           value={showBalances ? `${avgSavingsRate}%` : HIDDEN_BALANCE}
           icon={<TrendingUp className="h-5 w-5" />}
         />
@@ -320,7 +319,7 @@ export function ReportsContent() {
       {chartData.length > 0 && (
         <div className="mt-6 rounded-2xl border border-border-subtle bg-bg-secondary p-5">
           <h3 className="mb-4 text-sm font-semibold text-text-primary">
-            Income vs Expenses
+            Income vs expenses
           </h3>
           <ResponsiveContainer width="100%" height={300}>
             <BarChart data={chartData}>
@@ -373,7 +372,7 @@ export function ReportsContent() {
       {chartData.length > 1 && view !== "month" && (
         <div className="mt-6 rounded-2xl border border-border-subtle bg-bg-secondary p-5">
           <h3 className="mb-4 text-sm font-semibold text-text-primary">
-            Savings Rate Over Time
+            Savings rate over time
           </h3>
           <ResponsiveContainer width="100%" height={280}>
             <LineChart data={chartData}>
@@ -405,7 +404,7 @@ export function ReportsContent() {
                 stroke="var(--accent-purple)"
                 strokeWidth={2}
                 dot={{ fill: "var(--accent-purple)", r: 3 }}
-                name="Savings Rate"
+                name="Savings rate"
               />
             </LineChart>
           </ResponsiveContainer>
@@ -415,7 +414,7 @@ export function ReportsContent() {
       {/* Top spending categories */}
       <div className="mt-6 rounded-2xl border border-border-subtle bg-bg-secondary p-5">
         <h3 className="mb-4 text-sm font-semibold text-text-primary">
-          Top Spending Categories
+          Top spending categories
         </h3>
         {topCategories.length === 0 ? (
           <p className="text-sm text-text-secondary">No expenses in this period.</p>
@@ -437,7 +436,7 @@ export function ReportsContent() {
                   </div>
                   <div className="h-2 overflow-hidden rounded-full bg-bg-elevated">
                     <div
-                      className="h-full rounded-full bg-accent-purple transition-all duration-500"
+                      className="h-full rounded-full bg-accent-purple transition-colors duration-500"
                       style={{ width: `${pct}%` }}
                     />
                   </div>
