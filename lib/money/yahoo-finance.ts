@@ -13,6 +13,8 @@ export interface QuoteResult {
   currency: string;
   /** ISO time of the last trade the price reflects; absent for local cash symbols. */
   asOf?: string | null;
+  /** Where the price came from, shown next to it. */
+  source?: string;
 }
 
 /* ---------- Yahoo crumb/cookie cache ---------- */
@@ -66,6 +68,7 @@ function parseQuotes(quotes: any[], results: Record<string, QuoteResult>) {
       name: q.shortName ?? q.longName ?? sym,
       currency: q.currency ?? "USD",
       asOf: typeof q.regularMarketTime === "number" ? new Date(q.regularMarketTime * 1000).toISOString() : null,
+      source: "Yahoo Finance",
     };
   }
 }
@@ -80,6 +83,46 @@ const LOCAL_SYMBOLS: Record<string, QuoteResult> = {
 const ALIASES: Record<string, string> = {
   GOLD: "GC=F",
 };
+
+/**
+ * Egyptian Exchange prices. Yahoo stopped updating EGX ("XXX.CA") in July 2024, so these
+ * come from TradingView's public screener endpoint (15-minute delayed, no key).
+ * shortcut: undocumented endpoint, may change; on failure Yahoo's (stale) price is used.
+ */
+export async function fetchEgxQuotes(symbols: string[]): Promise<Record<string, QuoteResult>> {
+  const out: Record<string, QuoteResult> = {};
+  if (symbols.length === 0) return out;
+  try {
+    const res = await fetch("https://scanner.tradingview.com/egypt/scan", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        symbols: { tickers: symbols.map((s) => `EGX:${s.replace(/\.CA$/i, "")}`) },
+        columns: ["close", "change", "change_abs", "description", "currency"],
+      }),
+      signal: AbortSignal.timeout(YAHOO_TIMEOUT_MS),
+    });
+    if (!res.ok) return out;
+    const data = (await res.json()) as { data?: { s: string; d: [number, number, number, string, string] }[] };
+    for (const row of data.data ?? []) {
+      const [close, changePct, changeAbs, name, currency] = row.d;
+      if (!(typeof close === "number" && close > 0)) continue;
+      out[`${row.s.replace(/^EGX:/, "")}.CA`] = {
+        price: close,
+        previousClose: close - (changeAbs ?? 0),
+        change: changeAbs ?? 0,
+        changePercent: changePct ?? 0,
+        name: name ?? row.s,
+        currency: currency || "EGP",
+        asOf: null,
+        source: "TradingView, 15-min delayed",
+      };
+    }
+  } catch (err) {
+    console.error("EGX quote fetch error:", err);
+  }
+  return out;
+}
 
 /**
  * Fetch quotes for an array of ticker symbols directly from Yahoo Finance.
@@ -98,10 +141,13 @@ export async function fetchYahooQuotes(
     if (LOCAL_SYMBOLS[sym]) results[sym] = LOCAL_SYMBOLS[sym];
   }
 
+  // Egyptian listings first; anything TradingView misses falls through to Yahoo.
+  Object.assign(results, await fetchEgxQuotes(requested.filter((s) => s.endsWith(".CA"))));
+
   const tickers = [
     ...new Set(
       requested
-        .filter((s) => !LOCAL_SYMBOLS[s])
+        .filter((s) => !LOCAL_SYMBOLS[s] && !results[s])
         .map((s) => (ALIASES[s] ?? s).toUpperCase())
     ),
   ];

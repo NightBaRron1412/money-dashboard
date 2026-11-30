@@ -67,6 +67,7 @@ interface Quote {
   name: string;
   currency: string;
   asOf?: string | null;
+  source?: string;
 }
 
 const COLORS = [

@@ -87,3 +87,32 @@ describe("Egyptian debit alert format (sanitized)", () => {
     expect(d.uncertain).not.toContain("merchant");
   });
 });
+
+describe("receipt text from a screenshot (sanitized)", () => {
+  const receipt = [
+    "8:38 PURCHASE",
+    "STORE: 0042 SAMPLESHOP Example Mall",
+    "100 Main St Toronto, ON M1M 1M1",
+    "GST/HST# 123456789RT0001",
+    "PURCHASED ITEMS:",
+    "Winter jacket 1 $149.90H",
+    "Paper Bag 1 $0.25H",
+    "Subtotal $150.15",
+    "HST 13% $19.52",
+    "TOTAL $169.67",
+  ].join("\n");
+
+  it("takes the total, infers CAD from Canadian tax markers, and suggests the store", () => {
+    const d = parseCapture({ text: receipt }, TODAY);
+    expect(d).toMatchObject({ kind: "expense", amount: 169.67, currency: "CAD" });
+    expect(d.merchant).toMatch(/^SAMPLESHOP/);
+    expect(d.uncertain).toContain("merchant"); // a guess from the header, so it's flagged
+    expect(d.uncertain).not.toContain("amount");
+    expect(d.uncertain).not.toContain("currency");
+  });
+
+  it("never reads a quantity before a dollar sign as the amount", () => {
+    const d = parseCapture({ text: "Paper Bag 1 $0.25\nItem 2 $10.00" }, TODAY);
+    expect(d.amount).toBe(10);
+  });
+});

@@ -8,7 +8,7 @@ import { isCashSymbol, quoteCurrency } from "@/lib/money/net-worth";
 import { isQuoteStale, QUOTE_SOURCE } from "@/lib/money/quotes";
 import { formatMoney, HIDDEN_BALANCE } from "../components/money-ui";
 
-type Quote = { price: number; currency: string; asOf?: string | null };
+type Quote = { price: number; currency: string; asOf?: string | null; source?: string };
 
 function formatQuoteTime(iso: string) {
   return new Date(iso).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
@@ -45,6 +45,7 @@ export function BrokerageSummary({
           let cost = 0;
           let latest: string | null = null;
           let stale = false;
+          const sources = new Set<string>();
           const missing: string[] = [];
           for (const h of own) {
             if (isCashSymbol(h.symbol)) continue;
@@ -55,6 +56,7 @@ export function BrokerageSummary({
             }
             securities += h.shares * to(q.price, quoteCurrency(q.currency));
             cost += to(h.cost_basis, h.cost_currency);
+            sources.add(q.source ?? QUOTE_SOURCE);
             if (q.asOf && (!latest || q.asOf > latest)) latest = q.asOf;
             if (isQuoteStale(q.asOf)) stale = true;
           }
@@ -124,9 +126,9 @@ export function BrokerageSummary({
                 {stale || missing.length ? <AlertTriangle className="h-3.5 w-3.5 money-status-warning" aria-hidden /> : <Clock className="h-3.5 w-3.5" aria-hidden />}
                 {missing.length
                   ? `No price for ${missing.join(", ")}`
-                  : latest
-                    ? `${stale ? "Stale price · " : ""}${QUOTE_SOURCE}, last trade ${formatQuoteTime(latest)}`
-                    : "Cash only"}
+                  : sources.size === 0
+                    ? "Cash only"
+                    : `${stale ? "Stale price · " : ""}${[...sources].join(" + ")}${latest ? `, last trade ${formatQuoteTime(latest)}` : ""}`}
               </p>
             </article>
           );

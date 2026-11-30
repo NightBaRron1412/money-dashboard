@@ -45,7 +45,13 @@ const CURRENCY_TOKENS: [RegExp, CurrencyCode][] = [
 ];
 const CUR = String.raw`EGP|LE|L\.E\.?|E£|جنيه|ج\.م|CAD|C\$|CA\$|USD|US\$|\$`;
 const NUM = String.raw`\d{1,3}(?:[,٬]\d{3})+(?:\.\d{1,2})?|\d+(?:\.\d{1,2})?`;
-const AMOUNT_RE = new RegExp(String.raw`(?:(${CUR})\s?(${NUM}))|(?:(${NUM})\s?(${CUR}))`, "gi");
+// A currency after the number counts only for codes ("190 EGP"); "1 $" on a receipt is a quantity.
+const CUR_SUFFIX = String.raw`EGP|LE|L\.E\.?|جنيه|ج\.م|CAD|USD`;
+const AMOUNT_RE = new RegExp(String.raw`(?:(${CUR})\s?(${NUM}))|(?:(${NUM})\s?(${CUR_SUFFIX})\b)`, "gi");
+const TOTAL_CONTEXT = /((?<!sub ?)total|amount due|payment amount|balance due|amount paid|you paid|charged|transaction of|purchase of)\W{0,24}$/i;
+const RECEIPT_HINT = /\b(sub ?total|total|hst|gst|pst|qst|vat|items?|qty|cashier|receipt)\b/i;
+const CANADA_HINT = /\b(gst|hst|pst|qst|ontario|toronto|quebec|canada|vancouver|calgary)\b|,\s?(on|qc|bc|ab|mb|ns)\s+[a-z]\d[a-z]/i;
+const RECEIPT_STOPWORDS = new Set(["STORE", "RECEIPT", "PURCHASE", "RCHASE", "TOTAL", "SUBTOTAL", "SALE", "SALES", "ITEMS", "PURCHASED", "PAYMENT", "AMOUNT", "THANK", "YOU", "WELCOME", "CASHIER", "INVOICE", "ORDER", "DATE", "TIME", "TEL", "PHONE", "NET", "HST", "GST", "VISA", "DEBIT", "CREDIT"]);
 
 function currencyOf(token: string | undefined): CurrencyCode | null {
   if (!token) return null;
@@ -138,12 +144,19 @@ export function parseCapture(input: CaptureInput, today: string): CaptureDraftFi
       if (BALANCE_CONTEXT.test(before)) continue;
       found.push({ amount: toNumber(m[2] ?? m[3]), currency: m[1] ?? m[4], index: m.index ?? 0 });
     }
-    const pick = found.find((f) => f.amount > 0);
+    const receipt = source === "receipt" || source === "screenshot" || RECEIPT_HINT.test(text);
+    const positive = found.filter((f) => f.amount > 0);
+    // Receipts: the amount labelled as the total, else the largest. Alerts: the first.
+    const labelled = positive.filter((f) => TOTAL_CONTEXT.test(text.slice(Math.max(0, f.index - 40), f.index))).at(-1);
+    const pick = labelled ?? (receipt ? positive.reduce<typeof positive[number] | undefined>((a, f) => (!a || f.amount > a.amount ? f : a), undefined) : positive[0]);
     if (pick) {
       amount = pick.amount;
       currency ??= currencyOf(pick.currency);
-      if (pick.currency === "$" && !input.currency) uncertain.add("currency");
-      if (new Set(found.map((f) => f.amount)).size > 1) uncertain.add("amount");
+      if (currency === null && pick.currency === "$") {
+        currency = CANADA_HINT.test(text) ? "CAD" : null;
+        if (!currency) uncertain.add("currency");
+      }
+      if (!labelled && new Set(positive.map((f) => f.amount)).size > 1) uncertain.add("amount");
     }
   }
   if (amount === null) uncertain.add("amount");
@@ -156,6 +169,11 @@ export function parseCapture(input: CaptureInput, today: string): CaptureDraftFi
     const m = text.match(/(?:\b(?:at|from|to|merchant:?)\s+|@\s*)([A-Z0-9][\w&'*.\- ]{1,60}?)(?=\s+(?:on|for|with|using|via|ref|card|at)\b|[,.;\n]|\s+\d|$)/i);
     merchant = cleanMerchant(m?.[1]);
     if (merchant && /^(your|the|card|account)\b/i.test(merchant)) merchant = null;
+  }
+  if (!merchant && text && (source === "receipt" || source === "screenshot" || RECEIPT_HINT.test(text))) {
+    // Receipts name the store near the top: first capitalised word that isn't boilerplate.
+    const word = text.slice(0, 300).match(/\b[A-Z][A-Z&'.-]{2,}(?:[ \t][A-Z][A-Za-z&'.-]{2,})?\b/g)?.find((w) => !RECEIPT_STOPWORDS.has(w.split(/\s/)[0]));
+    if (word) { merchant = cleanMerchant(word); uncertain.add("merchant"); }
   }
   if (!merchant) uncertain.add("merchant");
 
