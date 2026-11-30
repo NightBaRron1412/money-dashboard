@@ -81,11 +81,12 @@ export async function POST(req: Request) {
     .eq("user_id", OWNER_ID)
     .eq("dedupe_hash", dedupe_hash)
     .maybeSingle();
-  if (existing && existing.status !== "dismissed") {
-    return NextResponse.json({ ok: true, duplicate: true, id: existing.id, summary: "Already in your inbox" });
+  if (existing && existing.status !== "dismissed" && existing.status !== "pending") {
+    return NextResponse.json({ ok: true, duplicate: true, id: existing.id, summary: "Already added from your inbox" });
   }
   if (existing) {
-    // Sent again after you dismissed it: bring it back as a fresh draft.
+    // Sent again while pending (re-read with the current rules) or after you dismissed it
+    // (bring it back). Edits in the inbox aren't stored until you confirm, so nothing is lost.
     const { error: reviveError } = await supabase
       .from("money_capture_drafts")
       .update({ ...draft, status: "pending", transaction_id: null, resolved_at: null, created_at: new Date().toISOString() })
