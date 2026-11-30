@@ -25,7 +25,7 @@ export function AmountField({ label = "Amount", value, onChange, currency, onCur
   const auto = useId();
   const inputId = id ?? `${auto}-amount`;
   return (
-    <div>
+    <div className="money-field-wide">
       <label className="money-label" htmlFor={inputId}>{label}</label>
       <div className={cn("money-amount", error && "money-amount-error", (flagAmount || flagCurrency) && !error && "money-amount-flag")}>
         <input
@@ -69,12 +69,13 @@ export function DateField({ label = "Date", value, onChange, id }: { label?: str
   const today = todayEST();
   const yesterday = shift(-1);
   return (
-    <div>
+    <div className="money-field-wide">
       <label className="money-label" htmlFor={inputId}>{label}</label>
-      <div className="flex items-center gap-1.5">
+      {/* The date box keeps room for a full date; on narrow screens it wraps below the chips. */}
+      <div className="flex flex-wrap items-center gap-1.5">
         <button type="button" onClick={() => onChange(today)} aria-pressed={value === today} className={cn("money-chip", value === today && "money-chip-on")}>Today</button>
         <button type="button" onClick={() => onChange(yesterday)} aria-pressed={value === yesterday} className={cn("money-chip", value === yesterday && "money-chip-on")}>Yesterday</button>
-        <input id={inputId} type="date" value={value} max={shift(366)} onChange={(e) => onChange(e.target.value)} className="money-input min-w-0 flex-1 py-1.5" />
+        <input id={inputId} type="date" value={value} max={shift(366)} onChange={(e) => onChange(e.target.value)} className="money-input min-w-[10.5rem] flex-1 py-1.5" />
       </div>
     </div>
   );

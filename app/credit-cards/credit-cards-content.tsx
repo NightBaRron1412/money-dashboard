@@ -1520,8 +1520,9 @@ export function CreditCardsContent() {
         title="Add charge"
       >
         <form onSubmit={handleAddCharge} className="space-y-4">
+          <AmountField id="credit-cards-field-11" value={chargeAmount} onChange={setChargeAmount} currency={(creditCards.find((c) => c.id === chargeCardId)?.currency ?? baseCurrency) as CurrencyCode} />
+          <DateField id="credit-cards-field-9" value={chargeDate} onChange={setChargeDate} />
           <div className="grid gap-4 sm:grid-cols-2">
-            <DateField id="credit-cards-field-9" value={chargeDate} onChange={setChargeDate} />
             <div>
               <label className="money-label" htmlFor="credit-cards-field-10">
                 Card
@@ -1539,9 +1540,6 @@ export function CreditCardsContent() {
                 ))}
               </select>
             </div>
-          </div>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <AmountField id="credit-cards-field-11" value={chargeAmount} onChange={setChargeAmount} currency={(creditCards.find((c) => c.id === chargeCardId)?.currency ?? baseCurrency) as CurrencyCode} />
             <div>
               <label className="money-label" htmlFor="credit-cards-field-12">
                 Category

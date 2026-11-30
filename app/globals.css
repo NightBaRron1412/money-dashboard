@@ -747,3 +747,11 @@ input[type="date"]::-webkit-calendar-picker-indicator {
 @media (max-width: 639px) { .money-form-dialog form > div.flex.gap-3:last-child { margin-left: -20px; margin-right: -20px; padding: 14px 20px max(20px, env(safe-area-inset-bottom)); } }
 .money-amount-flag { border-color: var(--status-warning); box-shadow: 0 0 0 1px var(--status-warning); }
 .money-amount-input:focus-visible, .money-amount-currency:focus-visible { outline: none !important; }
+/* Amount and date are full-row fields: inside any two-column form grid they take the whole row. */
+.grid > .money-field-wide { grid-column: 1 / -1; }
+/* Long account or card names in a picker must not widen a form grid past the dialog. */
+[role=dialog] .grid > * { min-width: 0; }
+[role=dialog] select { max-width: 100%; text-overflow: ellipsis; }
+/* No spinner arrows on money fields. */
+.money-amount-input::-webkit-outer-spin-button, .money-amount-input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.money-amount-input { -moz-appearance: textfield; appearance: textfield; }
