@@ -111,6 +111,12 @@ describe("receipt text from a screenshot (sanitized)", () => {
     expect(d.uncertain).not.toContain("currency");
   });
 
+  it("doesn't take a register code as the store name", () => {
+    const d = parseCapture({ text: "100 Main St CRU #Y002 Toronto, ON M1M 1M1\nGST/HST# 1\nTOTAL $20.00" }, TODAY);
+    expect(d.merchant).not.toBe("CRU");
+    expect(d).toMatchObject({ amount: 20, currency: "CAD" });
+  });
+
   it("never reads a quantity before a dollar sign as the amount", () => {
     const d = parseCapture({ text: "Paper Bag 1 $0.25\nItem 2 $10.00" }, TODAY);
     expect(d.amount).toBe(10);
