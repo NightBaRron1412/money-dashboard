@@ -546,7 +546,7 @@ export function ExpensesContent() {
 
       <div className="mb-5 grid gap-3 sm:grid-cols-2">
         <StatCard title="Total paid" value={m(totalExpensesBase)} subtitle={`${expenseTransactions.length} transactions`} />
-        <div className="money-stat rounded-2xl border border-border-subtle bg-[var(--card-bg)] px-5 py-4"><p className="text-sm text-text-secondary">Your spending</p><strong data-testid="personal-spending" className="mt-3 block text-2xl font-semibold tracking-tight">{m(expenseTransactions.reduce((sum, tx) => sum + convertCurrency(monthlyAmount(tx), tx.currency, baseCurrency, fx), 0))}</strong><p className="mt-2 text-xs text-text-secondary">After refunds, shared and excluded amounts</p></div>
+        <div className="money-surface money-stat p-5 sm:p-6"><p className="money-stat-label">Your spending</p><strong data-testid="personal-spending" className="money-stat-value block">{m(expenseTransactions.reduce((sum, tx) => sum + convertCurrency(monthlyAmount(tx), tx.currency, baseCurrency, fx), 0))}</strong><p className="mt-1.5 text-xs leading-snug text-text-secondary">After refunds, shared and excluded amounts</p></div>
       </div>
       {/* Category breakdown */}
       {categoryBreakdown.length > 0 && (

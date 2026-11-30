@@ -2,9 +2,9 @@
 
 import { cn } from "@/lib/utils";
 import type { CurrencyCode } from "@/lib/money/database.types";
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Dialog, DialogContent, DialogTitle } from "./ui/dialog";
-import { X } from "lucide-react";
+import { ChevronDown, X } from "lucide-react";
 
 /* ------------------------------------------------------------------ */
 /*  Stat Card                                                         */
@@ -236,4 +236,42 @@ export function getCategoryColorHex(category: string): string {
   const entry = CATEGORY_COLOR_MAP[category];
   if (entry) return entry.hex;
   return FALLBACK_COLORS[hashStr(category) % FALLBACK_COLORS.length].hex;
+}
+
+/* ------------------------------------------------------------------ */
+/*  Phone collapse: summary row on phones, full content on larger     */
+/* ------------------------------------------------------------------ */
+function useIsPhone() {
+  const [phone, setPhone] = useState(() => typeof window !== "undefined" && window.matchMedia("(max-width: 639px)").matches);
+  useEffect(() => {
+    const mq = window.matchMedia("(max-width: 639px)");
+    const on = () => setPhone(mq.matches);
+    mq.addEventListener("change", on);
+    return () => mq.removeEventListener("change", on);
+  }, []);
+  return phone;
+}
+
+/** Progressive disclosure for long pages: phones see a one-line summary that expands. */
+export function PhoneCollapse({ title, summary, children }: { title: string; summary?: ReactNode; children: ReactNode }) {
+  const phone = useIsPhone();
+  const [open, setOpen] = useState(false);
+  if (!phone) return <>{children}</>;
+  return (
+    <section className="mt-6">
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+        className="money-surface flex min-h-14 w-full items-center justify-between gap-3 px-4 py-3 text-left"
+      >
+        <span className="text-sm font-semibold text-text-primary">{title}</span>
+        <span className="flex items-center gap-2 text-sm tabular-nums text-text-secondary">
+          {summary}
+          <ChevronDown className={cn("h-4 w-4 transition-transform", open && "rotate-180")} aria-hidden />
+        </span>
+      </button>
+      {open && <div className="-mt-4">{children}</div>}
+    </section>
+  );
 }

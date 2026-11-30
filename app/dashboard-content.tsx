@@ -12,6 +12,7 @@ import {
   EmptyState,
   nowEST,
   todayEST,
+  PhoneCollapse,
 } from "./components/money-ui";
 import {
   DollarSign,
@@ -1117,6 +1118,7 @@ export function DashboardContent({
 
       {/* Goal progress */}
       {goals.length > 0 && (
+        <PhoneCollapse title="Goals" summary={`${goals.length} active`}>
       <div className="mt-10">
         <div className="money-section-heading">
           <h2 className="text-text-primary">Goal Progress</h2>
@@ -1159,10 +1161,12 @@ export function DashboardContent({
           })}
         </div>
       </div>
+        </PhoneCollapse>
       )}
 
       {/* Portfolio summary */}
       {holdings.length > 0 && (
+        <PhoneCollapse title="Portfolio" summary={portfolioPricesMissing ? "Awaiting prices" : m(portfolioMarketValueBase)}>
         <div className="mt-10">
           <div className="money-section-heading">
             <h2 className="text-text-primary">Portfolio</h2>
@@ -1228,10 +1232,12 @@ export function DashboardContent({
             ))}
           </div>
         </div>
+        </PhoneCollapse>
       )}
 
       {/* Cash flow forecast */}
       {cashForecast && (
+        <PhoneCollapse title="90-day forecast" summary={`${cashForecast.monthlyNet >= 0 ? "+" : ""}${m(cashForecast.monthlyNet)}/mo`}>
         <div className="money-surface mt-10 p-6">
           <div className="money-section-heading">
             <h3 className="flex items-center gap-2 text-text-primary">
@@ -1272,6 +1278,7 @@ export function DashboardContent({
               ))}
           </div>
         </div>
+        </PhoneCollapse>
       )}
 
       <details className="money-disclosure" data-tour="charts">
