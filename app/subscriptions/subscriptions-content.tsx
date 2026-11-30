@@ -842,7 +842,7 @@ export function SubscriptionsContent() {
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <label className="mb-1 block text-xs font-medium text-text-secondary" htmlFor="subscriptions-field-1">
+              <label className="money-label" htmlFor="subscriptions-field-1">
                 Name
               </label>
               <input
@@ -850,17 +850,17 @@ export function SubscriptionsContent() {
                 aria-label="Name" value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="Netflix, Spotify…"
-                className="w-full rounded-xl border border-border-subtle bg-bg-elevated px-4 py-2.5 text-sm text-text-primary outline-none focus:border-accent-purple" id="subscriptions-field-1"
+                className="money-input" id="subscriptions-field-1"
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-medium text-text-secondary" htmlFor="subscriptions-field-2">
+              <label className="money-label" htmlFor="subscriptions-field-2">
                 Category
               </label>
               <select
                 aria-label="Category" value={category}
                 onChange={(e) => setCategory(e.target.value)}
-                className="w-full rounded-xl border border-border-subtle bg-bg-elevated px-4 py-2.5 text-sm text-text-primary outline-none focus:border-accent-purple" id="subscriptions-field-2"
+                className="money-input" id="subscriptions-field-2"
               >
                 {CATEGORIES.map((c) => (
                   <option key={c} value={c}>
@@ -872,7 +872,7 @@ export function SubscriptionsContent() {
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <label className="mb-1 block text-xs font-medium text-text-secondary" htmlFor="subscriptions-field-3">
+              <label className="money-label" htmlFor="subscriptions-field-3">
                 Amount ({currency})
               </label>
               <input
@@ -881,17 +881,17 @@ export function SubscriptionsContent() {
                 aria-label="Amount" value={amount}
                 onChange={(e) => setAmount(e.target.value)}
                 placeholder="9.99"
-                className="w-full rounded-xl border border-border-subtle bg-bg-elevated px-4 py-2.5 text-sm text-text-primary outline-none focus:border-accent-purple" id="subscriptions-field-3"
+                className="money-input" id="subscriptions-field-3"
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-medium text-text-secondary" htmlFor="subscriptions-field-4">
+              <label className="money-label" htmlFor="subscriptions-field-4">
                 Currency
               </label>
               <select
                 aria-label="Currency" value={currency}
                 onChange={(e) => setCurrency(e.target.value as CurrencyCode)}
-                className="w-full rounded-xl border border-border-subtle bg-bg-elevated px-4 py-2.5 text-sm text-text-primary outline-none focus:border-accent-purple" id="subscriptions-field-4"
+                className="money-input" id="subscriptions-field-4"
               >
                 <option value="CAD">CAD</option>
                 <option value="USD">USD</option>
@@ -901,7 +901,7 @@ export function SubscriptionsContent() {
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <label className="mb-1 block text-xs font-medium text-text-secondary" htmlFor="subscriptions-field-5">
+              <label className="money-label" htmlFor="subscriptions-field-5">
                 Frequency
               </label>
               <select
@@ -909,7 +909,7 @@ export function SubscriptionsContent() {
                 onChange={(e) =>
                   setFrequency(e.target.value as RecurrenceFrequency)
                 }
-                className="w-full rounded-xl border border-border-subtle bg-bg-elevated px-4 py-2.5 text-sm text-text-primary outline-none focus:border-accent-purple" id="subscriptions-field-5"
+                className="money-input" id="subscriptions-field-5"
               >
                 <option value="weekly">Weekly</option>
                 <option value="bi-weekly">Bi-weekly</option>
@@ -920,14 +920,14 @@ export function SubscriptionsContent() {
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <label className="mb-1 block text-xs font-medium text-text-secondary" htmlFor="subscriptions-field-6">
+              <label className="money-label" htmlFor="subscriptions-field-6">
                 Next Billing Date
               </label>
               <input
                 type="date"
                 aria-label="Next billing date" value={nextBilling}
                 onChange={(e) => setNextBilling(e.target.value)}
-                className="w-full rounded-xl border border-border-subtle bg-bg-elevated px-4 py-2.5 text-sm text-text-primary outline-none focus:border-accent-purple" id="subscriptions-field-6"
+                className="money-input" id="subscriptions-field-6"
               />
             </div>
             <div className="flex items-end">
@@ -943,7 +943,7 @@ export function SubscriptionsContent() {
             </div>
           </div>
           <div>
-            <label className="mb-1 block text-xs font-medium text-text-secondary" htmlFor="subscriptions-field-7">
+            <label className="money-label" htmlFor="subscriptions-field-7">
               Notes (optional)
             </label>
             <input
@@ -951,11 +951,11 @@ export function SubscriptionsContent() {
               aria-label="Notes" value={notes}
               onChange={(e) => setNotes(e.target.value)}
               placeholder="Shared with family, annual plan…"
-              className="w-full rounded-xl border border-border-subtle bg-bg-elevated px-4 py-2.5 text-sm text-text-primary outline-none focus:border-accent-purple" id="subscriptions-field-7"
+              className="money-input" id="subscriptions-field-7"
             />
           </div>
           <div>
-            <label className="mb-1 block text-xs font-medium text-text-secondary" htmlFor="subscriptions-field-8">
+            <label className="money-label" htmlFor="subscriptions-field-8">
               Default pay from (account or card)
             </label>
             <p className="mb-2 text-[11px] text-text-secondary">
@@ -964,7 +964,7 @@ export function SubscriptionsContent() {
             <select
               aria-label="Default pay from" value={defaultPaymentAccountId}
               onChange={(e) => setDefaultPaymentAccountId(e.target.value)}
-              className="w-full rounded-xl border border-border-subtle bg-bg-elevated px-4 py-2.5 text-sm text-text-primary outline-none focus:border-accent-purple" id="subscriptions-field-8"
+              className="money-input" id="subscriptions-field-8"
             >
               <option value="">None — choose each time</option>
               {accounts.length > 0 && (
@@ -1000,14 +1000,14 @@ export function SubscriptionsContent() {
                 setEditing(null);
                 resetForm();
               }}
-              className="flex-1 rounded-xl border border-border-subtle px-4 py-2.5 text-sm text-text-primary transition hover:bg-bg-elevated"
+              className="money-secondary-action flex-1 min-h-11 rounded-[10px] px-4 text-sm font-medium"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={saving}
-              className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-accent-purple px-4 py-2.5 text-sm font-medium text-white shadow-glow transition disabled:opacity-60"
+              className="money-primary-action flex flex-1 min-h-11 items-center justify-center gap-2 rounded-[10px] px-4 text-sm font-medium disabled:opacity-60"
             >
               {saving && <Loader2 className="h-4 w-4 animate-spin" />}
               {editing ? "Save changes" : "Add subscription"}
@@ -1088,7 +1088,7 @@ export function SubscriptionsContent() {
 
             {!matchedTxId && (
             <div>
-              <label className="mb-1 block text-xs font-medium text-text-secondary">
+              <label className="money-label">
                 Pay from {payingSub.payment_account_id ? "(change if needed)" : ""}
               </label>
               {accounts.length === 0 && creditCards.length === 0 ? (
@@ -1099,7 +1099,7 @@ export function SubscriptionsContent() {
                 <select
                   value={paymentAccountId}
                   onChange={(e) => setPaymentAccountId(e.target.value)}
-                  className="w-full rounded-xl border border-border-subtle bg-bg-elevated px-4 py-2.5 text-sm text-text-primary outline-none focus:border-accent-purple"
+                  className="money-input"
                 >
                   <option value="">Select account or card…</option>
                   {accounts.length > 0 && (
@@ -1152,14 +1152,14 @@ export function SubscriptionsContent() {
                   setPaymentAccountId("");
                   setPaymentError("");
                 }}
-                className="flex-1 rounded-xl border border-border-subtle px-4 py-2.5 text-sm text-text-primary transition hover:bg-bg-elevated"
+                className="money-secondary-action flex-1 min-h-11 rounded-[10px] px-4 text-sm font-medium"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={saving || (accounts.length === 0 && creditCards.length === 0)}
-                className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-emerald-500 px-4 py-2.5 text-sm font-medium text-white shadow-glow transition disabled:opacity-60"
+                className="money-primary-action flex flex-1 min-h-11 items-center justify-center gap-2 rounded-[10px] px-4 text-sm font-medium disabled:opacity-60"
               >
                 {saving && <Loader2 className="h-4 w-4 animate-spin" />}
                 {matchedTxId ? "Match renewal" : "Mark as paid"}

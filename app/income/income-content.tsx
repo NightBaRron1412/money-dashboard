@@ -6,6 +6,7 @@ import { RefundExpensePicker } from "../components/refund-expense-picker";
 import { monthlyAmount } from "@/lib/money/transaction-filters";
 import { MonthlyExclusion } from "../components/monthly-exclusion";
 import { OptionGroup, RecurringOption } from "../components/option-rows";
+import { AmountField, DateField } from "../components/form-fields";
 
 import { useEffect, useMemo, useState, useCallback } from "react";
 import { MerchantInput } from "../components/merchant-input";
@@ -752,35 +753,11 @@ export function IncomeContent() {
       </TransactionEditDialog>
             <Modal open={showAdd} onClose={() => setShowAdd(false)} title="Add income">
         <form onSubmit={handleSubmit} className="space-y-4">
+          <AmountField id="income-field-2" value={amount} onChange={setAmount} autoFocus currency={(accounts.find((a) => a.id === accountId)?.currency ?? baseCurrency) as CurrencyCode} />
+          <DateField id="income-field-1" value={date} onChange={setDate} />
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <label className="mb-1 block text-xs font-medium text-text-secondary" htmlFor="income-field-1">
-                Date
-              </label>
-              <input
-                type="date"
-                value={date}
-                onChange={(e) => setDate(e.target.value)}
-                className="w-full rounded-xl border border-border-subtle bg-bg-elevated px-4 py-2.5 text-sm text-text-primary outline-none focus:border-accent-purple" id="income-field-1"
-              />
-            </div>
-            <div>
-              <label className="mb-1 block text-xs font-medium text-text-secondary" htmlFor="income-field-2">
-                Amount ({accounts.find((a) => a.id === accountId)?.currency ?? baseCurrency})
-              </label>
-              <input
-                type="number"
-                step="0.01"
-                value={amount}
-                onChange={(e) => setAmount(e.target.value)}
-                className="w-full rounded-xl border border-border-subtle bg-bg-elevated px-4 py-2.5 text-sm text-text-primary outline-none focus:border-accent-purple"
-                placeholder="3400" id="income-field-2"
-              />
-            </div>
-          </div>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div>
-              <label className="mb-1 block text-xs font-medium text-text-secondary" htmlFor="income-field-3">
+              <label className="money-label" htmlFor="income-field-3">
                 Source
               </label>
               <select
@@ -793,7 +770,7 @@ export function IncomeContent() {
                     setRecurrence(defaultPaycheckRecurrence);
                   }
                 }}
-                className="w-full rounded-xl border border-border-subtle bg-bg-elevated px-4 py-2.5 text-sm text-text-primary outline-none focus:border-accent-purple" id="income-field-3"
+                className="money-input" id="income-field-3"
               >
                 {INCOME_SOURCES.map((s) => (
                   <option key={s} value={s}>
@@ -803,7 +780,7 @@ export function IncomeContent() {
               </select>
             </div>
             <div>
-              <label className="mb-1 block text-xs font-medium text-text-secondary">
+              <label className="money-label">
                 Deposit Into
               </label>
               {accounts.length === 0 ? (
@@ -832,7 +809,7 @@ export function IncomeContent() {
                       return next;
                     });
                   }}
-                  className="w-full rounded-xl border border-border-subtle bg-bg-elevated px-4 py-2.5 text-sm text-text-primary outline-none focus:border-accent-purple"
+                  className="money-input"
                 >
                   <option value="">Select account…</option>
                   {accounts.map((a) => (
@@ -845,7 +822,7 @@ export function IncomeContent() {
             </div>
           </div>
           <div>
-            <label className="mb-1 block text-xs font-medium text-text-secondary">
+            <label className="money-label">
               Merchant / Description
             </label>
             <MerchantInput value={merchant} onChange={setMerchant} records={transactions} />
@@ -861,9 +838,9 @@ export function IncomeContent() {
           </div>
           {isRecurring && (
             <div>
-              <label className="mb-1 block text-xs font-medium text-text-secondary" htmlFor="income-field-4">Frequency</label>
+              <label className="money-label" htmlFor="income-field-4">Frequency</label>
               <select value={recurrence} onChange={(e) => setRecurrence(e.target.value as RecurrenceFrequency)}
-                className="w-full rounded-xl border border-border-subtle bg-bg-elevated px-4 py-2.5 text-sm text-text-primary outline-none focus:border-accent-purple" id="income-field-4">
+                className="money-input" id="income-field-4">
                 <option value="weekly">Weekly</option>
                 <option value="bi-weekly">Bi-weekly</option>
                 <option value="monthly">Monthly</option>
@@ -991,14 +968,14 @@ export function IncomeContent() {
             <button
               type="button"
               onClick={() => setShowAdd(false)}
-              className="flex-1 rounded-xl border border-border-subtle px-4 py-2.5 text-sm text-text-primary transition hover:bg-bg-elevated"
+              className="money-secondary-action flex-1 min-h-11 rounded-[10px] px-4 text-sm font-medium"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={saving || accounts.length === 0}
-              className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-accent-purple px-4 py-2.5 text-sm font-medium text-white shadow-glow transition disabled:opacity-60"
+              className="money-primary-action flex flex-1 min-h-11 items-center justify-center gap-2 rounded-[10px] px-4 text-sm font-medium disabled:opacity-60"
             >
               {saving && <Loader2 className="h-4 w-4 animate-spin" />}
               Add income

@@ -427,7 +427,7 @@ export function GoalsContent() {
   ) => (
     <form onSubmit={onSubmit} className="space-y-4">
       <div>
-        <label className="mb-1 block text-xs font-medium text-text-secondary" htmlFor="goals-field-1">
+        <label className="money-label" htmlFor="goals-field-1">
           Goal Name
         </label>
         <input
@@ -435,12 +435,12 @@ export function GoalsContent() {
           value={goalName}
           onChange={(e) => setGoalName(e.target.value)}
           placeholder="e.g., Emergency Fund"
-          className="w-full rounded-xl border border-border-subtle bg-bg-elevated px-4 py-2.5 text-sm text-text-primary outline-none focus:border-accent-purple" id="goals-field-1"
+          className="money-input" id="goals-field-1"
         />
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
-          <label className="mb-1 block text-xs font-medium text-text-secondary" htmlFor="goals-field-2">
+          <label className="money-label" htmlFor="goals-field-2">
             Target Amount
           </label>
           <input
@@ -449,23 +449,23 @@ export function GoalsContent() {
             value={goalTarget}
             onChange={(e) => setGoalTarget(e.target.value)}
             placeholder="Leave empty for no cap"
-            className="w-full rounded-xl border border-border-subtle bg-bg-elevated px-4 py-2.5 text-sm text-text-primary outline-none focus:border-accent-purple" id="goals-field-2"
+            className="money-input" id="goals-field-2"
           />
         </div>
         <div>
-          <label className="mb-1 block text-xs font-medium text-text-secondary" htmlFor="goals-field-3">
+          <label className="money-label" htmlFor="goals-field-3">
             Target Date
           </label>
           <input
             type="date"
             value={goalTargetDate}
             onChange={(e) => setGoalTargetDate(e.target.value)}
-            className="w-full rounded-xl border border-border-subtle bg-bg-elevated px-4 py-2.5 text-sm text-text-primary outline-none focus:border-accent-purple" id="goals-field-3"
+            className="money-input" id="goals-field-3"
           />
         </div>
       </div>
       <div>
-        <label className="mb-1 block text-xs font-medium text-text-secondary">
+        <label className="money-label">
           Linked Accounts
         </label>
         {accounts.length === 0 ? (
@@ -544,14 +544,14 @@ export function GoalsContent() {
             setEditing(null);
             resetForm();
           }}
-          className="flex-1 rounded-xl border border-border-subtle px-4 py-2.5 text-sm text-text-primary transition hover:bg-bg-elevated"
+          className="money-secondary-action flex-1 min-h-11 rounded-[10px] px-4 text-sm font-medium"
         >
           Cancel
         </button>
         <button
           type="submit"
           disabled={saving}
-          className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-accent-purple px-4 py-2.5 text-sm font-medium text-white shadow-glow transition disabled:opacity-60"
+          className="money-primary-action flex flex-1 min-h-11 items-center justify-center gap-2 rounded-[10px] px-4 text-sm font-medium disabled:opacity-60"
         >
           {saving && <Loader2 className="h-4 w-4 animate-spin" />}
           {submitLabel}
@@ -852,7 +852,7 @@ export function GoalsContent() {
         <div className="space-y-4">
           {contributingGoalAccountIds.length > 1 && (
             <div>
-              <label className="mb-1 block text-xs font-medium text-text-secondary" htmlFor="goals-field-4">
+              <label className="money-label" htmlFor="goals-field-4">
                 Contribute To
               </label>
               <select
@@ -884,7 +884,7 @@ export function GoalsContent() {
                   setContributeSourceAccountId(nextDefaultSource?.id ?? "");
                   setContributeError("");
                 }}
-                className="w-full rounded-xl border border-border-subtle bg-bg-elevated px-4 py-2.5 text-sm text-text-primary outline-none focus:border-accent-purple" id="goals-field-4"
+                className="money-input" id="goals-field-4"
               >
                 {contributingGoalAccountIds.map((accountId) => {
                   const account = accounts.find((a) => a.id === accountId);
@@ -900,7 +900,7 @@ export function GoalsContent() {
           )}
           {contributeTargetAccount && (
             <div>
-              <label className="mb-1 block text-xs font-medium text-text-secondary">
+              <label className="money-label">
                 Source Account
               </label>
               {contributingSourceAccounts.length === 0 ? (
@@ -914,7 +914,7 @@ export function GoalsContent() {
                     setContributeSourceAccountId(e.target.value);
                     setContributeError("");
                   }}
-                  className="w-full rounded-xl border border-border-subtle bg-bg-elevated px-4 py-2.5 text-sm text-text-primary outline-none focus:border-accent-purple"
+                  className="money-input"
                 >
                   <option value="">Select source account</option>
                   {contributingSourceAccounts.map((account) => (
@@ -927,7 +927,7 @@ export function GoalsContent() {
             </div>
           )}
           <div>
-            <label className="mb-1 block text-xs font-medium text-text-secondary" htmlFor="goals-field-5">
+            <label className="money-label" htmlFor="goals-field-5">
               Amount
             </label>
             <input
@@ -939,7 +939,7 @@ export function GoalsContent() {
                 setContributeError("");
               }}
               placeholder="0.00"
-              className="w-full rounded-xl border border-border-subtle bg-bg-elevated px-4 py-2.5 text-sm text-text-primary outline-none focus:border-accent-purple" id="goals-field-5"
+              className="money-input" id="goals-field-5"
             />
           </div>
           <div className="space-y-2 rounded-xl border border-border-subtle bg-bg-elevated p-3">
@@ -983,7 +983,7 @@ export function GoalsContent() {
                 setContributeSourceAccountId("");
                 setContributeError("");
               }}
-              className="flex-1 rounded-xl border border-border-subtle px-4 py-2.5 text-sm text-text-primary transition hover:bg-bg-elevated"
+              className="money-secondary-action flex-1 min-h-11 rounded-[10px] px-4 text-sm font-medium"
             >
               Cancel
             </button>
@@ -995,7 +995,7 @@ export function GoalsContent() {
                 contributingSourceAccounts.length === 0 ||
                 !contributeSourceAccountId
               }
-              className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-accent-purple px-4 py-2.5 text-sm font-medium text-white shadow-glow transition disabled:opacity-60"
+              className="money-primary-action flex flex-1 min-h-11 items-center justify-center gap-2 rounded-[10px] px-4 text-sm font-medium disabled:opacity-60"
             >
               {saving && <Loader2 className="h-4 w-4 animate-spin" />}
               Contribute
@@ -1029,7 +1029,7 @@ export function GoalsContent() {
                 setShowPhase2Modal(false);
                 setPhase2Dismissed(true);
               }}
-              className="flex-1 rounded-xl border border-border-subtle px-4 py-2.5 text-sm text-text-primary transition hover:bg-bg-elevated"
+              className="money-secondary-action flex-1 min-h-11 rounded-[10px] px-4 text-sm font-medium"
             >
               Not Now
             </button>

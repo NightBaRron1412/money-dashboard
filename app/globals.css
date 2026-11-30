@@ -731,3 +731,19 @@ input[type="date"]::-webkit-calendar-picker-indicator {
 .money-chip { min-height: 32px !important; border: 1px solid var(--border-subtle); border-radius: 8px; padding: 4px 10px; font-size: 12px; font-weight: 500; color: var(--text-secondary); background: var(--card-bg); transition: background-color 160ms, color 160ms, border-color 160ms; }
 .money-chip:hover { color: var(--text-primary); }
 .money-chip-on { background: var(--text-primary); color: var(--bg-main); border-color: transparent; }
+
+/* Form kit: one amount style, sticky footers, 10px controls. */
+.money-input { border-radius: 10px; }
+.money-amount { display: flex; align-items: stretch; overflow: hidden; border: 1px solid var(--border-subtle); border-radius: 12px; background: var(--bg-elevated); transition: border-color 160ms cubic-bezier(0.22, 1, 0.36, 1); }
+.money-amount:focus-within { border-color: var(--accent-blue); }
+.money-amount-error { border-color: var(--status-negative); }
+.money-amount-input { min-width: 0; flex: 1; min-height: 56px; border: 0 !important; background: transparent; padding: 8px 14px; font-size: 28px !important; font-weight: 600; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; color: var(--text-primary); outline: none; box-shadow: none !important; }
+.money-amount-input::placeholder { color: color-mix(in srgb, var(--text-secondary) 55%, transparent); }
+.money-amount-currency { display: inline-flex; align-items: center; flex: none; min-height: 56px !important; border: 0; border-left: 1px solid var(--border-subtle); background: transparent; padding: 0 12px; font-size: 14px; font-weight: 600; color: var(--text-secondary); }
+.money-form-footer { position: sticky; bottom: -24px; z-index: 10; margin: 8px -24px -24px; padding: 16px 24px 24px; border-top: 1px solid var(--border-subtle); background: var(--card-bg); }
+@media (max-width: 639px) { .money-form-footer { margin-left: -20px; margin-right: -20px; padding: 14px 20px max(20px, env(safe-area-inset-bottom)); } }
+/* Older dialogs whose last row is the button pair get the same sticky footer. */
+.money-form-dialog form > div.flex.gap-3:last-child { position: sticky; bottom: -24px; z-index: 10; margin: 8px -24px -24px; padding: 16px 24px 24px; border-top: 1px solid var(--border-subtle); background: var(--card-bg); }
+@media (max-width: 639px) { .money-form-dialog form > div.flex.gap-3:last-child { margin-left: -20px; margin-right: -20px; padding: 14px 20px max(20px, env(safe-area-inset-bottom)); } }
+.money-amount-flag { border-color: var(--status-warning); box-shadow: 0 0 0 1px var(--status-warning); }
+.money-amount-input:focus-visible, .money-amount-currency:focus-visible { outline: none !important; }

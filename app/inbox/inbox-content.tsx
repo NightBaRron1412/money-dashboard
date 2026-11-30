@@ -25,6 +25,7 @@ import { cn } from "@/lib/utils";
 import { ExpenseShare } from "../components/expense-share";
 import { MonthlyExclusion } from "../components/monthly-exclusion";
 import { GoalOption, OptionGroup, RecurringOption } from "../components/option-rows";
+import { AmountField, DateField } from "../components/form-fields";
 
 const SOURCE_META: Record<CaptureDraft["source"], { label: string; icon: typeof Inbox }> = {
   sms: { label: "SMS", icon: MessageSquare },
@@ -453,20 +454,19 @@ function DraftCard({ draft, data, onDone }: { draft: CaptureDraft; data: ReturnT
       </div>
 
       <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-6">
-        <div className="col-span-1 sm:col-span-2">
-          <label className="money-label" htmlFor={`${draft.id}-amt`}>Amount</label>
-          <input id={`${draft.id}-amt`} inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} className={cn("money-input tabular-nums", flag("amount"))} />
+        <div className="col-span-2 sm:col-span-6">
+          <AmountField
+            id={`${draft.id}-amt`}
+            value={amount}
+            onChange={setAmount}
+            currency={currency || (chosen?.currency ?? "")}
+            onCurrencyChange={setCurrency}
+            flagAmount={flagged.has("amount")}
+            flagCurrency={flagged.has("currency") && !currency}
+          />
         </div>
-        <div className="col-span-1 sm:col-span-1">
-          <label className="money-label" htmlFor={`${draft.id}-cur`}>Currency</label>
-          <select id={`${draft.id}-cur`} value={currency} onChange={(e) => setCurrency(e.target.value as CurrencyCode)} className={cn("money-input", flag("currency"))}>
-            <option value="">{chosen ? `${chosen.currency} (account)` : "Choose"}</option>
-            {CURRENCIES.map((c) => <option key={c} value={c}>{c}</option>)}
-          </select>
-        </div>
-        <div className="col-span-2 sm:col-span-3">
-          <label className="money-label" htmlFor={`${draft.id}-date`}>Date</label>
-          <input id={`${draft.id}-date`} type="date" value={date} onChange={(e) => setDate(e.target.value)} className={cn("money-input", flag("date"))} />
+        <div className="col-span-2 sm:col-span-6">
+          <DateField id={`${draft.id}-date`} value={date} onChange={setDate} />
         </div>
         <div className="col-span-2 sm:col-span-3">
           <label className="money-label" htmlFor={`${draft.id}-merchant`}>{kind === "transfer" ? "Description" : "Merchant"}</label>

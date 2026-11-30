@@ -9,6 +9,7 @@ import { useEffect, useMemo, useState, useCallback } from "react";
 import { monthlyAmount } from "@/lib/money/transaction-filters";
 import { ExpenseShare } from "../components/expense-share";
 import { GoalOption, OptionGroup, RecurringOption } from "../components/option-rows";
+import { AmountField, DateField, FormFooter } from "../components/form-fields";
 import { MerchantInput } from "../components/merchant-input";
 import { useMoneyData } from "../hooks/use-money-data";
 import { useMoneyFx } from "../hooks/use-money-fx";
@@ -820,32 +821,16 @@ export function ExpensesContent() {
       </TransactionEditDialog>
             <Modal open={showAdd} onClose={() => setShowAdd(false)} title="Add expense">
         <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="space-y-4">
             <div>
-              <label className="mb-1 block text-xs font-medium text-text-secondary" htmlFor="expenses-amount">
-                Amount
-              </label>
-              <div className="flex gap-2">
-                <input
-                  id="expenses-amount"
-                  type="number"
-                  step="0.01"
-                  inputMode="decimal"
-                  value={amount}
-                  onChange={(e) => setAmount(e.target.value)}
-                  placeholder="0.00"
-                  className="w-full rounded-xl border border-border-subtle bg-bg-elevated px-4 py-2.5 text-sm text-text-primary outline-none focus:border-accent-purple"
-                />
-                <select
-                  value={expenseCurrency || (accountId.startsWith("cc:") ? creditCards.find((c) => c.id === accountId.slice(3))?.currency ?? baseCurrency : accounts.find((a) => a.id === accountId)?.currency ?? baseCurrency)}
-                  onChange={(e) => setExpenseCurrency(e.target.value as CurrencyCode)}
-                  className="w-20 shrink-0 rounded-xl border border-border-subtle bg-bg-elevated px-2 py-2.5 text-sm text-text-primary outline-none focus:border-accent-purple"
-                >
-                  <option value="CAD">CAD</option>
-                  <option value="USD">USD</option>
-                  <option value="EGP">EGP</option>
-                </select>
-              </div>
+              <AmountField
+                id="expenses-amount"
+                value={amount}
+                onChange={setAmount}
+                autoFocus
+                currency={(expenseCurrency || (accountId.startsWith("cc:") ? creditCards.find((c) => c.id === accountId.slice(3))?.currency ?? baseCurrency : accounts.find((a) => a.id === accountId)?.currency ?? baseCurrency)) as CurrencyCode}
+                onCurrencyChange={setExpenseCurrency}
+              />
               {(() => {
                 const amt = parseFloat(amount);
                 if (!amt || amt <= 0) return null;
@@ -862,27 +847,17 @@ export function ExpensesContent() {
                 );
               })()}
             </div>
-            <div className="min-w-0">
-              <label className="mb-1 block text-xs font-medium text-text-secondary" htmlFor="expenses-field-1">
-                Date
-              </label>
-              <input
-                type="date"
-                value={date}
-                onChange={(e) => setDate(e.target.value)}
-                className="w-full max-w-full rounded-xl border border-border-subtle bg-bg-elevated px-4 py-2.5 text-sm text-text-primary outline-none focus:border-accent-purple [&::-webkit-datetime-edit]:min-w-0" id="expenses-field-1"
-              />
-            </div>
+            <DateField id="expenses-field-1" value={date} onChange={setDate} />
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <label className="mb-1 block text-xs font-medium text-text-secondary" htmlFor="expenses-field-2">
+              <label className="money-label" htmlFor="expenses-field-2">
                 Category
               </label>
               <select
                 value={category}
                 onChange={(e) => setCategory(e.target.value)}
-                className="w-full rounded-xl border border-border-subtle bg-bg-elevated px-4 py-2.5 text-sm text-text-primary outline-none focus:border-accent-purple" id="expenses-field-2"
+                className="money-input" id="expenses-field-2"
               >
                 {categories.map((c) => (
                   <option key={c} value={c}>
@@ -892,7 +867,7 @@ export function ExpensesContent() {
               </select>
             </div>
             <div>
-              <label className="mb-1 block text-xs font-medium text-text-secondary">
+              <label className="money-label">
                 Pay from
               </label>
               {accounts.length === 0 && creditCards.length === 0 ? (
@@ -903,7 +878,7 @@ export function ExpensesContent() {
                 <select
                   value={accountId}
                   onChange={(e) => setAccountId(e.target.value)}
-                  className="w-full rounded-xl border border-border-subtle bg-bg-elevated px-4 py-2.5 text-sm text-text-primary outline-none focus:border-accent-purple"
+                  className="money-input"
                 >
                   <option value="">Select account or card…</option>
                   {accounts.length > 0 && (
@@ -929,14 +904,14 @@ export function ExpensesContent() {
             </div>
           </div>
           <div>
-            <label className="mb-1 block text-xs font-medium text-text-secondary">
+            <label className="money-label">
               Merchant
             </label>
             <MerchantInput id="expense-merchant" value={merchant} onChange={setMerchant} records={merchantHistory} onSelectCategory={value => { if (categories.includes(value)) setCategory(value); }} onNewMerchant={value => autoCategorize(value, expenseNotes)} />
             <p aria-live="polite" className="mt-1 min-h-4 text-[11px] text-accent-purple">{autoCategorizePending ? "Suggesting category…" : ""}</p>
           </div>
           <div>
-            <label className="mb-1 block text-xs font-medium text-text-secondary">
+            <label className="money-label">
               Notes <span className="text-text-secondary/50">(optional)</span>
             </label>
             <input
@@ -949,7 +924,7 @@ export function ExpensesContent() {
                 autoCategorize(merchantEl?.value || "", e.target.value);
               }}
               placeholder="Add a note..."
-              className="w-full rounded-xl border border-border-subtle bg-bg-elevated px-4 py-2.5 text-sm text-text-primary outline-none focus:border-accent-purple"
+              className="money-input"
             />
           </div>
           <OptionGroup title="Options">
@@ -963,23 +938,19 @@ export function ExpensesContent() {
               {formError}
             </p>
           )}
-          <div className="flex gap-3 pt-2">
-            <button
-              type="button"
-              onClick={() => setShowAdd(false)}
-              className="flex-1 rounded-xl border border-border-subtle px-4 py-2.5 text-sm text-text-primary transition hover:bg-bg-elevated"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={saving || (accounts.length === 0 && creditCards.length === 0)}
-              className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-accent-purple px-4 py-2.5 text-sm font-medium text-white shadow-glow transition disabled:opacity-60"
-            >
-              {saving && <Loader2 className="h-4 w-4 animate-spin" />}
-              Add expense
-            </button>
-          </div>
+          <FormFooter
+            onCancel={() => setShowAdd(false)}
+            saving={saving}
+            disabled={accounts.length === 0 && creditCards.length === 0}
+            submitLabel="Add expense"
+            summary={(() => {
+              const n = parseFloat(amount);
+              if (!(n > 0)) return undefined;
+              const cur = (expenseCurrency || (accountId.startsWith("cc:") ? creditCards.find((c) => c.id === accountId.slice(3))?.currency : accounts.find((a) => a.id === accountId)?.currency) || baseCurrency) as CurrencyCode;
+              const src = accountId.startsWith("cc:") ? creditCards.find((c) => c.id === accountId.slice(3))?.name : accounts.find((a) => a.id === accountId)?.name;
+              return `Adds ${formatMoney(n, cur)} ${category ? `${category} ` : ""}expense${src ? ` · ${src}` : ""}${merchant ? ` · ${merchant}` : ""}`;
+            })()}
+          />
         </form>
       </Modal>
     </>

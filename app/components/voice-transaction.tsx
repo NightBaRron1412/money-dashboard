@@ -456,7 +456,7 @@ export function VoiceTransaction({ accounts, creditCards, settings, refresh, dem
 
             {/* Type */}
             <div>
-              <label className="mb-1 block text-xs font-medium text-text-secondary">Type</label>
+              <label className="money-label">Type</label>
               <div className={cn("flex gap-1 rounded-xl bg-bg-elevated p-1", fieldClass("type"))}>
                 {(["expense", "income", "transfer"] as const).map((t) => (
                   <button
@@ -478,7 +478,7 @@ export function VoiceTransaction({ accounts, creditCards, settings, refresh, dem
             {/* Amount + Currency row */}
             <div className="grid grid-cols-[1fr_auto] gap-2">
               <div>
-                <label className="mb-1 block text-xs font-medium text-text-secondary">Amount</label>
+                <label className="money-label">Amount</label>
                 <input
                   type="number"
                   step="0.01"
@@ -494,7 +494,7 @@ export function VoiceTransaction({ accounts, creditCards, settings, refresh, dem
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-medium text-text-secondary">Currency</label>
+                <label className="money-label">Currency</label>
                 <select
                   value={currency}
                   onChange={(e) => setCurrency(e.target.value as CurrencyCode)}
@@ -528,7 +528,7 @@ export function VoiceTransaction({ accounts, creditCards, settings, refresh, dem
 
             {/* Date */}
             <div>
-              <label className="mb-1 block text-xs font-medium text-text-secondary">Date</label>
+              <label className="money-label">Date</label>
               <input
                 type="date"
                 value={date}
@@ -543,7 +543,7 @@ export function VoiceTransaction({ accounts, creditCards, settings, refresh, dem
             {/* Category (expense or income) */}
             {txType !== "transfer" && (
               <div>
-                <label className="mb-1 block text-xs font-medium text-text-secondary">
+                <label className="money-label">
                   {txType === "income" ? "Source" : "Category"}
                 </label>
                 <select
@@ -565,7 +565,7 @@ export function VoiceTransaction({ accounts, creditCards, settings, refresh, dem
             {/* Merchant (expense only) */}
             {txType === "expense" && (
               <div>
-                <label className="mb-1 block text-xs font-medium text-text-secondary">Merchant</label>
+                <label className="money-label">Merchant</label>
                 <input
                   type="text"
                   value={merchant}
@@ -582,7 +582,7 @@ export function VoiceTransaction({ accounts, creditCards, settings, refresh, dem
             {/* Account / Credit Card (expense + income) */}
             {txType !== "transfer" && (
               <div>
-                <label className="mb-1 block text-xs font-medium text-text-secondary">
+                <label className="money-label">
                   {txType === "expense" ? "Paid from" : "Deposited to"}
                 </label>
                 <select
@@ -626,7 +626,7 @@ export function VoiceTransaction({ accounts, creditCards, settings, refresh, dem
             {txType === "transfer" && (
               <>
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-text-secondary">From account</label>
+                  <label className="money-label">From account</label>
                   <select
                     value={fromAccountId}
                     onChange={(e) => {
@@ -646,7 +646,7 @@ export function VoiceTransaction({ accounts, creditCards, settings, refresh, dem
                   </select>
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-text-secondary">To account</label>
+                  <label className="money-label">To account</label>
                   <select
                     value={toAccountId}
                     onChange={(e) => setToAccountId(e.target.value)}
@@ -694,7 +694,7 @@ export function VoiceTransaction({ accounts, creditCards, settings, refresh, dem
                       </button>
                     </div>
                     <div>
-                      <label className="mb-1 block text-xs font-medium text-text-secondary">
+                      <label className="money-label">
                         Received ({toAcct?.currency})
                       </label>
                       <input
@@ -719,7 +719,7 @@ export function VoiceTransaction({ accounts, creditCards, settings, refresh, dem
 
             {/* Notes */}
             <div>
-              <label className="mb-1 block text-xs font-medium text-text-secondary">Notes</label>
+              <label className="money-label">Notes</label>
               <input
                 type="text"
                 value={notes}
