@@ -24,6 +24,7 @@ import { EmptyState, formatMoney, HIDDEN_BALANCE, PageHeader, Skeleton, todayEST
 import { cn } from "@/lib/utils";
 import { ExpenseShare } from "../components/expense-share";
 import { MonthlyExclusion } from "../components/monthly-exclusion";
+import { GoalOption, OptionGroup, RecurringOption } from "../components/option-rows";
 
 const SOURCE_META: Record<CaptureDraft["source"], { label: string; icon: typeof Inbox }> = {
   sms: { label: "SMS", icon: MessageSquare },
@@ -515,33 +516,17 @@ function DraftCard({ draft, data, onDone }: { draft: CaptureDraft; data: ReturnT
           </div>
         )}
         {!linkMode && (kind === "expense" || kind === "income") && (
-          <details className="col-span-2 rounded-xl border border-border-subtle px-3 py-2 sm:col-span-6">
-            <summary className="flex min-h-9 cursor-pointer items-center text-sm font-medium text-text-primary">More options</summary>
-            <div className="mt-2 space-y-3 pb-2">
-              <MonthlyExclusion checked={excludeMonthly} onChange={setExcludeMonthly} />
+          <div className="col-span-2 sm:col-span-6">
+            <OptionGroup title="Options">
+              <RecurringOption checked={recurring} onChange={setRecurring} frequency={recurrence} onFrequencyChange={setRecurrence} />
               {kind === "expense" && (
                 <ExpenseShare percent={sharePercent} onPercentChange={setSharePercent} sharedWith={sharedWith} onSharedWithChange={setSharedWith}
                   amount={amt} currency={(effectiveCurrency ?? "CAD") as CurrencyCode} excluded={excludeMonthly} />
               )}
-              <label className="flex min-h-11 items-center gap-2 text-sm text-text-primary">
-                <input type="checkbox" checked={recurring} onChange={(e) => setRecurring(e.target.checked)} className="h-4 w-4 accent-[var(--accent-blue)]" /> Recurring
-                {recurring && (
-                  <select aria-label="Frequency" value={recurrence} onChange={(e) => setRecurrence(e.target.value as RecurrenceFrequency)} className="money-input ml-2 w-auto py-1.5">
-                    <option value="weekly">Weekly</option><option value="bi-weekly">Bi-weekly</option><option value="monthly">Monthly</option><option value="yearly">Yearly</option>
-                  </select>
-                )}
-              </label>
-              {goals.length > 0 && (
-                <div>
-                  <label className="money-label" htmlFor={`${draft.id}-goal`}>Link to goal</label>
-                  <select id={`${draft.id}-goal`} value={goalId} onChange={(e) => setGoalId(e.target.value)} className="money-input">
-                    <option value="">No goal</option>
-                    {goals.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
-                  </select>
-                </div>
-              )}
-            </div>
-          </details>
+              <MonthlyExclusion checked={excludeMonthly} onChange={setExcludeMonthly} />
+              <GoalOption value={goalId} onChange={setGoalId} goals={goals} />
+            </OptionGroup>
+          </div>
         )}
       </div>
 

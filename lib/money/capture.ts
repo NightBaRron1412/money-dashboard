@@ -162,9 +162,10 @@ export function parseCapture(input: CaptureInput, today: string): CaptureDraftFi
   if (amount === null) uncertain.add("amount");
   if (currency === null) uncertain.add("currency");
 
-  // Merchant
+  // Merchant. Receipts skip the alert rule ("to X", "at X"): on receipts it catches slogans.
+  const receiptLike = source === "receipt" || source === "screenshot" || RECEIPT_HINT.test(text);
   let merchant = cleanMerchant(input.merchant);
-  if (!merchant && text) {
+  if (!merchant && text && !receiptLike) {
     // "@MERCHANT" often has no space after the @ in Egyptian bank alerts.
     const m = text.match(/(?:\b(?:at|from|to|merchant:?)\s+|@\s*)([A-Z0-9][\w&'*.\- ]{1,60}?)(?=\s+(?:on|for|with|using|via|ref|card|at)\b|[,.;\n]|\s+\d|$)/i);
     merchant = cleanMerchant(m?.[1]);

@@ -61,14 +61,14 @@ test("excluded credit card charge updates its linked expense", async ({page}) =>
   await page.keyboard.press("Shift+Tab");
   await expect(merchant).toBeFocused();
   await dialog.getByRole("combobox",{name:"Merchant",exact:true}).fill("UX exclusion check");
-  await dialog.getByRole("checkbox",{name:/Exclude from monthly totals/}).check();
+  await dialog.getByRole("switch",{name:/Exclude from monthly totals/}).check();
   await dialog.getByRole("button",{name:"Add charge",exact:true}).click();
   await expect(dialog).not.toBeVisible();
   const row=page.getByRole("row").filter({hasText:"UX exclusion check"});
   await expect(row.getByText("Excluded", {exact:true})).toBeVisible();
-  await expect(row.getByRole("checkbox", {name:"Exclude from monthly totals"})).toHaveCount(0);
+  await expect(row.getByRole("switch", {name:"Exclude from monthly totals"})).toHaveCount(0);
   await row.getByRole("button", {name:"Edit charge"}).click();
-  const excluded = page.getByRole("checkbox", {name:"Exclude from monthly totals"});
+  const excluded = page.getByRole("switch", {name:"Exclude from monthly totals"});
   await expect(excluded).toBeChecked();
   await excluded.uncheck();
   await page.getByRole("button", {name:"Cancel", exact:true}).click();
@@ -88,7 +88,7 @@ test("shared card expense keeps full payment and counts only the personal share"
   await dialog.locator('select').first().selectOption({index:1});
   await dialog.locator('input[type=number]').first().fill("100");
   await dialog.getByRole("combobox",{name:"Merchant",exact:true}).fill("Shared dinner test");
-  await dialog.getByRole("checkbox",{name:"Shared expense"}).check();
+  await dialog.getByRole("switch",{name:"Shared expense"}).check();
   await dialog.getByRole("spinbutton",{name:"Your share (%)"}).fill("60");
   await dialog.getByRole("textbox",{name:"Shared with"}).fill("Alex");
   await expect(dialog.getByText(/60.00/)).toBeVisible();

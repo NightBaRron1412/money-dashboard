@@ -40,7 +40,8 @@ export async function refineReceipt(
   }
 
   const merchant = guess.merchant?.replace(/\s+/g, " ").trim();
-  if (merchant && merchant.length >= 2 && merchant.length <= 80 && lower.includes(merchant.toLowerCase())) {
+  // A store name is short; longer phrases are slogans, addresses or item lines.
+  if (merchant && merchant.length >= 2 && merchant.split(" ").length <= 4 && lower.includes(merchant.toLowerCase())) {
     next.merchant = merchant;
     if (!next.uncertain.includes("merchant")) next.uncertain.push("merchant");
   }

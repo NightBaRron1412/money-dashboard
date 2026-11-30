@@ -30,8 +30,7 @@ test("a posted screenshot links to its pending entry and corrects the amount wit
   await expect(card.getByLabel("Category")).toHaveValue("Food");
   await expect(card.getByText("Same as last time at Corner Cafe")).toBeVisible();
   await expect(card.getByLabel("Notes")).toBeVisible();
-  await card.getByText("More options").click();
-  await expect(card.getByText("Exclude from monthly totals")).toBeVisible();
+  await expect(card.getByRole("switch", { name: "Exclude from monthly totals" })).toBeVisible();
   await card.getByLabel("Currency").selectOption("CAD");
   await card.getByRole("radio", { name: /Corner Cafe/ }).check();
   await expect(card.getByLabel(/Update the recorded amount/)).toBeChecked();
