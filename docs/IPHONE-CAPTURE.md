@@ -89,28 +89,38 @@ Cherri can't create personal automations, and Wallet variables (Amount, Merchant
 
 **Money · Apple Pay** (automation, with an on-phone outbox)
 
-Shortcuts → Automation → + → **Wallet** → choose all payment cards, Categories: Any, Merchants: Any → **Run Immediately**, Notify When Run on (turn off after testing) → New Blank Automation. Add, in order:
+**One-time setup:** in the Files app open **iCloud Drive › Shortcuts** and create a folder named exactly `Money Outbox`.
+- Save File (with Ask Where to Save off) and Money · Capture's Send pending both resolve paths inside this Shortcuts folder, so they use the same place.
+- If iCloud Drive is off, the folder is **On My iPhone › Shortcuts** instead.
+
+Shortcuts → Automation → + → **Wallet** → all payment cards, Categories: Any, Merchants: Any → **Run Immediately**, Notify When Run on (off after testing) → New Blank Automation. Add, in order:
 
 1. **Random Number** 100000000 to 999999999.
 2. **Random Number** 100000000 to 999999999.
-3. **Text** `ap-[Random Number][Random Number 2]` → rename the output **EventID**.
+3. **Text** `ap-[Random Number][Random Number 2]` → rename **EventID**.
 4. **Format Date**: Current Date, Date Format **ISO 8601**, Include ISO 8601 Time **on** → rename **CapturedAt**.
 5. **Dictionary**, all values Text: `source` = `wallet`, `amount` = Amount, `merchant` = Merchant, `card` = Card or Pass, `captured_at` = CapturedAt, `event_id` = EventID.
-6. **Save File**: Dictionary. Ask Where to Save **off**, Subpath `Money Outbox/[EventID].json`, Overwrite If File Exists **on**.
+6. **Save File**: input Dictionary. Ask Where to Save **off**, Subpath `Money Outbox/[EventID].json`, Overwrite If File Exists **on**. Its output is **Saved File**.
 7. **Get Contents of URL**: `https://money.amirshetaia.com/api/capture`, Method POST.
    - Headers: `Authorization` = `Bearer <token>`, `Content-Type` = `application/json`.
-   - Request Body: **File** = Dictionary.
-8. **Get Dictionary Value**: `status` in Contents of URL → rename **Outcome**.
-9. **Get Dictionary Value**: `summary` in Contents of URL → rename **Summary**.
-10. **If** — **Any** of: Outcome is `saved` / is `duplicate` / is `test` / is `rejected`:
+   - Request Body **File** = **Saved File**: the exact bytes kept in the outbox are what Money receives.
+   - If those bytes weren't valid JSON, Money answers `rejected` ("request body must be JSON") and the file is kept, so it can't be lost.
+8. **Get Dictionary Value**: Key `status`, Dictionary **Contents of URL** → rename **Outcome**.
+9. **Get Dictionary Value**: Key `summary`, Dictionary **Contents of URL** (not Outcome) → rename **Summary**.
+10. **If** — **Any** of: Outcome is `saved` / is `duplicate` / is `test`:
     - **Delete Files**: Saved File (Confirm Before Deleting **off**)
     - **Show Notification**: title `Money`, body Summary
-    - **Otherwise**: **Show Notification**: title `Money · Kept on iPhone`, body `Not confirmed: [Summary] Open Money · Capture → Send pending Apple Pay.`
+    - **Otherwise**:
+      - **If** Outcome is `rejected`:
+        - **Show Notification**: title `Money · Rejected`, body `[Summary] Kept in Money Outbox.`
+      - **Otherwise**:
+        - **Show Notification**: title `Money · Kept on iPhone`, body `Not confirmed: [Summary] Open Money · Capture → Send pending Apple Pay.`
+      - **End If**
     - **End If**
 
-No missing-value checks: an empty manual run comes back `rejected` (the file is deleted), and a tap with only the card becomes an incomplete draft.
+The file is deleted only after Money confirms it. A rejected tap stays in the outbox so you can see why; delete it in Files once checked. A manual run of the automation is rejected ("nothing to capture") and leaves one such file.
 
-If Money can't be reached, step 7 stops the automation and the file stays in iCloud Drive/Shortcuts/Money Outbox. Resending reuses the event_id, so it is always safe.
+If Money can't be reached, step 7 stops the automation and the file stays. Resending reuses the event_id, so it is always safe.
 
 **Money · QNB SMS** (automation)
 
@@ -123,16 +133,23 @@ Automation → + → **Message** → Message Contains `Successful transaction` (
    - `expected_sender` = `QNB`
    - `captured_at` = CapturedAt
    - `sender` = Shortcut Input → **Sender**, only if iOS offers that property. Otherwise leave this field out; never type QNB here.
-3. **Get Dictionary Value** `status` → **Outcome**; **Get Dictionary Value** `summary` → **Summary**.
-4. **If** Any of: Outcome is `saved` / `duplicate` / `test` / `rejected`:
+3. **Get Dictionary Value**: Key `status`, Dictionary **Contents of URL** → rename **Outcome**.
+4. **Get Dictionary Value**: Key `summary`, Dictionary **Contents of URL** → rename **Summary**.
+5. **If** — **Any** of: Outcome is `saved` / `duplicate` / `test`:
    - **Show Notification**: `Money`, Summary
-   - **Otherwise**: **Show Notification**: `Money · Not sent`, `[Summary] The SMS is still in Messages: share it to Money · Capture.`
+   - **Otherwise**:
+     - **If** Outcome is `rejected`:
+       - **Show Notification**: `Money · Rejected`, Summary
+     - **Otherwise**:
+       - **Show Notification**: `Money · Not sent`, `[Summary] The SMS is still in Messages: share it to Money · Capture.`
+     - **End If**
+   - **End If**
 
 There's no outbox here: the SMS itself stays in Messages. Only the "Successful transaction" wording has been seen (see `__tests__/capture.test.ts`). Declined or failed alerts are rejected by the server even if they arrive. Share other QNB messages (refunds, ATM, transfers) with Money · Capture until their wording is known, then add one automation per phrase.
 
 **Money · Capture** (`shortcuts/money-capture.cherri`)
 
-Share Sheet for text, rich text and images. Run with no input to Type it, Pick a screenshot, or Send pending Apple Pay.
+Share Sheet for text, rich text and images. Run with no input to Type it, Pick a screenshot, or Send pending Apple Pay (resends every file in Money Outbox; confirmed ones are deleted, rejected ones are kept and shown as rejected).
 - Each screenshot is read on the phone and becomes its own draft. There's no review prompt: the inbox is the review.
 - Type `DEBUG SELF TEST` to check token, network and server; it writes nothing.
 
