@@ -1,4 +1,5 @@
 import type { CreditCardCharge, CurrencyCode, Transaction } from "./database.types";
+import { extractPaymentPhrase, toAsciiDigits } from "./account-resolution";
 
 /**
  * Turns a bank SMS, push alert, receipt text, OCR'd screenshot or Wallet
@@ -59,7 +60,8 @@ const CUR = String.raw`EGP|LE|L\.E\.?|E£|جنيه|ج\.م|CAD|C\$|CA\$|USD|US\$|
 const NUM = String.raw`\d{1,3}(?:[,٬]\d{3})+(?:\.\d{1,2})?|\d+(?:\.\d{1,2})?`;
 // A currency after the number counts only for codes ("190 EGP"); "1 $" on a receipt is a quantity.
 const CUR_SUFFIX = String.raw`EGP|LE|L\.E\.?|جنيه|ج\.م|CAD|USD`;
-const AMOUNT_RE = new RegExp(String.raw`(?:(${CUR})\s?(${NUM}))|(?:(${NUM})\s?(${CUR_SUFFIX})\b)`, "gi");
+// The suffix ends where letters end; \b alone misses "200 جنيه" (JS \b is ASCII-only).
+const AMOUNT_RE = new RegExp(String.raw`(?:(${CUR})\s?(${NUM}))|(?:(${NUM})\s?(${CUR_SUFFIX})(?![A-Za-z؀-ۿ]))`, "gi");
 const TOTAL_CONTEXT = /((?<!sub ?)total|amount due|payment amount|balance due|amount paid|you paid|charged|transaction of|purchase of)\W{0,24}$/i;
 const RECEIPT_HINT = /\b(sub ?total|total|hst|gst|pst|qst|vat|items?|qty|cashier|receipt)\b/i;
 const CANADA_HINT = /\b(gst|hst|pst|qst|ontario|toronto|quebec|canada|vancouver|calgary)\b|,\s?(on|qc|bc|ab|mb|ns)\s+[a-z]\d[a-z]/i;
@@ -189,8 +191,8 @@ function detectKind(t: string): CaptureKind | null {
   if (/\b(refund|refunded|reversal|reversed|returned|credited back|chargeback)\b|استرداد/i.test(t)) return "refund";
   if (/\b(payment (received|posted)|thank you for (your )?payment|card payment)\b/i.test(t)) return "card_payment";
   if (/\b(transfer|transferred|instapay|e-?transfer|interac|sent to|received from|wire)\b|تحويل/i.test(t)) return "transfer";
-  if (/\b(purchase|purchased|spent|charged|debited|paid|pos|withdrawal|transaction)\b|خصم|شراء/i.test(t)) return "expense";
-  if (/\b(deposit|deposited|credited|salary|payroll|received)\b|إيداع/i.test(t)) return "income";
+  if (/\b(purchase|purchased|bought|spent|charged|debited|paid|pos|withdrawal|transaction)\b|خصم|شراء|دفعت|دفع/i.test(t)) return "expense";
+  if (/\b(deposit|deposited|credited|salary|payroll|received)\b|إيداع|استلمت|وصلني/i.test(t)) return "income";
   return null;
 }
 
@@ -200,7 +202,8 @@ function cleanMerchant(s: string | null | undefined): string | null {
 }
 
 export function parseCapture(input: CaptureInput, today: string): CaptureDraftFields {
-  const text = (input.text ?? "").slice(0, 4000);
+  // "٢٠٠ جنيه" reads like "200 جنيه".
+  const text = toAsciiDigits(input.text ?? "").slice(0, 4000);
   const source = SOURCES.includes(input.source as CaptureSource) ? (input.source as CaptureSource) : "manual";
   const uncertain = new Set<CaptureField>();
 
@@ -209,7 +212,7 @@ export function parseCapture(input: CaptureInput, today: string): CaptureDraftFi
   let amountNote: string | null = null;
   let currency: CurrencyCode | null = currencyOf(input.currency ?? undefined);
   if (input.amount !== undefined && input.amount !== null && String(input.amount).trim() !== "") {
-    const raw = String(input.amount);
+    const raw = toAsciiDigits(String(input.amount));
     const digits = raw.replace(/[^\d.,]/g, "");
     // "10,45" and "1.250,50" are comma-decimal; "1,250" and "1,250.50" are this phone's own format.
     // "1.250" is 1250 in a comma-decimal locale but 1.25 here: refuse to guess, ask in the inbox.
@@ -287,7 +290,9 @@ export function parseCapture(input: CaptureInput, today: string): CaptureDraftFi
 
   // Card: last four digits or a Wallet card name.
   const last4 = text.match(/(?:card|ending(?: in)?|ends with|acct|account|[*x•]{2,})\s*(?:no\.?\s*)?[*x•]*\s*(\d{4})\b/i)?.[1];
-  const card_hint = cleanMerchant(input.card) ?? (last4 ? `•${last4}` : null);
+  // Otherwise the account or card the text names ("using TD Visa", "بكارت QNB", "in cash");
+  // the inbox matches it against your accounts and cards.
+  const card_hint = cleanMerchant(input.card) ?? (last4 ? `•${last4}` : cleanMerchant(extractPaymentPhrase(text)));
   if (!card_hint) uncertain.add("card");
 
   const kind = detectKind(text) ?? (source === "wallet" ? "expense" : null);

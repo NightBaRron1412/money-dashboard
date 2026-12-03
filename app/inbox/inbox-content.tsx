@@ -6,6 +6,7 @@ import toast from "react-hot-toast";
 import { Bell, Camera, CheckCircle2, ClipboardPaste, CreditCard, Inbox, Link2, Loader2, Mail, MessageSquare, Smartphone, Wallet } from "lucide-react";
 import type { CaptureDraft, CurrencyCode, RecurrenceFrequency } from "@/lib/money/database.types";
 import { findCaptureMatches, type CaptureKind } from "@/lib/money/capture";
+import { choosePaymentSource } from "@/lib/money/account-resolution";
 import {
   captureText,
   createCreditCardPayment,
@@ -46,13 +47,14 @@ const KINDS: { value: CaptureKind; label: string }[] = [
 const CURRENCIES: CurrencyCode[] = ["CAD", "USD", "EGP"];
 const MEMORY_KEY = "money-capture-sources-v1";
 // Words that appear in many account names and say nothing about which bank it is.
-const GENERIC_WORDS = new Set(["usd", "cad", "egp", "card", "cards", "account", "bank", "debit", "credit", "visa", "mastercard", "checking", "savings", "cash", "the", "my", "and"]);
 
 /** Remembers which account or card an alert sender / card hint maps to. */
 function rememberedSource(draft: CaptureDraft): string {
   if (typeof window === "undefined") return "";
   try {
     const map = JSON.parse(localStorage.getItem(MEMORY_KEY) ?? "{}") as Record<string, string>;
+    // With no sender and no card there is nothing to remember a choice by.
+    if (!draft.source_label && !draft.card_hint) return "";
     return map[`${draft.source_label ?? ""}|${draft.card_hint ?? ""}`] ?? map[`${draft.source_label ?? ""}|`] ?? "";
   } catch {
     return "";
@@ -205,29 +207,17 @@ function DraftCard({ draft, data, onDone }: { draft: CaptureDraft; data: ReturnT
   const [err, setErr] = useState("");
 
   const sources = useMemo(() => [
-    ...accounts.filter((a) => !a.archived).map((a) => ({ value: `acct:${a.id}`, label: `${a.name} · ${a.currency}`, currency: a.currency, investing: a.type === "investing" })),
-    ...creditCards.filter((c) => !c.archived).map((c) => ({ value: `card:${c.id}`, label: `${c.name} (card) · ${c.currency}`, currency: c.currency, investing: false })),
+    ...accounts.filter((a) => !a.archived).map((a) => ({ value: `acct:${a.id}`, name: a.name, kind: "account" as const, label: `${a.name} · ${a.currency}`, currency: a.currency, investing: a.type === "investing" })),
+    ...creditCards.filter((c) => !c.archived).map((c) => ({ value: `card:${c.id}`, name: c.name, kind: "card" as const, label: `${c.name} (card) · ${c.currency}`, currency: c.currency, investing: false })),
   ], [accounts, creditCards]);
-  // First guess: your earlier choice for this sender/card, then an account or card
-  // whose name holds the last four digits, then the only one in the alert's currency.
-  const [guessedFrom, setGuessedFrom] = useState<"" | "remembered" | "digits" | "currency" | "name">("");
+  // First guess: see choosePaymentSource. A named but unresolved method shows why instead.
+  const [guessedFrom, setGuessedFrom] = useState<"" | "remembered" | "digits" | "named" | "currency" | "name">("");
+  const [unresolved, setUnresolved] = useState<{ tied: string[] } | null>(null);
   useEffect(() => {
     if (payFrom || sources.length === 0) return;
-    const remembered = rememberedSource(draft);
-    if (remembered && sources.some((s) => s.value === remembered)) { setPayFrom(remembered); setGuessedFrom("remembered"); return; }
-    const digits = draft.card_hint?.match(/\d{4}/)?.[0];
-    const byDigits = digits ? sources.filter((s) => s.label.includes(digits)) : [];
-    if (byDigits.length === 1) { setPayFrom(byDigits[0].value); setGuessedFrom("digits"); return; }
-    const byCurrency = draft.currency ? sources.filter((s) => s.currency === draft.currency && !s.investing) : [];
-    if (byCurrency.length === 1) { setPayFrom(byCurrency[0].value); setGuessedFrom("currency"); return; }
-    // A word from an account name in the alert, sender or Wallet card name ("QNB", "TD").
-    const haystack = ` ${[draft.source_label, draft.card_hint, draft.excerpt].filter(Boolean).join(" ").toLowerCase()} `;
-    const pool = byCurrency.length > 1 ? byCurrency : sources;
-    const byName = pool.filter((s) =>
-      s.label.split(" · ")[0].toLowerCase().split(/[^a-z0-9]+/)
-        .some((w) => w.length >= 2 && !GENERIC_WORDS.has(w) && haystack.includes(` ${w} `)),
-    );
-    if (byName.length === 1) { setPayFrom(byName[0].value); setGuessedFrom("name"); }
+    const guess = choosePaymentSource(draft, sources, rememberedSource(draft) || null);
+    if (guess.value !== null) { setPayFrom(guess.value); setGuessedFrom(guess.why); setUnresolved(null); }
+    else if (guess.named) setUnresolved({ tied: guess.tied });
   }, [draft, sources, payFrom]);
   const chosen = sources.find((s) => s.value === payFrom);
   // The alert's account (payFrom, remembered per sender and card) is where an incoming transfer arrived.
@@ -485,7 +475,14 @@ function DraftCard({ draft, data, onDone }: { draft: CaptureDraft; data: ReturnT
             </select>
             {guessedFrom && chosen && (
               <p className="mt-1 text-[11px] text-text-secondary">
-                {guessedFrom === "remembered" ? "Your last choice for this alert" : guessedFrom === "digits" ? `Matched card ${draft.card_hint}` : guessedFrom === "name" ? "Matched by name. Check it's right" : `Only ${chosen.currency} account. Check it's right`}
+                {guessedFrom === "remembered" ? "Your last choice for this alert" : guessedFrom === "digits" ? `Matched card ${draft.card_hint}` : guessedFrom === "named" ? `Matched “${draft.card_hint}”` : guessedFrom === "name" ? "Matched by name. Check it's right" : `Only ${chosen.currency} account. Check it's right`}
+              </p>
+            )}
+            {!payFrom && unresolved && (
+              <p className="mt-1 text-[11px] money-status-warning">
+                {unresolved.tied.length
+                  ? `“${draft.card_hint ?? "This"}” could be ${unresolved.tied.map((v) => sources.find((s) => s.value === v)?.name).join(" or ")}. Choose one.`
+                  : `No account or card matches “${draft.card_hint ?? "the payment method"}”. Choose one.`}
               </p>
             )}
           </div>
