@@ -38,6 +38,7 @@ if !input {
 if mode == "replay" {
     // Files written by the Money · Apple Pay automation before it called Money.
     // Each keeps its event_id, so a tap Money already saved comes back as a duplicate.
+    // Same place the automation's Save File writes: the Shortcuts folder (iCloud Drive › Shortcuts › Money Outbox).
     @outbox = getFile("Money Outbox", false)
     if !outbox {
         showNotification("Nothing pending.", "Money")
@@ -54,12 +55,16 @@ if mode == "replay" {
             @response = jsonRequest(api, "POST", {"source": "{pSource}", "amount": "{pAmount}", "merchant": "{pMerchant}", "card": "{pCard}", "captured_at": "{pCaptured}", "event_id": "{pEvent}"}, {"Authorization": "Bearer PASTE_CAPTURE_TOKEN_HERE"})
             @outcome = getValue(response, "status")
             @summary = getValue(response, "summary")
-            // Saved, already there, or unfixable: the file has done its job.
-            if outcome == "saved" || outcome == "duplicate" || outcome == "test" || outcome == "rejected" {
+            // Only a confirmed save removes the file. A rejected tap is kept so you can see why.
+            if outcome == "saved" || outcome == "duplicate" || outcome == "test" {
                 deleteFiles(file)
                 showNotification(summary, "Money")
             } else {
-                showNotification("Still pending: {summary}", "Money")
+                if outcome == "rejected" {
+                    showNotification("{summary} Kept in Money Outbox: check it in Files, then delete it.", "Money · Rejected")
+                } else {
+                    showNotification("Still pending: {summary}", "Money · Not sent")
+                }
             }
         }
     }
@@ -83,10 +88,14 @@ if mode == "replay" {
             if outcome == "saved" || outcome == "duplicate" || outcome == "test" {
                 showNotification(summary, "Money")
             } else {
-                if outcome {
-                    showNotification(summary, "Money · Not saved")
+                if outcome == "rejected" {
+                    showNotification(summary, "Money · Rejected")
                 } else {
-                    showNotification("No answer from Money. Check the inbox before sending again.", "Money · Not confirmed")
+                    if outcome {
+                        showNotification(summary, "Money · Not saved")
+                    } else {
+                        showNotification("No answer from Money. Check the inbox before sending again.", "Money · Not confirmed")
+                    }
                 }
             }
         } else {
