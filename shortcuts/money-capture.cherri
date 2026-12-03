@@ -1,0 +1,96 @@
+/*
+Money · Capture: the one interactive capture shortcut.
+Share text or screenshots to it, or run it and type, pick a screenshot, or send
+Apple Pay taps that the automation kept on the iPhone because Money didn't answer.
+Every capture becomes a draft in the Money inbox; nothing reaches the ledger
+until you confirm it there, so this shortcut does not ask you to review first.
+
+Build:  cherri shortcuts/money-capture.cherri --skip-sign   (then sign on a Mac, see docs/IPHONE-CAPTURE.md)
+Never commit a real token: replace the placeholder only in the copy you sign.
+*/
+#define name Money · Capture
+#define color green
+#define glyph dollarSign
+#define inputs image, text, richtext
+
+#include 'actions/photos'
+#include 'actions/images'
+#include 'actions/text'
+#include 'actions/web'
+#include 'actions/scripting'
+#include 'actions/documents'
+
+const api = "https://money.amirshetaia.com/api/capture"
+
+@mode = "capture"
+@input = ShortcutInput
+if !input {
+    menu "Capture to Money" {
+        item "Type it":
+            @input = prompt("What did you spend or receive?")
+        item "Pick a screenshot":
+            @input = selectPhotos(false)
+        item "Send pending Apple Pay":
+            @mode = "replay"
+    }
+}
+
+if mode == "replay" {
+    // Files written by the Money · Apple Pay automation before it called Money.
+    // Each keeps its event_id, so a tap Money already saved comes back as a duplicate.
+    @outbox = getFile("Money Outbox", false)
+    if !outbox {
+        showNotification("Nothing pending.", "Money")
+    } else {
+        @files = getFolderContents(outbox)
+        for file in files {
+            @entry = getDictionary(file)
+            @pSource = getValue(entry, "source")
+            @pAmount = getValue(entry, "amount")
+            @pMerchant = getValue(entry, "merchant")
+            @pCard = getValue(entry, "card")
+            @pCaptured = getValue(entry, "captured_at")
+            @pEvent = getValue(entry, "event_id")
+            @response = jsonRequest(api, "POST", {"source": "{pSource}", "amount": "{pAmount}", "merchant": "{pMerchant}", "card": "{pCard}", "captured_at": "{pCaptured}", "event_id": "{pEvent}"}, {"Authorization": "Bearer PASTE_CAPTURE_TOKEN_HERE"})
+            @outcome = getValue(response, "status")
+            @summary = getValue(response, "summary")
+            // Saved, already there, or unfixable: the file has done its job.
+            if outcome == "saved" || outcome == "duplicate" || outcome == "test" || outcome == "rejected" {
+                deleteFiles(file)
+                showNotification(summary, "Money")
+            } else {
+                showNotification("Still pending: {summary}", "Money")
+            }
+        }
+    }
+} else {
+    // One draft per shared item: two screenshots are two transactions until you say otherwise in the inbox.
+    for item in input {
+        @capture = "{item}"
+        @source = "manual"
+        @images = getImages(item)
+        if images {
+            @source = "screenshot"
+            @ocr = getTextFromImage(images)
+            @capture = "{ocr}"
+        }
+        if capture {
+            // shortcut: the token is pasted here, once per shortcut; rotate by editing it (docs/IPHONE-CAPTURE.md).
+            @response = jsonRequest(api, "POST", {"text": "{capture}", "source": "{source}"}, {"Authorization": "Bearer PASTE_CAPTURE_TOKEN_HERE"})
+            @outcome = getValue(response, "status")
+            @summary = getValue(response, "summary")
+            // Success is decided by status, never by the mere presence of a summary.
+            if outcome == "saved" || outcome == "duplicate" || outcome == "test" {
+                showNotification(summary, "Money")
+            } else {
+                if outcome {
+                    showNotification(summary, "Money · Not saved")
+                } else {
+                    showNotification("No answer from Money. Check the inbox before sending again.", "Money · Not confirmed")
+                }
+            }
+        } else {
+            showNotification("Nothing to send: no readable text.", "Money")
+        }
+    }
+}

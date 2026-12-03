@@ -615,12 +615,12 @@ function IphoneHelp({ demo }: { demo: boolean }) {
           </button>
         )}
         <ol className="list-decimal space-y-2 pl-5">
-          <li><span className="text-text-primary">Wallet tap:</span> Shortcuts → Automation → Wallet/Transaction → pick cards → Run Immediately. Send Merchant, Amount and Card.</li>
+          <li><span className="text-text-primary">Wallet tap:</span> Shortcuts → Automation → Wallet/Transaction → pick cards → Run Immediately. Send Merchant, Amount and Card as fields, plus a random event_id so two identical purchases stay two drafts.</li>
           <li><span className="text-text-primary">Bank SMS:</span> Automation → Message → “Message Contains” a phrase your bank always uses → Run Immediately. Send Shortcut Input.</li>
           <li><span className="text-text-primary">Receipt, email or screenshot:</span> a Share Sheet Shortcut that runs Extract Text from Image when given an image, then sends the text.</li>
         </ol>
         <p className="rounded-xl bg-bg-elevated px-3 py-2 font-mono text-xs text-text-primary break-all">
-          POST {origin}/api/capture · Authorization: Bearer &lt;MONEY_CAPTURE_TOKEN&gt; · JSON {"{"}text, source, sender, merchant, amount, currency, card{"}"}
+          POST {origin}/api/capture · Authorization: Bearer &lt;MONEY_CAPTURE_TOKEN&gt; · JSON {"{"}text, source, sender, merchant, amount, currency, card, date, captured_at, event_id{"}"} → status, summary
         </p>
         {demo && <p>In the demo, paste text above instead; nothing is sent anywhere.</p>}
       </div>

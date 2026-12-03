@@ -96,6 +96,7 @@ Open [http://localhost:3000](http://localhost:3000) for the main app, or [http:/
 | `MONEY_PUSH_VAPID_SUBJECT` | For push | VAPID subject (e.g. `mailto:you@example.com`) |
 | `CRON_SECRET` | For scheduled jobs | Secret to authenticate push reminders and net-worth captures |
 | `MONEY_CAPTURE_TOKEN` | For iPhone capture | Random string (24+ chars) that Shortcuts send as `Authorization: Bearer …` to `/api/capture`. It can only create inbox drafts. See [docs/IPHONE-CAPTURE.md](docs/IPHONE-CAPTURE.md). |
+| `MONEY_CAPTURE_TOKEN_PREVIOUS` | Only while rotating | The old capture token, still accepted until you've updated every Shortcut. Remove it afterwards. |
 | `NEXT_PUBLIC_ENABLE_ANALYTICS` | No | Set to `true` to enable Vercel Analytics |
 | `NEXT_PUBLIC_ENABLE_SPEED_INSIGHTS` | No | Set to `true` to enable Vercel Speed Insights |
 
