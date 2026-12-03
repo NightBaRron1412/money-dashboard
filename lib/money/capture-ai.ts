@@ -4,9 +4,9 @@ type ReceiptGuess = { merchant?: string | null; total?: number | string | null; 
 
 const RECEIPT_TEXT = /\b(sub ?total|total|hst|gst|pst|qst|vat|items?|qty|cashier|receipt)\b/i;
 
-/** Receipts only, and only when the rules left the store or the total unclear. Bank alerts never go to AI. */
+/** Receipts only, and only when the rules left the store or the total unclear. Bank SMS, email, notifications and Wallet taps never go to AI. */
 export function needsReceiptHelp(text: string, draft: CaptureDraftFields): boolean {
-  const receipt = draft.source === "receipt" || draft.source === "screenshot" || RECEIPT_TEXT.test(text);
+  const receipt = draft.source === "receipt" || draft.source === "screenshot" || (draft.source === "manual" && RECEIPT_TEXT.test(text));
   return receipt && (!draft.merchant || draft.uncertain.includes("merchant") || draft.uncertain.includes("amount"));
 }
 

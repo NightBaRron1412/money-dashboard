@@ -18,6 +18,12 @@ export interface CaptureInput {
   currency?: string | null;
   card?: string | null;
   date?: string | null;
+  /** Client-made id for one event. Retries reuse it; two taps never share it. Not a time. */
+  event_id?: string | null;
+  /** When the phone captured it, ISO 8601 with offset. Gives the local day if nothing better is known. */
+  captured_at?: string | null;
+  /** Who the alert should come from, when the phone can't say who it actually came from. */
+  expected_sender?: string | null;
 }
 
 export interface CaptureDraftFields {
@@ -62,9 +68,13 @@ function currencyOf(token: string | undefined): CurrencyCode | null {
 const toNumber = (s: string) => Number(s.replace(/[,٬]/g, ""));
 
 /** Keep only what review needs: trimmed, card/account numbers masked to last 4. */
+/** Card, account and phone numbers become "•••• 1234". */
+export function maskLongNumbers(text: string): string {
+  return text.replace(/\d[\d -]{7,}\d/g, (m) => "•••• " + m.replace(/\D/g, "").slice(-4));
+}
+
 export function redactExcerpt(text: string): string {
-  return text
-    .replace(/\d[\d -]{7,}\d/g, (m) => "•••• " + m.replace(/\D/g, "").slice(-4))
+  return maskLongNumbers(text)
     .replace(/\s+/g, " ")
     .trim()
     .slice(0, 280);
@@ -104,6 +114,11 @@ function parseDate(text: string, today: string, preferDayFirst: boolean): { date
 
 const BALANCE_CONTEXT = /(avail(able)?|bal(ance)?|limit|الرصيد)\W{0,3}(is|:)?\W{0,3}$/i;
 
+/** Declined or failed payments move no money; they must never become drafts. */
+export function isDeclined(text: string): boolean {
+  return /\b(declined|unsuccessful|was not (completed|approved|successful)|insufficient funds|transaction failed|payment failed)\b|مرفوض|رفض/i.test(text);
+}
+
 function detectKind(t: string): CaptureKind | null {
   if (/\b(refund|refunded|reversal|reversed|returned|credited back|chargeback)\b|استرداد/i.test(t)) return "refund";
   if (/\b(payment (received|posted)|thank you for (your )?payment|card payment)\b/i.test(t)) return "card_payment";
@@ -125,11 +140,19 @@ export function parseCapture(input: CaptureInput, today: string): CaptureDraftFi
 
   // Amount: structured value wins; else first currency-tagged amount not describing a balance.
   let amount: number | null = null;
+  let amountNote: string | null = null;
   let currency: CurrencyCode | null = currencyOf(input.currency ?? undefined);
   if (input.amount !== undefined && input.amount !== null && String(input.amount).trim() !== "") {
     const raw = String(input.amount);
-    const n = toNumber(raw.replace(/[^\d.,]/g, ""));
+    const digits = raw.replace(/[^\d.,]/g, "");
+    // "10,45" and "1.250,50" are comma-decimal; "1,250" and "1,250.50" are this phone's own format.
+    // "1.250" is 1250 in a comma-decimal locale but 1.25 here: refuse to guess, ask in the inbox.
+    const ambiguous = /^\d{1,3}(\.\d{3})+$/.test(digits);
+    const n = ambiguous ? NaN
+      : /^[\d.]*,\d{1,2}$/.test(digits) ? Number(digits.replace(/\./g, "").replace(",", "."))
+      : toNumber(digits);
     if (Number.isFinite(n) && n > 0) amount = n;
+    if (ambiguous) amountNote = `Amount sent as "${raw.trim().slice(0, 40)}", unclear whether that is ${digits.replace(/\./g, "")} or ${digits}`;
     currency ??= currencyOf(raw.replace(/[\d.,\s]/g, "")) ?? null;
   }
   let available_balance: number | null = null;
@@ -142,6 +165,8 @@ export function parseCapture(input: CaptureInput, today: string): CaptureDraftFi
     for (const m of text.matchAll(AMOUNT_RE)) {
       const before = text.slice(Math.max(0, (m.index ?? 0) - 24), m.index);
       if (BALANCE_CONTEXT.test(before)) continue;
+      // "EGP 1.250,50" or "EGP 1.250": the match stops mid-number, so it would read 1.25.
+      if (/^(\d|[.,]\d)/.test(text.slice((m.index ?? 0) + m[0].length))) { uncertain.add("amount"); continue; }
       found.push({ amount: toNumber(m[2] ?? m[3]), currency: m[1] ?? m[4], index: m.index ?? 0 });
     }
     const receipt = source === "receipt" || source === "screenshot" || RECEIPT_HINT.test(text);
@@ -185,8 +210,12 @@ export function parseCapture(input: CaptureInput, today: string): CaptureDraftFi
   // Date
   const preferDayFirst = currency !== "USD";
   let occurred_on = today;
+  // The transaction's own date (given, or written in the alert) beats the capture time,
+  // which beats the server's day: the phone's local day is right wherever you are.
   const rawDate = input.date?.trim();
-  const parsed = rawDate ? parseDate(rawDate, today, preferDayFirst) : text ? parseDate(text, today, preferDayFirst) : { date: null, ambiguous: false };
+  let parsed = rawDate ? parseDate(rawDate, today, preferDayFirst) : text ? parseDate(text, today, preferDayFirst) : { date: null, ambiguous: false };
+  const capturedDay = input.captured_at?.trim().match(/^(\d{4})-(\d{2})-(\d{2})T/);
+  if (!parsed.date && capturedDay) parsed = { date: isoDate(+capturedDay[1], +capturedDay[2], +capturedDay[3]), ambiguous: false };
   if (parsed.date) occurred_on = parsed.date;
   if (parsed.ambiguous) uncertain.add("date");
 
@@ -200,7 +229,7 @@ export function parseCapture(input: CaptureInput, today: string): CaptureDraftFi
 
   return {
     source,
-    source_label: cleanMerchant(input.sender) ?? null,
+    source_label: cleanMerchant(input.sender) ?? (cleanMerchant(input.expected_sender) ? `${cleanMerchant(input.expected_sender)} (unverified)` : null),
     kind: kind ?? "expense",
     amount,
     currency,
@@ -209,7 +238,7 @@ export function parseCapture(input: CaptureInput, today: string): CaptureDraftFi
     card_hint,
     pending: /\b(pending|authori[sz]ation|authori[sz]ed|on hold|hold)\b|معلق/i.test(text),
     uncertain: [...uncertain],
-    excerpt: text ? redactExcerpt(text) : null,
+    excerpt: text ? redactExcerpt(text) : amountNote,
     available_balance,
   };
 }

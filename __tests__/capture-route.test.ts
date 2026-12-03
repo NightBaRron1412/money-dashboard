@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 // In-memory stand-in for the drafts table, enforcing the unique dedupe rule.
 const rows: { id: string; dedupe_hash: string; status: string }[] = [];
 let raceOnce = false;
+let recentCount: number | null = null; // drafts created in the last hour, as the database would count them
 
 vi.mock("@/lib/supabase-server", () => ({
   requireAuth: async () => new Response(JSON.stringify({ error: "Unauthorized" }), { status: 401 }),
@@ -10,7 +11,9 @@ vi.mock("@/lib/supabase-server", () => ({
     from: () => {
       let hash = "";
       const q = {
-        select: () => q,
+        select: (_cols?: string, opts?: { head?: boolean }) => (opts?.head
+          ? { eq: () => ({ gte: async () => ({ count: recentCount ?? rows.length }) }) }
+          : q),
         eq: (col: string, v: string) => { if (col === "dedupe_hash") hash = v; return q; },
         maybeSingle: async () => ({ data: raceOnce ? null : rows.find((r) => r.dedupe_hash === hash) ?? null }),
         update: (vals: { status: string }) => ({
@@ -46,7 +49,7 @@ const post = async (body: unknown, auth?: string) => {
 const alert = { source: "sms", text: "Your card ending 1234 was charged EGP 10.00 at SAMPLE SHOP" };
 
 describe("POST /api/capture", () => {
-  beforeEach(() => { rows.length = 0; raceOnce = false; process.env.MONEY_CAPTURE_TOKEN = TOKEN; });
+  beforeEach(() => { rows.length = 0; raceOnce = false; recentCount = null; process.env.MONEY_CAPTURE_TOKEN = TOKEN; });
 
   it("rejects a missing or wrong token with a readable summary", async () => {
     for (const auth of [undefined, "Bearer wrong", `Bearer ${TOKEN}x`, TOKEN]) {
@@ -66,8 +69,10 @@ describe("POST /api/capture", () => {
     expect(first.status).toBe(201);
     expect((await first.json()).summary).toBe("EGP 10.00 · SAMPLE SHOP");
 
-    // Re-sent while still pending: re-read in place, still one draft.
-    expect((await post(alert, `Bearer ${TOKEN}`)).status).toBe(201);
+    // Re-sent while still pending: re-read in place, still one draft, and the caller is told.
+    const resent = await post(alert, `Bearer ${TOKEN}`);
+    expect(resent.status).toBe(200);
+    expect(await resent.json()).toMatchObject({ ok: true, status: "duplicate", duplicate: true });
     expect(rows).toHaveLength(1);
 
     raceOnce = true; // both requests passed the existence check; the insert hits the unique rule
@@ -89,5 +94,89 @@ describe("POST /api/capture", () => {
   it("rejects an empty capture", async () => {
     const res = await post({ text: "  " }, `Bearer ${TOKEN}`);
     expect(res.status).toBe(400);
+  });
+
+  it("labels every outcome with a machine-readable status", async () => {
+    expect(await (await post(alert, "Bearer wrong")).json()).toMatchObject({ ok: false, status: "unauthorized" });
+    expect(await (await post({ text: " " }, `Bearer ${TOKEN}`)).json()).toMatchObject({ ok: false, status: "rejected" });
+    expect(await (await post(alert, `Bearer ${TOKEN}`)).json()).toMatchObject({ ok: true, status: "saved", id: "d1" });
+  });
+
+  const tap = { source: "wallet", amount: "$4.50", merchant: "Tim Hortons", card: "Wealthsimple VIP", date: "2026-11-29" };
+
+  it("keeps two identical Wallet taps as two drafts, and a retry of one tap as one", async () => {
+    const first = await post({ ...tap, event_id: "2026-11-29T08:01:02.120-0500" }, `Bearer ${TOKEN}`);
+    const second = await post({ ...tap, event_id: "2026-11-29T08:03:40.007-0500" }, `Bearer ${TOKEN}`);
+    expect([first.status, second.status]).toEqual([201, 201]);
+    expect(rows).toHaveLength(2);
+
+    const retry = await post({ ...tap, event_id: "2026-11-29T08:01:02.120-0500" }, `Bearer ${TOKEN}`);
+    expect(await retry.json()).toMatchObject({ status: "duplicate" });
+    expect(rows).toHaveLength(2);
+  });
+
+  it("keeps a Wallet tap that only names the card, but rejects an empty manual run", async () => {
+    const cardOnly = await post({ source: "wallet", amount: "", merchant: "", card: "Wealthsimple VIP", event_id: "e1" }, `Bearer ${TOKEN}`);
+    expect(cardOnly.status).toBe(201);
+    expect((await cardOnly.json()).summary).toMatch(/Amount needed/);
+
+    const manualRun = await post({ source: "wallet", amount: "", merchant: "", card: "", event_id: "e2" }, `Bearer ${TOKEN}`);
+    expect(manualRun.status).toBe(400);
+    expect(rows).toHaveLength(1);
+  });
+
+  it("self-test and dry run check the whole path but never write", async () => {
+    const self = await post({ text: "DEBUG SELF TEST" }, `Bearer ${TOKEN}`);
+    expect(await self.json()).toMatchObject({ ok: true, status: "test", summary: expect.stringMatching(/^SELF_TEST_OK/) });
+
+    const dry = await post({ ...alert, dry_run: true }, `Bearer ${TOKEN}`);
+    expect(await dry.json()).toMatchObject({ status: "test", draft: { amount: 10, currency: "EGP", merchant: "SAMPLE SHOP" } });
+    expect(rows).toHaveLength(0);
+
+    // Without a valid token, the self-test is refused like anything else.
+    expect((await post({ text: "DEBUG SELF TEST" }, "Bearer wrong")).status).toBe(401);
+  });
+
+  it("accepts the previous token during a rotation, and only while it is set", async () => {
+    const OLD = "o".repeat(32);
+    process.env.MONEY_CAPTURE_TOKEN_PREVIOUS = OLD;
+    expect((await post(alert, `Bearer ${OLD}`)).status).toBe(201);
+    delete process.env.MONEY_CAPTURE_TOKEN_PREVIOUS;
+    expect((await post(alert, `Bearer ${OLD}`)).status).toBe(401);
+  });
+
+  it("never drafts a declined or failed payment", async () => {
+    const res = await post({ source: "sms", text: "Your card ending 1234 transaction of EGP 50.00 at SHOP was declined" }, `Bearer ${TOKEN}`);
+    expect(res.status).toBe(422);
+    expect(await res.json()).toMatchObject({ ok: false, status: "rejected" });
+    expect(rows).toHaveLength(0);
+  });
+
+  it("rate-limits new drafts per hour, but still answers duplicates and fails open", async () => {
+    await post(alert, `Bearer ${TOKEN}`);
+    recentCount = 60;
+    const limited = await post({ ...alert, text: alert.text + " again" }, `Bearer ${TOKEN}`);
+    expect(limited.status).toBe(429);
+    expect(await limited.json()).toMatchObject({ ok: false, status: "rate_limited" });
+    expect(await (await post(alert, `Bearer ${TOKEN}`)).json()).toMatchObject({ status: "duplicate" });
+    expect(rows).toHaveLength(1);
+  });
+
+  it("reads a replayed outbox file as JSON even without a JSON content type", async () => {
+    const { POST } = await import("../app/api/capture/route");
+    const res = await POST(new Request("https://x.test/api/capture", {
+      method: "POST",
+      headers: { authorization: `Bearer ${TOKEN}`, "content-type": "application/octet-stream" },
+      body: JSON.stringify({ ...tap, event_id: "replayed-1" }),
+    }));
+    expect(res.status).toBe(201);
+    expect((await res.json()).summary).toMatch(/4\.50 · Tim Hortons/);
+  });
+
+  it("labels an SMS whose sender the phone couldn't confirm as unverified", async () => {
+    const dry = await post({ ...alert, expected_sender: "QNB", dry_run: true }, `Bearer ${TOKEN}`);
+    expect((await dry.json()).draft.source_label).toBe("QNB (unverified)");
+    const actual = await post({ ...alert, sender: "QNB", expected_sender: "QNB", dry_run: true }, `Bearer ${TOKEN}`);
+    expect((await actual.json()).draft.source_label).toBe("QNB");
   });
 });

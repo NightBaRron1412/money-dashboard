@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Transaction } from "@/lib/money/database.types";
-import { findCaptureMatches, parseCapture, redactExcerpt } from "@/lib/money/capture";
+import { findCaptureMatches, maskLongNumbers, parseCapture, redactExcerpt } from "@/lib/money/capture";
 
 const TODAY = "2026-11-29";
 
@@ -135,5 +135,58 @@ describe("receipt text from a screenshot (sanitized)", () => {
   it("never reads a quantity before a dollar sign as the amount", () => {
     const d = parseCapture({ text: "Paper Bag 1 $0.25\nItem 2 $10.00" }, TODAY);
     expect(d.amount).toBe(10);
+  });
+});
+
+describe("Wallet amounts", () => {
+  it("reads comma-decimal amounts instead of multiplying them by 100", () => {
+    for (const [amount, want] of [["10,45", 10.45], ["10.45", 10.45], ["1,250", 1250], ["1.250,50", 1250.5], ["1,250.50", 1250.5], ["12.5", 12.5], ["$10.45", 10.45], ["CA$1,250.00", 1250]] as const) {
+      const d = parseCapture({ source: "wallet", amount, card: "Card" }, TODAY);
+      expect(d.amount).toBe(want);
+      expect(d.uncertain).not.toContain("amount");
+    }
+  });
+
+  it("refuses to guess 1.250 (1250 or 1.25?) and shows what was sent", () => {
+    for (const amount of ["1.250", "EGP 2.500.000"]) {
+      const d = parseCapture({ source: "wallet", amount, card: "Card" }, TODAY);
+      expect(d.amount).toBeNull();
+      expect(d.uncertain).toContain("amount");
+      expect(d.excerpt).toMatch(/unclear whether/);
+    }
+  });
+
+  it("doesn't read 1.25 out of a comma-decimal amount in alert text", () => {
+    for (const text of ["Purchase of EGP 1.250,50 at SHOP", "Purchase of EGP 1.250 at SHOP"]) {
+      const d = parseCapture({ source: "sms", text }, TODAY);
+      expect(d.amount).toBeNull();
+      expect(d.uncertain).toContain("amount");
+    }
+  });
+
+  it("keeps merchant and card from the fields of the observed Apple Pay tap", () => {
+    // Real tap: "$10.45" at "Amd" on "Wealthsimple VIP". As sentence text the merchant and card were lost.
+    const d = parseCapture({ source: "wallet", amount: "$10.45", merchant: "Amd", card: "Wealthsimple VIP" }, TODAY);
+    expect(d).toMatchObject({ source: "wallet", kind: "expense", amount: 10.45, merchant: "Amd", card_hint: "Wealthsimple VIP", currency: null });
+    expect(d.uncertain).toEqual(["currency"]); // a bare $ is CAD or USD: the inbox takes it from the chosen card
+  });
+});
+
+describe("capture dates", () => {
+  it("uses the phone's local day, not the server's, when nothing better is known", () => {
+    // 01:30 in Cairo on Dec 4 is still Dec 3 in Toronto.
+    const d = parseCapture({ source: "wallet", amount: "EGP 100.00", card: "QNB", captured_at: "2026-12-04T01:30:00+02:00" }, "2026-12-03");
+    expect(d.occurred_on).toBe("2026-12-04");
+  });
+
+  it("keeps the transaction date written in the alert over the capture time", () => {
+    const d = parseCapture({ source: "sms", text: "Card ending 4821 charged EGP 10.00 at SHOP on 28/11/2026", captured_at: "2026-12-04T09:00:00+02:00" }, "2026-12-04");
+    expect(d.occurred_on).toBe("2026-11-28");
+  });
+});
+
+describe("what may reach the model", () => {
+  it("masks card and account numbers", () => {
+    expect(maskLongNumbers("Card 4111 1111 1111 1234 total 12.50")).toBe("Card •••• 1234 total 12.50");
   });
 });

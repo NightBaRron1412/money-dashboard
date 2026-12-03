@@ -47,18 +47,109 @@ Still unverified, and only a real device can confirm:
 - **Your choices are remembered:** the account or card picked for a sender and card hint is reused next time.
 - **Same flow everywhere:** the inbox appears in the overview's attention row, in Reconcile (a draft matching the difference is a likely missing entry), and in Subscriptions (match a renewal to an existing charge).
 
-### Shortcut recipes
+### API contract (`POST /api/capture`)
 
-Set the token in Vercel first (`MONEY_CAPTURE_TOKEN`, 24+ random characters), then build these in the Shortcuts app:
+JSON fields, all optional but something must be sent:
 
-1. **Wallet tap:** Automation → Transaction/Wallet → choose cards → Run Immediately.
-   - Action: Get Contents of URL, `https://<your domain>/api/capture`, Method POST, Header `Authorization: Bearer <token>`, JSON body `source: wallet`, `merchant: Merchant`, `amount: Amount`, `card: Card`.
-2. **Bank SMS:** Automation → Message → Message Contains, e.g. "was charged" or "تم خصم" → Run Immediately.
-   - Same request with `source: sms`, `sender: <bank name>`, `text: Shortcut Input`.
-3. **Share receipt or screenshot:** a new shortcut, Show in Share Sheet, accepting Images, Text and PDFs.
-   - If the input is an image, add Extract Text from Image.
-   - Send `source: screenshot` (or `receipt`) with `text`.
-   - Add Show Notification with the response's `summary` so you see what was captured.
+| Field | Meaning |
+|---|---|
+| `text` | Alert, receipt or typed text |
+| `source` | `wallet`, `sms`, `screenshot`, `manual`, `email`, `receipt`, `notification` |
+| `amount`, `merchant`, `card`, `currency` | Structured values (Wallet) |
+| `sender` | The sender the phone **reported**. Never hard-code it |
+| `expected_sender` | Who it should be from; shown as "QNB (unverified)" when `sender` is missing |
+| `date` | The transaction's own date, when known |
+| `captured_at` | ISO 8601 with offset, when the phone captured it. Gives the local day only if `date` and the text have none |
+| `event_id` | Random id made once per event and reused on retries. Identity only: never a time |
+| `dry_run` | `true`: check auth and parsing, write nothing |
+
+Body may be sent with or without `Content-Type: application/json` if it starts with `{`.
+
+| `status` | HTTP | Meaning | Retry? |
+|---|---|---|---|
+| `saved` | 201 | New draft in the inbox (or a dismissed one brought back) | No |
+| `duplicate` | 200 | Already in the inbox or already added | No |
+| `test` | 200 | `dry_run`, or the text `DEBUG SELF TEST`; nothing written | No |
+| `rejected` | 400/413/422 | Empty, unreadable, too long, or a declined/failed payment | No |
+| `unauthorized` | 401 | Wrong or missing token | After fixing the token |
+| `rate_limited` | 429 | More than 60 new drafts in the past hour | Later |
+| `error` | 500 | Database write failed | Yes, same request |
+
+Success is `saved`, `duplicate` or `test`. A non-empty `summary` proves nothing: failures have summaries too.
+
+Rules worth knowing:
+- **Duplicates:** with `event_id`, one id is one event. Without it, the same `source` + text is one event; bank SMS text includes the changing available balance, so separate purchases differ. A duplicate is answered before any AI call.
+- **Amounts:** `10,45` → 10.45, `1,250` → 1250, `1.250,50` → 1250.50, `1,250.50` → 1250.50. `1.250` is ambiguous (1250 or 1.25), so the draft gets no amount, a flag, and a note showing what was sent.
+- **Incomplete drafts:** a Wallet tap with only the card is kept as an incomplete draft. The inbox won't confirm any draft without an amount and a currency.
+- **AI:** only for receipts and screenshots (or typed text that looks like a receipt), with long numbers masked. Bank SMS, email, notifications and Wallet taps never go to AI.
+
+### Shortcuts (3 in total)
+
+Cherri can't create personal automations, and Wallet variables (Amount, Merchant, Card or Pass) only exist inside the automation, so the two automations are built by hand. Both call the API directly (no Run Shortcut).
+
+**Money · Apple Pay** (automation, with an on-phone outbox)
+
+Shortcuts → Automation → + → **Wallet** → choose all payment cards, Categories: Any, Merchants: Any → **Run Immediately**, Notify When Run on (turn off after testing) → New Blank Automation. Add, in order:
+
+1. **Random Number** 100000000 to 999999999.
+2. **Random Number** 100000000 to 999999999.
+3. **Text** `ap-[Random Number][Random Number 2]` → rename the output **EventID**.
+4. **Format Date**: Current Date, Date Format **ISO 8601**, Include ISO 8601 Time **on** → rename **CapturedAt**.
+5. **Dictionary**, all values Text: `source` = `wallet`, `amount` = Amount, `merchant` = Merchant, `card` = Card or Pass, `captured_at` = CapturedAt, `event_id` = EventID.
+6. **Save File**: Dictionary. Ask Where to Save **off**, Subpath `Money Outbox/[EventID].json`, Overwrite If File Exists **on**.
+7. **Get Contents of URL**: `https://money.amirshetaia.com/api/capture`, Method POST.
+   - Headers: `Authorization` = `Bearer <token>`, `Content-Type` = `application/json`.
+   - Request Body: **File** = Dictionary.
+8. **Get Dictionary Value**: `status` in Contents of URL → rename **Outcome**.
+9. **Get Dictionary Value**: `summary` in Contents of URL → rename **Summary**.
+10. **If** — **Any** of: Outcome is `saved` / is `duplicate` / is `test` / is `rejected`:
+    - **Delete Files**: Saved File (Confirm Before Deleting **off**)
+    - **Show Notification**: title `Money`, body Summary
+    - **Otherwise**: **Show Notification**: title `Money · Kept on iPhone`, body `Not confirmed: [Summary] Open Money · Capture → Send pending Apple Pay.`
+    - **End If**
+
+No missing-value checks: an empty manual run comes back `rejected` (the file is deleted), and a tap with only the card becomes an incomplete draft.
+
+If Money can't be reached, step 7 stops the automation and the file stays in iCloud Drive/Shortcuts/Money Outbox. Resending reuses the event_id, so it is always safe.
+
+**Money · QNB SMS** (automation)
+
+Automation → + → **Message** → Message Contains `Successful transaction` (Sender: leave empty unless iOS lets you pick QNB) → **Run Immediately** → New Blank Automation. Add:
+
+1. **Format Date**: Current Date, ISO 8601, include time → **CapturedAt**.
+2. **Get Contents of URL**: same URL, POST, headers `Authorization` and `Content-Type: application/json`. Request Body **JSON**, all Text:
+   - `text` = Shortcut Input. If tapping it offers a **Content/Text** property, choose that.
+   - `source` = `sms`
+   - `expected_sender` = `QNB`
+   - `captured_at` = CapturedAt
+   - `sender` = Shortcut Input → **Sender**, only if iOS offers that property. Otherwise leave this field out; never type QNB here.
+3. **Get Dictionary Value** `status` → **Outcome**; **Get Dictionary Value** `summary` → **Summary**.
+4. **If** Any of: Outcome is `saved` / `duplicate` / `test` / `rejected`:
+   - **Show Notification**: `Money`, Summary
+   - **Otherwise**: **Show Notification**: `Money · Not sent`, `[Summary] The SMS is still in Messages: share it to Money · Capture.`
+
+There's no outbox here: the SMS itself stays in Messages. Only the "Successful transaction" wording has been seen (see `__tests__/capture.test.ts`). Declined or failed alerts are rejected by the server even if they arrive. Share other QNB messages (refunds, ATM, transfers) with Money · Capture until their wording is known, then add one automation per phrase.
+
+**Money · Capture** (`shortcuts/money-capture.cherri`)
+
+Share Sheet for text, rich text and images. Run with no input to Type it, Pick a screenshot, or Send pending Apple Pay.
+- Each screenshot is read on the phone and becomes its own draft. There's no review prompt: the inbox is the review.
+- Type `DEBUG SELF TEST` to check token, network and server; it writes nothing.
+
+To build it:
+1. Copy the file outside the repo and replace both `PASTE_CAPTURE_TOKEN_HERE`.
+2. Run `cherri money-capture.cherri --skip-sign`.
+3. Sign on a Mac: `shortcuts sign -m anyone -i in.shortcut -o out.shortcut`.
+4. After import, open **Delete Files** and turn off Confirm Before Deleting.
+
+### Rotating the token (optional; do it whenever you want a new one)
+
+1. Generate one: `openssl rand -base64 32`.
+2. In Vercel, set `MONEY_CAPTURE_TOKEN_PREVIOUS` = current token and `MONEY_CAPTURE_TOKEN` = new token, then redeploy. Both now work.
+3. Update the header in Money · Apple Pay, Money · QNB SMS and both requests in Money · Capture. Run `DEBUG SELF TEST`.
+4. Delete `MONEY_CAPTURE_TOKEN_PREVIOUS` and redeploy. The old token now gets 401.
+
+The token can only create inbox drafts, capped at 60 new ones per hour.
 
 ## Decision matrix
 

@@ -31,3 +31,11 @@ describe("receipt AI fallback", () => {
     expect(await refineReceipt(receipt, draft, async () => { throw new Error("503"); })).toEqual(draft);
   });
 });
+
+describe("bank alerts never reach the model", () => {
+  it("skips an SMS even when it mentions a total", () => {
+    const text = "QNB: Successful transaction total EGP 10.00 @SHOP";
+    expect(needsReceiptHelp(text, parseCapture({ source: "sms", text }, TODAY))).toBe(false);
+  });
+});
+
