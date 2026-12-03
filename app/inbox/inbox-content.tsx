@@ -230,12 +230,14 @@ function DraftCard({ draft, data, onDone }: { draft: CaptureDraft; data: ReturnT
     if (byName.length === 1) { setPayFrom(byName[0].value); setGuessedFrom("name"); }
   }, [draft, sources, payFrom]);
   const chosen = sources.find((s) => s.value === payFrom);
+  // The alert's account (payFrom, remembered per sender and card) is where an incoming transfer arrived.
+  const incoming = kind === "transfer" && draft.direction === "in";
   const effectiveCurrency = (currency || chosen?.currency || null) as CurrencyCode | null;
   const amt = Number(amount);
 
   const matches = useMemo(
-    () => findCaptureMatches({ kind, amount: Number.isFinite(amt) && amt > 0 ? amt : null, currency: effectiveCurrency, merchant: merchant || null, occurred_on: date, pending: draft.pending }, transactions, creditCardCharges),
-    [kind, amt, effectiveCurrency, merchant, date, draft.pending, transactions, creditCardCharges],
+    () => findCaptureMatches({ kind, amount: Number.isFinite(amt) && amt > 0 ? amt : null, currency: effectiveCurrency, merchant: merchant || null, occurred_on: date, pending: draft.pending, direction: draft.direction }, transactions, creditCardCharges),
+    [kind, amt, effectiveCurrency, merchant, date, draft.pending, draft.direction, transactions, creditCardCharges],
   );
   const txById = useMemo(() => new Map(transactions.map((t) => [t.id, t])), [transactions]);
   // The same purchase often arrives twice (Wallet tap, then the bank SMS). An exact
@@ -335,7 +337,7 @@ function DraftCard({ draft, data, onDone }: { draft: CaptureDraft; data: ReturnT
       return;
     }
 
-    if (!chosen) return setErr(kind === "transfer" ? "Choose the account money left." : "Choose the account or card.");
+    if (!chosen) return setErr(incoming ? "Choose the account the money reached." : kind === "transfer" ? "Choose the account money left." : "Choose the account or card.");
     if (chosen.currency !== effectiveCurrency && kind !== "transfer") return setErr(`${chosen.label} uses ${chosen.currency}. Change the currency or pick another account.`);
     const [srcType, srcId] = payFrom.split(":") as ["acct" | "card", string];
     const value = Math.round(amt * 100) / 100;
@@ -384,7 +386,7 @@ function DraftCard({ draft, data, onDone }: { draft: CaptureDraft; data: ReturnT
       } else if (kind === "transfer") {
         if (srcType !== "acct" || !toAccount) throw new Error("Choose both accounts.");
         if (toAccount === srcId) throw new Error("Choose two different accounts.");
-        txId = (await createTransaction({ ...base, type: "transfer", account_id: null, from_account_id: srcId, to_account_id: toAccount, category: null })).id;
+        txId = (await createTransaction({ ...base, type: "transfer", account_id: null, from_account_id: incoming ? toAccount : srcId, to_account_id: incoming ? srcId : toAccount, category: null })).id;
       } else if (kind === "card_payment") {
         if (srcType !== "acct" || !toAccount) throw new Error("Choose the paying account and the card.");
         await createCreditCardPayment({ card_id: toAccount, account_id: srcId, date, amount: value, notes: base.notes });
@@ -474,7 +476,7 @@ function DraftCard({ draft, data, onDone }: { draft: CaptureDraft; data: ReturnT
         </div>
         {!linkMode && (
           <div className="col-span-2 sm:col-span-3">
-            <label className="money-label" htmlFor={`${draft.id}-src`}>{kind === "income" ? "Deposited to" : kind === "transfer" || kind === "card_payment" ? "From account" : kind === "refund" ? "Refunded to" : "Paid with"}</label>
+            <label className="money-label" htmlFor={`${draft.id}-src`}>{kind === "income" ? "Deposited to" : incoming ? "To account" : kind === "transfer" || kind === "card_payment" ? "From account" : kind === "refund" ? "Refunded to" : "Paid with"}</label>
             <select id={`${draft.id}-src`} value={payFrom} onChange={(e) => { setPayFrom(e.target.value); setGuessedFrom(""); }} className={cn("money-input", !payFrom && flag("card"))}>
               <option value="">Choose…</option>
               {sources.filter((s) => (kind === "income" || kind === "transfer" || kind === "card_payment" ? s.value.startsWith("acct:") : true)).map((s) => (
@@ -490,7 +492,7 @@ function DraftCard({ draft, data, onDone }: { draft: CaptureDraft; data: ReturnT
         )}
         {!linkMode && (kind === "transfer" || kind === "card_payment") && (
           <div className="col-span-2 sm:col-span-3">
-            <label className="money-label" htmlFor={`${draft.id}-to`}>{kind === "transfer" ? "To account" : "Card paid"}</label>
+            <label className="money-label" htmlFor={`${draft.id}-to`}>{incoming ? "From account" : kind === "transfer" ? "To account" : "Card paid"}</label>
             <select id={`${draft.id}-to`} value={toAccount} onChange={(e) => setToAccount(e.target.value)} className="money-input">
               <option value="">Choose…</option>
               {kind === "transfer"

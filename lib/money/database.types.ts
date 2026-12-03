@@ -432,6 +432,9 @@ export interface CaptureDraft {
   uncertain: string[];
   excerpt: string | null;
   available_balance?: number | null;
+  direction?: "in" | "out" | null;
+  reference?: string | null;
+  occurred_at?: string | null;
   dedupe_hash: string;
   transaction_id: string | null;
   created_at: string;

@@ -40,6 +40,12 @@ export interface CaptureDraftFields {
   excerpt: string | null;
   /** "Available balance" stated in the alert, in `currency`, as of the alert. */
   available_balance: number | null;
+  /** Transfers only: money left ("out") or reached ("in") the account in card_hint. */
+  direction: "in" | "out" | null;
+  /** The bank's own reference, when the alert has one. */
+  reference: string | null;
+  /** Exact time from the alert (UTC ISO), when it states one. */
+  occurred_at: string | null;
 }
 
 const SOURCES: CaptureSource[] = ["sms", "notification", "email", "receipt", "screenshot", "wallet", "manual"];
@@ -116,7 +122,67 @@ const BALANCE_CONTEXT = /(avail(able)?|bal(ance)?|limit|الرصيد)\W{0,3}(is|
 
 /** Declined or failed payments move no money; they must never become drafts. */
 export function isDeclined(text: string): boolean {
-  return /\b(declined|unsuccessful|was not (completed|approved|successful)|insufficient funds|transaction failed|payment failed)\b|مرفوض|رفض/i.test(text);
+  return /\b(declined|unsuccessful|was not (completed|approved|successful)|insufficient funds|(transaction|payment|transfer) failed|could not be completed)\b|مرفوض|رفض/i.test(text);
+}
+
+/**
+ * Why an alert must not become a draft, or null. Bank SMS are judged strictly because
+ * automations forward them unseen; typed or shared text is left to the inbox.
+ */
+export function rejectionReason(input: CaptureInput, draft: CaptureDraftFields): string | null {
+  const text = input.text ?? "";
+  if (isDeclined(text)) return "the message says the payment was declined or failed, so no money moved";
+  if (draft.source !== "sms") return null;
+  if (/\b(otp|one[- ]time (password|code|pin)|verification code|passcode|do not share)\b|رمز التحقق/i.test(text)) return "this is a one-time code, not a transaction";
+  if (/\bIPN transfer\b/i.test(text) && !QNB_IPN.test(text)) return "this mentions IPN but isn't a QNB transfer alert";
+  if (draft.amount === null && !new RegExp(String.raw`(?:${CUR})\s?\d`, "i").test(text)) return "no transaction amount in this message";
+  return null;
+}
+
+// QNB Egypt IPN alerts (only these two wordings have been seen):
+//   IPN transfer sent with amount of EGP 1800.00 from 1234 on 20/11 at 02:36 PM. Ref# a1b2c3d4. …
+//   IPN transfer received with amount of EGP 210.00 on 1234 on 02/11 at 09:39 PM. Ref# 9f8e7d6c. …
+// "sent" pairs with "from <account>", "received" with "on <account>"; anything else isn't trusted.
+const QNB_IPN = /\bIPN transfer (?:(sent) with amount of (EGP|USD) ?(\d+(?:,\d{3})*(?:\.\d{1,2})?) from|(received) with amount of (EGP|USD) ?(\d+(?:,\d{3})*(?:\.\d{1,2})?) on) (\d{4}) on (\d{1,2})\/(\d{1,2}) at (\d{1,2}):(\d{2}) ?([AP]M)\b/i;
+const QNB_REF = /\bRef# ?([A-Za-z0-9]{6,32})\b/;
+
+/** Calendar day and time in Cairo for an instant. */
+function cairoParts(ms: number) {
+  const p = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo", hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }).formatToParts(new Date(ms));
+  const g = (t: string) => +p.find((x) => x.type === t)!.value;
+  return { y: g("year"), m: g("month"), d: g("day"), h: g("hour"), min: g("minute") };
+}
+
+/** UTC instant of a Cairo wall-clock time (Cairo has summer time again since 2023). */
+function fromCairo(y: number, m: number, d: number, h: number, min: number): string {
+  const wall = Date.UTC(y, m - 1, d, h, min);
+  const offsetAt = (t: number) => { const c = cairoParts(t); return Date.UTC(c.y, c.m - 1, c.d, c.h, c.min) - t; };
+  return new Date(wall - offsetAt(wall - offsetAt(wall))).toISOString();
+}
+
+function parseQnbIpn(text: string, capturedAt: string | null | undefined) {
+  const m = text.match(QNB_IPN);
+  if (!m) return null;
+  const out = !!m[1];
+  // The alert has no year: it's the latest such day not after the day it arrived, in Cairo.
+  // (31/12 received on 1 January is last year; 01/01 received while Toronto is still on 31 December is this year.)
+  const now = cairoParts(Date.parse(capturedAt ?? "") || Date.now());
+  const day = +m[8], month = +m[9];
+  let hour = +m[10] % 12;
+  if (m[12].toUpperCase() === "PM") hour += 12;
+  let year = now.y;
+  if (month > now.m || (month === now.m && day > now.d)) year -= 1;
+  const date = isoDate(year, month, day);
+  if (!date || +m[10] > 12 || +m[11] > 59) return null;
+  return {
+    direction: (out ? "out" : "in") as "in" | "out",
+    currency: (out ? m[2] : m[5]).toUpperCase() as CurrencyCode,
+    amount: toNumber(out ? m[3] : m[6]),
+    account: m[7],
+    date,
+    occurred_at: fromCairo(year, month, day, hour, +m[11]),
+    reference: text.match(QNB_REF)?.[1] ?? null,
+  };
 }
 
 function detectKind(t: string): CaptureKind | null {
@@ -227,8 +293,21 @@ export function parseCapture(input: CaptureInput, today: string): CaptureDraftFi
   const kind = detectKind(text) ?? (source === "wallet" ? "expense" : null);
   if (!kind) uncertain.add("kind");
 
+  // QNB transfer alerts are read field by field; the generic rules above would take
+  // "from 1234" for a merchant and miss the year-less date.
+  const ipn = text ? parseQnbIpn(text, input.captured_at) : null;
+  if (ipn) {
+    for (const f of ["amount", "currency", "date", "card", "merchant"] as const) uncertain.delete(f);
+    // Sent or received doesn't say whose account is on the other side: yours (a transfer)
+    // or someone else's (spending or income). You decide in the inbox.
+    uncertain.add("kind");
+  }
+
   return {
     source,
+    direction: ipn?.direction ?? null,
+    reference: ipn?.reference ?? null,
+    occurred_at: ipn?.occurred_at ?? null,
     source_label: cleanMerchant(input.sender) ?? (cleanMerchant(input.expected_sender) ? `${cleanMerchant(input.expected_sender)} (unverified)` : null),
     kind: kind ?? "expense",
     amount,
@@ -240,6 +319,15 @@ export function parseCapture(input: CaptureInput, today: string): CaptureDraftFi
     uncertain: [...uncertain],
     excerpt: text ? redactExcerpt(text) : amountNote,
     available_balance,
+    // Last, so the alert's own fields win over the generic reading.
+    ...(ipn && {
+      amount: ipn.amount,
+      currency: ipn.currency,
+      card_hint: cleanMerchant(input.card) ?? `•${ipn.account}`,
+      occurred_on: ipn.date,
+      merchant: ipn.reference ? `IPN transfer · Ref ${ipn.reference}` : "IPN transfer",
+      kind: "transfer" as const,
+    }),
   };
 }
 
@@ -269,7 +357,7 @@ function dayDiff(a: string, b: string) {
  * Refund drafts match the original purchase instead.
  */
 export function findCaptureMatches(
-  draft: Pick<CaptureDraftFields, "kind" | "amount" | "currency" | "merchant" | "occurred_on" | "pending">,
+  draft: Pick<CaptureDraftFields, "kind" | "amount" | "currency" | "merchant" | "occurred_on" | "pending"> & { direction?: "in" | "out" | null },
   transactions: Transaction[],
   charges: CreditCardCharge[] = [],
   limit = 3,
@@ -297,7 +385,9 @@ export function findCaptureMatches(
       continue;
     }
     const wantType = draft.kind === "income" ? "income" : draft.kind === "transfer" ? "transfer" : "expense";
-    if (t.type !== wantType && !(draft.kind === "transfer" && t.type === "expense")) continue;
+    // A transfer alert may be the other half of a transfer you recorded, or money
+    // to or from someone else that you recorded as spending (sent) or income (received).
+    if (t.type !== wantType && !(draft.kind === "transfer" && t.type === (draft.direction === "in" ? "income" : "expense"))) continue;
     const days = dayDiff(t.date, draft.occurred_on);
     if (days > 7) continue;
     const diff = Math.abs(t.amount - amt);

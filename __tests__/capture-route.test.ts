@@ -179,4 +179,36 @@ describe("POST /api/capture", () => {
     const actual = await post({ ...alert, sender: "QNB", expected_sender: "QNB", dry_run: true }, `Bearer ${TOKEN}`);
     expect((await actual.json()).draft.source_label).toBe("QNB");
   });
+
+  const ipn = (ref: string, account = "1234", extra = {}) => ({
+    source: "sms", expected_sender: "QNB", captured_at: "2026-12-03T10:00:00-05:00",
+    text: `IPN transfer sent with amount of EGP 500.00 from ${account} on 20/11 at 02:36 PM. Ref# ${ref}. For more details call 19700`, ...extra,
+  });
+
+  it("keeps two transfers of the same amount apart by their bank reference", async () => {
+    expect((await post(ipn("aaaa1111"), `Bearer ${TOKEN}`)).status).toBe(201);
+    expect((await post(ipn("bbbb2222"), `Bearer ${TOKEN}`)).status).toBe(201);
+    expect(rows).toHaveLength(2);
+  });
+
+  it("treats the same reference as one transfer: redelivered, or shared again by hand", async () => {
+    await post(ipn("aaaa1111"), `Bearer ${TOKEN}`);
+    expect(await (await post(ipn("aaaa1111"), `Bearer ${TOKEN}`)).json()).toMatchObject({ status: "duplicate" });
+    expect(await (await post(ipn("aaaa1111", "1234", { source: "manual" }), `Bearer ${TOKEN}`)).json()).toMatchObject({ status: "duplicate" });
+    expect(rows).toHaveLength(1);
+  });
+
+  it("scopes references to the account", async () => {
+    await post(ipn("aaaa1111", "1234"), `Bearer ${TOKEN}`);
+    expect((await post(ipn("aaaa1111", "9999"), `Bearer ${TOKEN}`)).status).toBe(201);
+    expect(rows).toHaveLength(2);
+  });
+
+  it("refuses an unrelated message that matched the IPN trigger, and writes nothing", async () => {
+    const res = await post({ source: "sms", expected_sender: "QNB", text: "Try IPN transfer now! Send up to EGP 100,000 instantly" }, `Bearer ${TOKEN}`);
+    expect(res.status).toBe(422);
+    expect(await res.json()).toMatchObject({ ok: false, status: "rejected" });
+    expect(rows).toHaveLength(0);
+  });
 });
+

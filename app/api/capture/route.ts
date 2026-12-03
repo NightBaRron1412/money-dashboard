@@ -2,7 +2,7 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
 import { getServerSupabase, requireAuth } from "@/lib/supabase-server";
 import { OWNER_ID } from "@/lib/money/constants";
-import { isDeclined, maskLongNumbers, parseCapture, type CaptureInput } from "@/lib/money/capture";
+import { maskLongNumbers, parseCapture, rejectionReason, type CaptureInput } from "@/lib/money/capture";
 import { needsReceiptHelp, refineReceipt } from "@/lib/money/capture-ai";
 import { generateJSON, isGeminiConfigured } from "@/lib/money/ai";
 
@@ -104,11 +104,9 @@ export async function POST(req: Request) {
     return reply("rejected", "Not saved: nothing to capture. Share text or a screenshot to the shortcut.", 400);
   }
 
-  if (isDeclined(input.text ?? "")) {
-    return reply("rejected", "Not saved: the message says the payment was declined or failed, so no money moved", 422);
-  }
-
   let draft = parseCapture(input, todayEST());
+  const rejection = rejectionReason(input, draft);
+  if (rejection) return reply("rejected", `Not saved: ${rejection}`, 422);
   const text = (input.text ?? "").replace(/\s+/g, " ").trim();
   // Receipts vary too much for rules alone; the model's answer is checked against the text.
   // Bank alerts and Wallet taps never go to the model, and long numbers are masked first.
@@ -132,7 +130,10 @@ export async function POST(req: Request) {
   // text = same capture; fields only identify text-less captures (never sent to the model).
   const dedupe_hash = createHash("sha256")
     .update(JSON.stringify(
-      eventId ? [draft.source, "event", eventId]
+      // A bank reference names the transfer itself, so the SMS and a manual share of it
+      // are one event; scoped to the bank and account it came from.
+      draft.reference ? ["ref", "QNB", draft.card_hint, draft.reference]
+      : eventId ? [draft.source, "event", eventId]
       : text ? [draft.source, text]
       : [draft.source, draft.amount, draft.merchant, draft.occurred_on, draft.card_hint],
     ))
