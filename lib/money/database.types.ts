@@ -42,6 +42,8 @@ export interface Account {
   color: string | null;
   archived: boolean;
   balance_details?: AccountBalanceDetails | null;
+  /** Other names captures may use for it ("TD debit", a Wallet card name, "•1234"). */
+  aliases?: string[];
   created_at: string;
 }
 
@@ -210,6 +212,8 @@ export interface CreditCard {
   statement_day?: number | null;
   /** Day of month the statement payment is due. */
   due_day?: number | null;
+  /** Other names captures may use for it ("TD debit", a Wallet card name, "•1234"). */
+  aliases?: string[];
   created_at: string;
 }
 

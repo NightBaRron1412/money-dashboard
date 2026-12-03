@@ -1,4 +1,5 @@
 "use client";
+import { checkAliases, paymentCandidates } from "@/lib/money/account-resolution";
 import { TransactionEditDialog, EditField } from "../components/transaction-edit-dialog";
 import { useSharedMonth } from "../hooks/use-shared-month";
 import { summarizeStatement } from "@/lib/money/statement";
@@ -151,6 +152,7 @@ export function CreditCardsContent() {
   const [editCardLinkedAccount, setEditCardLinkedAccount] = useState("");
   const [editCardColor, setEditCardColor] = useState<string | null>(null);
   const [editCardArchived, setEditCardArchived] = useState(false);
+  const [editCardAliases, setEditCardAliases] = useState("");
   const [editCardError, setEditCardError] = useState("");
   const [orderedCards, setOrderedCards] = useState<CreditCard[]>([]);
   useEffect(() => { setOrderedCards(creditCards); }, [creditCards]);
@@ -478,6 +480,7 @@ export function CreditCardsContent() {
     setEditCardLinkedAccount(card.linked_account_id || "");
     setEditCardColor(card.color ?? null);
     setEditCardArchived(card.archived ?? false);
+    setEditCardAliases((card.aliases ?? []).join(", "));
     setEditCardError("");
   };
 
@@ -489,9 +492,15 @@ export function CreditCardsContent() {
       setEditCardError("Name is required");
       return;
     }
+    const { aliases, error: aliasError } = checkAliases(editCardAliases, `card:${editCard.id}`, paymentCandidates(accounts, creditCards));
+    if (aliasError) {
+      setEditCardError(aliasError);
+      return;
+    }
     setSaving(true);
     try {
       await updateCreditCard(editCard.id, {
+        aliases,
         name: editCardName.trim(),
         currency: editCardCurrency,
         credit_limit: parseFloat(editCardLimit) || 0,
@@ -836,7 +845,7 @@ export function CreditCardsContent() {
                     <button
                       onClick={() => openEditCard(card)}
                       className="rounded-lg p-1 text-text-secondary hover:bg-accent-blue/10 hover:text-accent-blue"
-                     aria-label="Edit" title="Edit">
+                     aria-label={`Edit ${card.name}`} title="Edit">
                       <Pencil className="h-4 w-4" />
                     </button>
                     <button
@@ -1411,6 +1420,17 @@ export function CreditCardsContent() {
               onChange={(e) => setEditCardName(e.target.value)}
               className="money-input" id="credit-cards-field-5"
             />
+          </div>
+          <div>
+            <label className="money-label" htmlFor="credit-cards-field-aliases">Other names in captures</label>
+            <input
+              type="text"
+              value={editCardAliases}
+              onChange={(e) => setEditCardAliases(e.target.value)}
+              placeholder="e.g. TD debit, Wealthsimple VIP"
+              className="money-input" id="credit-cards-field-aliases"
+            />
+            <p className="mt-1 text-[11px] text-text-secondary">Separate with commas. A capture that says one of these picks this one.</p>
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
             <div>

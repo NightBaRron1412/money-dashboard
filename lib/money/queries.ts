@@ -95,6 +95,7 @@ export async function updateAccount(
     archived?: boolean;
     position?: number;
     balance_details?: Account["balance_details"];
+    aliases?: string[];
   }
 ) {
   if (isDemoModeRoute()) return demoUpdateAccount(id, updates);

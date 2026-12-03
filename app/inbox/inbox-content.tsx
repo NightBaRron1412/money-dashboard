@@ -6,7 +6,7 @@ import toast from "react-hot-toast";
 import { Bell, Camera, CheckCircle2, ClipboardPaste, CreditCard, Inbox, Link2, Loader2, Mail, MessageSquare, Smartphone, Wallet } from "lucide-react";
 import type { CaptureDraft, CurrencyCode, RecurrenceFrequency } from "@/lib/money/database.types";
 import { findCaptureMatches, type CaptureKind } from "@/lib/money/capture";
-import { choosePaymentSource } from "@/lib/money/account-resolution";
+import { aliasKey, aliasProblem, choosePaymentSource, paymentCandidates } from "@/lib/money/account-resolution";
 import {
   captureText,
   createCreditCardPayment,
@@ -15,6 +15,7 @@ import {
   getCaptureDrafts,
   resolveCaptureDraft,
   updateAccount,
+  updateCreditCard,
   updateTransaction,
 } from "@/lib/money/queries";
 import { validateRefund } from "@/lib/money/refunds";
@@ -128,7 +129,7 @@ export function InboxContent() {
         />
         <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
           <select aria-label="Where this came from" value={pasteSource} onChange={(e) => setPasteSource(e.target.value as CaptureDraft["source"])} className="money-input w-auto py-2">
-            {(["sms", "notification", "email", "receipt", "screenshot"] as const).map((s) => (
+            {(["sms", "notification", "email", "receipt", "screenshot", "manual"] as const).map((s) => (
               <option key={s} value={s}>{SOURCE_META[s].label}</option>
             ))}
           </select>
@@ -206,12 +207,12 @@ function DraftCard({ draft, data, onDone }: { draft: CaptureDraft; data: ReturnT
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
 
-  const sources = useMemo(() => [
-    ...accounts.filter((a) => !a.archived).map((a) => ({ value: `acct:${a.id}`, name: a.name, kind: "account" as const, label: `${a.name} · ${a.currency}`, currency: a.currency, investing: a.type === "investing" })),
-    ...creditCards.filter((c) => !c.archived).map((c) => ({ value: `card:${c.id}`, name: c.name, kind: "card" as const, label: `${c.name} (card) · ${c.currency}`, currency: c.currency, investing: false })),
-  ], [accounts, creditCards]);
+  const sources = useMemo(() => paymentCandidates(accounts, creditCards).map((c) => ({
+    ...c, label: c.kind === "card" ? `${c.name} (card) · ${c.currency}` : `${c.name} · ${c.currency}`,
+  })), [accounts, creditCards]);
   // First guess: see choosePaymentSource. A named but unresolved method shows why instead.
-  const [guessedFrom, setGuessedFrom] = useState<"" | "remembered" | "digits" | "named" | "currency" | "name">("");
+  const [guessedFrom, setGuessedFrom] = useState<"" | "remembered" | "digits" | "alias" | "named" | "currency" | "name">("");
+  const [learn, setLearn] = useState(false);
   const [unresolved, setUnresolved] = useState<{ tied: string[] } | null>(null);
   useEffect(() => {
     if (payFrom || sources.length === 0) return;
@@ -223,6 +224,15 @@ function DraftCard({ draft, data, onDone }: { draft: CaptureDraft; data: ReturnT
   // The alert's account (payFrom, remembered per sender and card) is where an incoming transfer arrived.
   const incoming = kind === "transfer" && draft.direction === "in";
   const effectiveCurrency = (currency || chosen?.currency || null) as CurrencyCode | null;
+  // The capture named this account itself, so its currency settles a bare "$". A currency the
+  // capture stated was already used to pick it and is never changed.
+  const currencyFromNamed = !currency && !draft.currency && !!chosen && (guessedFrom === "digits" || guessedFrom === "alias" || guessedFrom === "named");
+  const stillUnclear = [...flagged].filter((f) => !(f === "currency" && currencyFromNamed));
+  // Offer to remember the capture's own words for an account you had to choose by hand.
+  const hint = draft.card_hint ?? "";
+  const canLearn = !!chosen && !guessedFrom && !!hint && !/^\W*\d{4}$/.test(hint)
+    && aliasKey(hint) !== aliasKey(chosen.name) && !chosen.aliases?.some((a) => aliasKey(a) === aliasKey(hint))
+    && !aliasProblem(hint, chosen.value, sources);
   const amt = Number(amount);
 
   const matches = useMemo(
@@ -387,6 +397,13 @@ function DraftCard({ draft, data, onDone }: { draft: CaptureDraft; data: ReturnT
       }
       rememberSource(draft, payFrom);
       await resolveCaptureDraft(draft.id, "confirmed", txId);
+      if (learn && canLearn && chosen) {
+        // Saved on the account or card itself, so every device resolves it next time.
+        const aliases = [...(chosen.aliases ?? []), hint];
+        await (chosen.kind === "card" ? updateCreditCard(srcId, { aliases }) : updateAccount(srcId, { aliases }))
+          .then(() => toast.success(`“${hint}” now means ${chosen.name}`))
+          .catch(() => toast.error("Added to your ledger, but couldn't remember the name"));
+      }
       toast.success("Added to your ledger");
       await onDone();
     } catch (e2) {
@@ -432,8 +449,8 @@ function DraftCard({ draft, data, onDone }: { draft: CaptureDraft; data: ReturnT
           {draft.occurred_on === todayEST() ? ". It will be saved on the account when you confirm." : " (not today, so it won't be saved)."}
         </p>
       )}
-      {flagged.size > 0 && (
-        <p className="mt-2 text-xs money-status-warning">Check {[...flagged].join(", ")}: the source was unclear.</p>
+      {stillUnclear.length > 0 && (
+        <p className="mt-2 text-xs money-status-warning">Check {stillUnclear.join(", ")}: the source was unclear.</p>
       )}
 
       <div role="radiogroup" aria-label="Type" className="mt-4 flex flex-wrap gap-1.5">
@@ -454,7 +471,7 @@ function DraftCard({ draft, data, onDone }: { draft: CaptureDraft; data: ReturnT
             currency={currency || (chosen?.currency ?? "")}
             onCurrencyChange={setCurrency}
             flagAmount={flagged.has("amount")}
-            flagCurrency={flagged.has("currency") && !currency}
+            flagCurrency={flagged.has("currency") && !currency && !currencyFromNamed}
           />
         </div>
         <div className="col-span-2 sm:col-span-6">
@@ -475,7 +492,8 @@ function DraftCard({ draft, data, onDone }: { draft: CaptureDraft; data: ReturnT
             </select>
             {guessedFrom && chosen && (
               <p className="mt-1 text-[11px] text-text-secondary">
-                {guessedFrom === "remembered" ? "Your last choice for this alert" : guessedFrom === "digits" ? `Matched card ${draft.card_hint}` : guessedFrom === "named" ? `Matched “${draft.card_hint}”` : guessedFrom === "name" ? "Matched by name. Check it's right" : `Only ${chosen.currency} account. Check it's right`}
+                {guessedFrom === "remembered" ? "Your last choice for this alert" : guessedFrom === "digits" ? `Matched card ${draft.card_hint}` : guessedFrom === "alias" ? `“${draft.card_hint}” is your name for it` : guessedFrom === "named" ? `Matched “${draft.card_hint}”` : guessedFrom === "name" ? "Matched by name. Check it's right" : `Only ${chosen.currency} account. Check it's right`}
+                {currencyFromNamed && ` · ${chosen.currency}, from this ${chosen.kind}`}
               </p>
             )}
             {!payFrom && unresolved && (
@@ -484,6 +502,12 @@ function DraftCard({ draft, data, onDone }: { draft: CaptureDraft; data: ReturnT
                   ? `“${draft.card_hint ?? "This"}” could be ${unresolved.tied.map((v) => sources.find((s) => s.value === v)?.name).join(" or ")}. Choose one.`
                   : `No account or card matches “${draft.card_hint ?? "the payment method"}”. Choose one.`}
               </p>
+            )}
+            {canLearn && (
+              <label className="mt-2 flex min-h-11 items-center gap-2 text-xs text-text-secondary">
+                <input type="checkbox" checked={learn} onChange={(e) => setLearn(e.target.checked)} className="h-4 w-4" />
+                Remember “{hint}” as {chosen!.name} on all your devices
+              </label>
             )}
           </div>
         )}

@@ -1,4 +1,4 @@
-import type { CurrencyCode } from "./database.types";
+import type { Account, CreditCard, CurrencyCode } from "./database.types";
 
 /**
  * Works out which of your accounts or cards a capture was paid with (or paid into),
@@ -13,13 +13,23 @@ export interface PaymentCandidate {
   kind: "account" | "card";
   currency: CurrencyCode;
   investing?: boolean;
+  /** Your other names for it ("TD debit", a Wallet card name, "•1234"). */
+  aliases?: string[];
+}
+
+/** Your active accounts and cards as resolution candidates. */
+export function paymentCandidates(accounts: Account[], cards: CreditCard[]): PaymentCandidate[] {
+  return [
+    ...accounts.filter((a) => !a.archived).map((a) => ({ value: `acct:${a.id}`, name: a.name, kind: "account" as const, currency: a.currency, investing: a.type === "investing", aliases: a.aliases ?? [] })),
+    ...cards.filter((c) => !c.archived).map((c) => ({ value: `card:${c.id}`, name: c.name, kind: "card" as const, currency: c.currency, aliases: c.aliases ?? [] })),
+  ];
 }
 
 export interface PaymentResolution {
   value: string | null;
   confidence: "high" | "medium" | null;
-  /** digits: last four matched; exact: the whole name; name: the distinctive words; in-text: a name written in the text. */
-  reason: "digits" | "exact" | "name" | "in-text" | null;
+  /** digits: last four in the name; alias: one of your aliases; exact: the whole name; name: the distinctive words; in-text: a name written in the text. */
+  reason: "digits" | "alias" | "exact" | "name" | "in-text" | null;
   /** The text named a payment method (so weaker guesses must not override it). */
   explicit: boolean;
   /** Equally good candidates when nothing could be picked. */
@@ -63,6 +73,32 @@ export function paymentTokens(s: string | null | undefined): string[] {
 const distinctive = (tokens: string[]) =>
   tokens.filter((t) => !FILLER.has(t) && !NETWORKS.has(t) && !CARD_ONLY.has(t) && !ACCOUNT_ONLY.has(t) && !CURRENCIES.has(t) && t !== "cash" && !/^\d{4}$/.test(t));
 
+/** Order-free comparison key: "my TD Visa card" and "visa td" are the same alias. */
+export function aliasKey(s: string | null | undefined): string {
+  return [...new Set(paymentTokens(s).filter((t) => !FILLER.has(t)))].sort().join(" ");
+}
+
+/** Why an alias can't be saved for `owner`, or null. Generic or clashing aliases would mislead captures. */
+export function aliasProblem(alias: string, owner: string, candidates: PaymentCandidate[]): string | null {
+  const key = aliasKey(alias);
+  if (!key) return "Use a name that says which account or card it is";
+  if (alias.trim().length > 60) return "Keep each name under 60 characters";
+  if (!distinctive(key.split(" ")).length && !/^\d{4}$/.test(key) && key !== "cash") return `“${alias.trim()}” is too general: add the bank or card name`;
+  const clash = candidates.find((c) => c.value !== owner && (aliasKey(c.name) === key || c.aliases?.some((a) => aliasKey(a) === key)));
+  return clash ? `“${alias.trim()}” already means ${clash.name}` : null;
+}
+
+/** "TD debit, TD chequing" → ["TD debit", "TD chequing"], without repeats. */
+export function parseAliases(input: string): string[] {
+  const seen = new Set<string>();
+  return input.split(/[,\n،]/).map((a) => a.replace(/\s+/g, " ").trim()).filter((a) => {
+    const k = aliasKey(a);
+    if (!a || seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  });
+}
+
 /** "wealth simple" matches "WealthSimple": also compare against the name with spaces removed. */
 function nameHas(name: string[], token: string) {
   return name.includes(token) || (token.length >= 4 && name.join("").includes(token));
@@ -79,6 +115,16 @@ export function resolvePayment(hint: string | null | undefined, currency: Curren
   if (last4) {
     const byDigits = candidates.filter((c) => c.name.includes(last4));
     if (byDigits.length === 1) return { value: byDigits[0].value, confidence: "high", reason: "digits", explicit: true, tied: [] };
+  }
+  // Your own alias is the most explicit mapping there is. Two owners, or one in another
+  // currency than the capture states, is a conflict: nothing is picked.
+  const key = aliasKey(hint);
+  const owners = key ? candidates.filter((c) => c.aliases?.some((a) => aliasKey(a) === key)) : [];
+  if (owners.length) {
+    const fits = owners.filter((c) => !currency || c.currency === currency);
+    return owners.length === 1 && fits.length === 1
+      ? { value: fits[0].value, confidence: "high", reason: "alias", explicit: true, tied: [] }
+      : { ...NONE, explicit: true, tied: fits.map((c) => c.value) };
   }
   const tokens = paymentTokens(hint);
   const words = distinctive(tokens);
@@ -153,11 +199,12 @@ export function extractPaymentPhrase(text: string): string | null {
   return v && v.length >= 2 ? v.slice(0, 60) : null;
 }
 
-export type PaymentGuess = { value: string; why: "digits" | "named" | "name" | "remembered" | "currency" } | { value: null; tied: string[]; named: boolean };
+export type PaymentGuess = { value: string; why: "digits" | "alias" | "named" | "name" | "remembered" | "currency" } | { value: null; tied: string[]; named: boolean };
 
 /**
  * The inbox's first guess for "Paid with / Deposited to", in order:
- * 1. what the capture itself names (card digits, "using TD Visa", a Wallet card, a name in the text);
+ * 1. what the capture itself names: card digits, one of your aliases, "using TD Visa", a Wallet
+ *    card, a name in the text (its account's currency then fills a missing currency);
  * 2. your earlier choice for this sender and card;
  * 3. the sender's name ("QNB") within the alert's currency;
  * 4. the only everyday account in that currency.
@@ -172,7 +219,7 @@ export function choosePaymentSource(
   const known = !!remembered && candidates.some((c) => c.value === remembered);
   let named = resolvePayment(draft.card_hint, draft.currency, candidates);
   if (!named.explicit) named = resolveInText(draft.excerpt, draft.currency, candidates);
-  if (named.value) return { value: named.value, why: named.reason === "digits" ? "digits" : named.confidence === "high" ? "named" : "name" };
+  if (named.value) return { value: named.value, why: named.reason === "digits" || named.reason === "alias" ? named.reason : named.confidence === "high" ? "named" : "name" };
   if (named.explicit) {
     return known && named.tied.includes(remembered!) ? { value: remembered!, why: "remembered" } : { value: null, tied: named.tied, named: true };
   }
@@ -181,4 +228,15 @@ export function choosePaymentSource(
   if (bySender.value) return { value: bySender.value, why: "name" };
   const byCurrency = draft.currency ? candidates.filter((c) => c.currency === draft.currency && !c.investing) : [];
   return byCurrency.length === 1 ? { value: byCurrency[0].value, why: "currency" } : { value: null, tied: [], named: false };
+}
+
+/** Reads the "other names" field of an account or card; the first problem found, if any. */
+export function checkAliases(input: string, owner: string, candidates: PaymentCandidate[]): { aliases: string[]; error: string | null } {
+  const aliases = parseAliases(input);
+  if (aliases.length > 20) return { aliases, error: "Up to 20 other names" };
+  for (const a of aliases) {
+    const problem = aliasProblem(a, owner, candidates);
+    if (problem) return { aliases, error: problem };
+  }
+  return { aliases, error: null };
 }
