@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { choosePaymentSource, extractPaymentPhrase, resolveInText, resolvePayment, type PaymentCandidate } from "@/lib/money/account-resolution";
+import { aliasProblem, checkAliases, choosePaymentSource, extractPaymentPhrase, resolveInText, resolvePayment, type PaymentCandidate } from "@/lib/money/account-resolution";
 import { parseCapture } from "@/lib/money/capture";
 
 // Shaped like the real setup: three TD sources, two QNB accounts, two Wealthsimple ones.
@@ -180,6 +180,70 @@ describe("choosePaymentSource: what wins", () => {
     expect(choosePaymentSource(sms, MINE, null)).toEqual({ value: "qnb-egp", why: "name" });
     expect(choosePaymentSource({ card_hint: null, excerpt: "Coffee", source_label: null, currency: "USD" }, MINE.filter((c) => c.value !== "qnb-usd"), null)).toEqual({ value: "td-usd", why: "currency" });
     expect(choosePaymentSource({ card_hint: null, excerpt: "Coffee $4", source_label: null, currency: null }, MINE, null)).toEqual({ value: null, tied: [], named: false });
+  });
+});
+
+describe("your aliases", () => {
+  const withAliases: PaymentCandidate[] = MINE.map((c) =>
+    c.value === "ws-visa" ? { ...c, aliases: ["Wealthsimple VIP"] }
+    : c.value === "td-main" ? { ...c, aliases: ["TD debit", "•4821"] }
+    : c);
+
+  it("settles what names alone can't: a Wallet card name, a debit card, card digits", () => {
+    expect(resolvePayment("Wealthsimple VIP", null, withAliases)).toMatchObject({ value: "ws-visa", reason: "alias", confidence: "high" });
+    expect(resolvePayment("TD debit", null, withAliases)).toMatchObject({ value: "td-main", reason: "alias" });
+    expect(resolvePayment("my td DEBIT card", null, withAliases).value).toBe("td-main"); // same words, any order or case
+    expect(resolvePayment("•4821", null, withAliases)).toMatchObject({ value: "td-main", reason: "alias" });
+  });
+
+  it("never overrides a currency the capture stated", () => {
+    expect(resolvePayment("TD debit", "USD", withAliases)).toMatchObject({ value: null, explicit: true, tied: [] });
+  });
+
+  it("treats one alias on two accounts as a tie, not a pick", () => {
+    const clash = withAliases.map((c) => (c.value === "td-usd" ? { ...c, aliases: ["TD debit"] } : c));
+    expect(resolvePayment("TD debit", null, clash)).toMatchObject({ value: null, tied: ["td-main", "td-usd"] });
+  });
+
+  it("beats a remembered choice", () => {
+    const d = parseCapture({ text: "Spent $40 using TD debit" }, "2026-12-03");
+    expect(choosePaymentSource({ ...d }, withAliases, "td-usd")).toEqual({ value: "td-main", why: "alias" });
+  });
+});
+
+describe("which aliases can be saved", () => {
+  it("refuses empty, generic and clashing names", () => {
+    expect(aliasProblem("  ", "td-main", MINE)).toMatch(/says which account/);
+    for (const generic of ["Visa", "credit card", "my account", "debit"]) expect(aliasProblem(generic, "td-main", MINE)).toMatch(/too general/);
+    expect(aliasProblem("TD Visa", "td-main", MINE)).toMatch(/already means TD VISA/); // another card's name
+    expect(aliasProblem("visa td", "td-main", MINE)).toMatch(/already means TD VISA/);
+    expect(aliasProblem("Wealthsimple VIP", "td-main", [...MINE.filter((c) => c.value !== "ws-visa"), { ...MINE.find((c) => c.value === "ws-visa")!, aliases: ["Wealthsimple VIP"] }])).toMatch(/already means WealthSimple VISA IP/);
+  });
+
+  it("accepts specific names, card digits and cash", () => {
+    for (const ok of ["TD debit", "Wealthsimple VIP", "•4821", "Cash"]) expect(aliasProblem(ok, "td-main", MINE)).toBeNull();
+  });
+
+  it("reads the settings field: commas, Arabic commas, repeats, and the first problem", () => {
+    expect(checkAliases("TD debit,  td DEBIT ، TD chequing", "td-main", MINE)).toEqual({ aliases: ["TD debit", "TD chequing"], error: null });
+    expect(checkAliases("TD debit, Visa", "td-main", MINE).error).toMatch(/too general/);
+    expect(checkAliases("", "td-main", MINE)).toEqual({ aliases: [], error: null });
+  });
+});
+
+describe("currency from a named account", () => {
+  it("a bare $ plus a uniquely named card resolves; a stated currency that disagrees picks nothing", () => {
+    const d = parseCapture({ text: "Spent $5.50 at Starbucks using TD Visa" }, "2026-12-03");
+    expect(d.currency).toBeNull();
+    expect(resolvePayment(d.card_hint, d.currency, MINE).value).toBe("td-visa"); // the inbox then shows CAD from the card
+    expect(resolvePayment("TD Visa", "USD", MINE).value).toBeNull();
+  });
+});
+
+describe("bank SMS and Wallet keep their own card identification", () => {
+  it("doesn't read payment words from SMS or Wallet text", () => {
+    expect(parseCapture({ source: "sms", text: "Transfer of EGP 500.00 to THNDR via InstaPay" }, "2026-12-03").card_hint).toBeNull();
+    expect(parseCapture({ source: "screenshot", text: "Total $12.00 paid using TD Visa" }, "2026-12-03").card_hint).toBe("TD Visa");
   });
 });
 

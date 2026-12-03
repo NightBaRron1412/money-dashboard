@@ -31,6 +31,7 @@ create table if not exists money_accounts (
   color            text,
   archived         boolean not null default false,
   balance_details  jsonb check (jsonb_typeof(balance_details) = 'object'),
+  aliases          text[] not null default '{}' check (cardinality(aliases) <= 20),
   created_at       timestamptz not null default now()
 );
 
@@ -220,6 +221,7 @@ create table if not exists money_credit_cards (
   archived         boolean not null default false,
   statement_day    smallint check (statement_day between 1 and 31),
   due_day          smallint check (due_day between 1 and 31),
+  aliases          text[] not null default '{}' check (cardinality(aliases) <= 20),
   created_at       timestamptz not null default now()
 );
 
@@ -330,6 +332,9 @@ create table if not exists public.money_capture_drafts (
   uncertain      text[] not null default '{}',
   excerpt        text check (excerpt is null or char_length(excerpt) <= 280),
   available_balance numeric(14,2),
+  direction      text check (direction is null or direction in ('in','out')),
+  reference      text check (reference is null or char_length(reference) <= 40),
+  occurred_at    timestamptz,
   dedupe_hash    text not null,
   transaction_id uuid references public.money_transactions(id) on delete set null,
   created_at     timestamptz not null default now(),

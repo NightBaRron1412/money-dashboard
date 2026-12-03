@@ -292,7 +292,9 @@ export function parseCapture(input: CaptureInput, today: string): CaptureDraftFi
   const last4 = text.match(/(?:card|ending(?: in)?|ends with|acct|account|[*x•]{2,})\s*(?:no\.?\s*)?[*x•]*\s*(\d{4})\b/i)?.[1];
   // Otherwise the account or card the text names ("using TD Visa", "بكارت QNB", "in cash");
   // the inbox matches it against your accounts and cards.
-  const card_hint = cleanMerchant(input.card) ?? (last4 ? `•${last4}` : cleanMerchant(extractPaymentPhrase(text)));
+  // Bank SMS name cards by digits, and their "via InstaPay"-style words are payment rails,
+  // not your accounts; Wallet taps send the card as a field.
+  const card_hint = cleanMerchant(input.card) ?? (last4 ? `•${last4}` : source === "sms" || source === "wallet" ? null : cleanMerchant(extractPaymentPhrase(text)));
   if (!card_hint) uncertain.add("card");
 
   const kind = detectKind(text) ?? (source === "wallet" ? "expense" : null);

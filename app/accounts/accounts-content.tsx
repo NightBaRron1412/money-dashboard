@@ -48,6 +48,7 @@ import { convertCurrency } from "@/lib/money/fx";
 import { getCurrentAvailableBalance, getInvestmentCash } from "@/lib/money/account-balances";
 import { format } from "date-fns";
 import { useBalanceVisibility } from "../balance-visibility-provider";
+import { checkAliases, paymentCandidates } from "@/lib/money/account-resolution";
 import {
   DndContext,
   PointerSensor,
@@ -116,6 +117,7 @@ export function AccountsContent() {
   const [editStarting, setEditStarting] = useState("");
   const [editColor, setEditColor] = useState<string | null>(null);
   const [editArchived, setEditArchived] = useState(false);
+  const [editAliases, setEditAliases] = useState("");
   const [editError, setEditError] = useState("");
   const [orderedAccounts, setOrderedAccounts] = useState<Account[]>([]);
 
@@ -283,6 +285,7 @@ export function AccountsContent() {
     setEditStarting((acct.starting_balance ?? 0).toString());
     setEditColor(acct.color ?? null);
     setEditArchived(acct.archived ?? false);
+    setEditAliases((acct.aliases ?? []).join(", "));
     setEditError("");
   };
 
@@ -431,9 +434,15 @@ export function AccountsContent() {
       setEditError("Name is required");
       return;
     }
+    const { aliases, error: aliasError } = checkAliases(editAliases, `acct:${editing.id}`, paymentCandidates(accounts, creditCards));
+    if (aliasError) {
+      setEditError(aliasError);
+      return;
+    }
     setSaving(true);
     try {
       await updateAccount(editing.id, {
+        aliases,
         name: editName.trim(),
         type: editType,
         currency: editCurrency,
@@ -1010,6 +1019,17 @@ export function AccountsContent() {
               onChange={(e) => setEditName(e.target.value)}
               className="money-input" id="accounts-field-5"
             />
+          </div>
+          <div>
+            <label className="money-label" htmlFor="accounts-field-aliases">Other names in captures</label>
+            <input
+              type="text"
+              value={editAliases}
+              onChange={(e) => setEditAliases(e.target.value)}
+              placeholder="e.g. TD debit, Wealthsimple VIP"
+              className="money-input" id="accounts-field-aliases"
+            />
+            <p className="mt-1 text-[11px] text-text-secondary">Separate with commas. A capture that says one of these picks this one.</p>
           </div>
           <div className="grid gap-4 sm:grid-cols-3">
             <div>
