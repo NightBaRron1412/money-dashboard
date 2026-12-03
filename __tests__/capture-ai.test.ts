@@ -39,3 +39,10 @@ describe("bank alerts never reach the model", () => {
   });
 });
 
+describe("QNB transfer alerts never reach the model", () => {
+  it("is decided by rules alone", () => {
+    const text = "IPN transfer sent with amount of EGP 1800.00 from 1234 on 20/11 at 02:36 PM. Ref# a1b2c3d4. For more details call 19700";
+    expect(needsReceiptHelp(text, parseCapture({ source: "sms", text }, TODAY))).toBe(false);
+  });
+});
+

@@ -122,9 +122,14 @@ The file is deleted only after Money confirms it. A rejected tap stays in the ou
 
 If Money can't be reached, step 7 stops the automation and the file stays. Resending reuses the event_id, so it is always safe.
 
-**Money · QNB SMS** (automation)
+**Money · QNB Purchases** and **Money · QNB Transfers** (two automations, identical actions)
 
-Automation → + → **Message** → Message Contains `Successful transaction` (Sender: leave empty unless iOS lets you pick QNB) → **Run Immediately** → New Blank Automation. Add:
+| Automation | Trigger |
+|---|---|
+| Money · QNB Purchases | Message Contains `Successful transaction` |
+| Money · QNB Transfers | Message Contains `IPN transfer` |
+
+For each: Automation → + → **Message** → the phrase above (Sender: leave empty unless iOS lets you pick QNB) → **Run Immediately** → New Blank Automation. Add the same actions to both. In the Shortcuts editor you can build one, then duplicate it and change only the trigger.
 
 1. **Format Date**: Current Date, ISO 8601, include time → **CapturedAt**.
 2. **Get Contents of URL**: same URL, POST, headers `Authorization` and `Content-Type: application/json`. Request Body **JSON**, all Text:
@@ -145,7 +150,22 @@ Automation → + → **Message** → Message Contains `Successful transaction` (
      - **End If**
    - **End If**
 
-There's no outbox here: the SMS itself stays in Messages. Only the "Successful transaction" wording has been seen (see `__tests__/capture.test.ts`). Declined or failed alerts are rejected by the server even if they arrive. Share other QNB messages (refunds, ATM, transfers) with Money · Capture until their wording is known, then add one automation per phrase.
+There's no outbox here: the SMS itself stays in Messages. The shortcuts don't parse anything; the server reads the three QNB formats it knows, all with rules and never AI:
+
+| Format | Example (account and reference changed) | Draft |
+|---|---|---|
+| Card purchase | `Your Debit Card **1234 had a Successful transaction of EGP 190.00 @SHOP,your available bal.EGP2000.50 …` | Expense at SHOP, card •1234, available balance kept |
+| IPN sent | `IPN transfer sent with amount of EGP 1800.00 from 1234 on 20/11 at 02:36 PM. Ref# a1b2c3d4. …` | Transfer **out of** •1234 |
+| IPN received | `IPN transfer received with amount of EGP 210.00 on 1234 on 02/11 at 09:39 PM. Ref# 9f8e7d6c. …` | Transfer **into** •1234 |
+
+- **Transfer type:** a transfer alert is drafted as a transfer with its type flagged. You choose in the inbox whether it moved between your own accounts (Transfer) or went to or came from someone else (Expense or Income).
+- **Accounts:** for money received, the account remembered for •1234 is the **To** side.
+- **Matching:** an incoming transfer is matched against transfers and income, an outgoing one against transfers and expenses.
+- **Time:** the date and time are QNB's, read as Cairo time (`occurred_at`), whatever time zone the phone is in.
+- **Missing year:** the alert has no year, so it takes the latest such day that isn't after the day the alert arrived in Cairo. 31/12 arriving on 1 January belongs to last year.
+- **Duplicates:** the reference (`Ref#`) is the duplicate key, scoped to QNB and the account. A redelivered SMS, or the same SMS shared again through Money · Capture, is a duplicate; two transfers of the same amount stay two drafts. Without a valid reference, the full text is the key; it includes the date and time.
+- **What's refused, never drafted:** for SMS, declined or failed alerts, one-time codes, messages mentioning IPN that don't match the transfer wording (promotions), and messages with no amount.
+- **Sender:** `sender` is shown as given (only iOS can supply it); without it the draft says "QNB (unverified)".
 
 **Money · Capture** (`shortcuts/money-capture.cherri`)
 
@@ -163,7 +183,7 @@ To build it:
 
 1. Generate one: `openssl rand -base64 32`.
 2. In Vercel, set `MONEY_CAPTURE_TOKEN_PREVIOUS` = current token and `MONEY_CAPTURE_TOKEN` = new token, then redeploy. Both now work.
-3. Update the header in Money · Apple Pay, Money · QNB SMS and both requests in Money · Capture. Run `DEBUG SELF TEST`.
+3. Update the header in Money · Apple Pay, both QNB automations and both requests in Money · Capture. Run `DEBUG SELF TEST`.
 4. Delete `MONEY_CAPTURE_TOKEN_PREVIOUS` and redeploy. The old token now gets 401.
 
 The token can only create inbox drafts, capped at 60 new ones per hour.
