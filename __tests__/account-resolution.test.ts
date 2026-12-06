@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { aliasProblem, checkAliases, choosePaymentSource, extractPaymentPhrase, resolveInText, resolvePayment, type PaymentCandidate } from "@/lib/money/account-resolution";
+import { aliasProblem, checkAliases, choosePaymentSource, extractPaymentPhrase, resolveCaptureAccount, resolveInText, resolvePayment, type PaymentCandidate } from "@/lib/money/account-resolution";
 import { parseCapture } from "@/lib/money/capture";
 
 // Shaped like the real setup: three TD sources, two QNB accounts, two Wealthsimple ones.
@@ -244,6 +244,46 @@ describe("bank SMS and Wallet keep their own card identification", () => {
   it("doesn't read payment words from SMS or Wallet text", () => {
     expect(parseCapture({ source: "sms", text: "Transfer of EGP 500.00 to THNDR via InstaPay" }, "2026-12-03").card_hint).toBeNull();
     expect(parseCapture({ source: "screenshot", text: "Total $12.00 paid using TD Visa" }, "2026-12-03").card_hint).toBe("TD Visa");
+  });
+});
+
+describe("resolveCaptureAccount (server, at capture time)", () => {
+  const withVip = MINE.map((c) => (c.value === "ws-visa" ? { ...c, aliases: ["Wealthsimple VIP"] } : c));
+  // Exactly what the three real Apple Pay drafts of 2026-12-05 stored.
+  const realTap = { card_hint: "Wealthsimple VIP", excerpt: null, source_label: null, currency: null, uncertain: ["currency"] };
+
+  it("resolves the real Wallet drafts through the saved alias and takes the card's currency", () => {
+    const { draft, account } = resolveCaptureAccount(realTap, withVip);
+    expect(account?.value).toBe("ws-visa");
+    expect(draft).toMatchObject({ currency: "CAD", uncertain: [] });
+  });
+
+  it("leaves them open when the alias isn't saved (the name ties two Wealthsimple sources)", () => {
+    const { draft, account } = resolveCaptureAccount(realTap, MINE);
+    expect(account).toBeNull();
+    expect(draft).toBe(realTap);
+  });
+
+  it("replaces a flagged guess, never a stated currency", () => {
+    const guessed = { ...realTap, card_hint: "TD Visa", currency: "USD" as const, uncertain: ["currency", "merchant"] };
+    expect(resolveCaptureAccount(guessed, MINE).draft).toMatchObject({ currency: "CAD", uncertain: ["merchant"] });
+    const stated = { ...guessed, uncertain: ["merchant"] };
+    expect(resolveCaptureAccount(stated, MINE)).toMatchObject({ account: null, draft: { currency: "USD" } });
+  });
+
+  it("doesn't name or take a currency from weaker matches", () => {
+    const partial = resolveCaptureAccount({ ...realTap, card_hint: "Thndr investing" }, MINE);
+    expect(partial).toMatchObject({ account: null, draft: { currency: null } }); // partial name: an inbox suggestion only
+    const sms = { card_hint: "•1234", excerpt: null, source_label: "QNB EGYPT", currency: "EGP" as const, uncertain: [] };
+    expect(resolveCaptureAccount(sms, MINE).account).toBeNull(); // sender name alone
+    // Saving the card digits as an alias makes it identified.
+    const withDigits = MINE.map((c) => (c.value === "qnb-egp" ? { ...c, aliases: ["•1234"] } : c));
+    expect(resolveCaptureAccount(sms, withDigits)).toMatchObject({ account: { value: "qnb-egp" }, draft: { currency: "EGP" } });
+  });
+
+  it("ignores archived accounts and browser memory", () => {
+    const archivedOwner: PaymentCandidate[] = MINE.filter((c) => c.value !== "ws-visa");
+    expect(resolveCaptureAccount(realTap, archivedOwner).account).toBeNull();
   });
 });
 

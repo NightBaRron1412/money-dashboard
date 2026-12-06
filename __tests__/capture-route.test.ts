@@ -1,14 +1,20 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // In-memory stand-in for the drafts table, enforcing the unique dedupe rule.
-const rows: { id: string; dedupe_hash: string; status: string }[] = [];
+const rows: { id: string; dedupe_hash: string; status: string; currency?: string | null; uncertain?: string[] }[] = [];
+// Your accounts and cards as the database holds them (archived ones are ignored by matching).
+let owned: Record<string, object[]> = { money_accounts: [], money_credit_cards: [] };
+let ownedFails = false;
 let raceOnce = false;
 let recentCount: number | null = null; // drafts created in the last hour, as the database would count them
 
 vi.mock("@/lib/supabase-server", () => ({
   requireAuth: async () => new Response(JSON.stringify({ error: "Unauthorized" }), { status: 401 }),
   getServerSupabase: () => ({
-    from: () => {
+    from: (table: string) => {
+      if (table === "money_accounts" || table === "money_credit_cards") {
+        return { select: () => ({ eq: async () => (ownedFails ? { data: null, error: { message: "down" } } : { data: owned[table], error: null }) }) };
+      }
       let hash = "";
       const q = {
         select: (_cols?: string, opts?: { head?: boolean }) => (opts?.head
@@ -21,11 +27,11 @@ vi.mock("@/lib/supabase-server", () => ({
             eq: async () => { const r = rows.find((x) => x.id === id); if (r) r.status = vals.status; return { error: null }; },
           }),
         }),
-        insert: (row: { dedupe_hash: string }) => ({
+        insert: (row: { dedupe_hash: string; currency?: string | null; uncertain?: string[] }) => ({
           select: () => ({
             single: async () => {
               if (rows.some((r) => r.dedupe_hash === row.dedupe_hash)) return { data: null, error: { code: "23505" } };
-              const saved = { id: `d${rows.length + 1}`, dedupe_hash: row.dedupe_hash, status: "pending" };
+              const saved = { id: `d${rows.length + 1}`, dedupe_hash: row.dedupe_hash, status: "pending", currency: row.currency, uncertain: row.uncertain };
               rows.push(saved);
               return { data: saved, error: null };
             },
@@ -49,7 +55,11 @@ const post = async (body: unknown, auth?: string) => {
 const alert = { source: "sms", text: "Your card ending 1234 was charged EGP 10.00 at SAMPLE SHOP" };
 
 describe("POST /api/capture", () => {
-  beforeEach(() => { rows.length = 0; raceOnce = false; recentCount = null; process.env.MONEY_CAPTURE_TOKEN = TOKEN; });
+  beforeEach(() => {
+    rows.length = 0; raceOnce = false; recentCount = null; ownedFails = false;
+    owned = { money_accounts: [], money_credit_cards: [] };
+    process.env.MONEY_CAPTURE_TOKEN = TOKEN;
+  });
 
   it("rejects a missing or wrong token with a readable summary", async () => {
     for (const auth of [undefined, "Bearer wrong", `Bearer ${TOKEN}x`, TOKEN]) {
@@ -209,6 +219,105 @@ describe("POST /api/capture", () => {
     expect(res.status).toBe(422);
     expect(await res.json()).toMatchObject({ ok: false, status: "rejected" });
     expect(rows).toHaveLength(0);
+  });
+
+  // Shaped like the real setup on 2026-12-06: the Wallet card name is an alias you saved.
+  const realSetup = () => {
+    owned = {
+      money_accounts: [
+        { id: "td-main", name: "TD Main", type: "checking", currency: "CAD", archived: false, aliases: [] },
+        { id: "td-usd", name: "TD USD", type: "checking", currency: "USD", archived: false, aliases: [] },
+        { id: "qnb-egp", name: "QNB EGP", type: "checking", currency: "EGP", archived: false, aliases: [] },
+        { id: "qnb-usd", name: "QNB USD", type: "checking", currency: "USD", archived: false, aliases: [] },
+        { id: "ws-spend", name: "WealthSimple Spending", type: "checking", currency: "CAD", archived: false, aliases: [] },
+        { id: "old", name: "Wealthsimple Old", type: "checking", currency: "USD", archived: true, aliases: ["Wealthsimple VIP"] },
+      ],
+      money_credit_cards: [
+        { id: "td-visa", name: "TD VISA", currency: "CAD", archived: false, aliases: [] },
+        { id: "ws-visa", name: "WealthSimple VISA IP", currency: "CAD", archived: false, aliases: ["Wealthsimple VIP"] },
+      ],
+    };
+  };
+  const walletTap = (merchant: string, amount: string, event_id: string) =>
+    ({ source: "wallet", amount, merchant, card: "Wealthsimple VIP", captured_at: "2026-12-05T15:43:57-05:00", event_id });
+
+  it("Apple Pay: the Wallet card's alias gives the currency, stored and in the notification", async () => {
+    realSetup();
+    const res = await post(walletTap("Foot Locker Canada", "$135.59", "ap-1"), `Bearer ${TOKEN}`);
+    expect(res.status).toBe(201);
+    expect((await res.json()).summary).toBe("CAD 135.59 · Foot Locker Canada · WealthSimple VISA IP");
+    expect(rows[0]).toMatchObject({ currency: "CAD", uncertain: [] });
+  });
+
+  it("dry runs go through the same matching and still write nothing", async () => {
+    realSetup();
+    const dry = await (await post({ ...walletTap("SQ * Kanafani Sweets & Cof", "$19.19", "ap-2"), dry_run: true }, `Bearer ${TOKEN}`)).json();
+    expect(dry).toMatchObject({ status: "test", account: "WealthSimple VISA IP", draft: { currency: "CAD", uncertain: [] } });
+    expect(dry.summary).toBe("Test only, nothing saved · CAD 19.19 · SQ * Kanafani Sweets & Cof · WealthSimple VISA IP");
+    expect(rows).toHaveLength(0);
+  });
+
+  it("without a matching alias the card stays ambiguous: no currency is assumed", async () => {
+    realSetup();
+    owned.money_credit_cards = (owned.money_credit_cards as { aliases: string[] }[]).map((c) => ({ ...c, aliases: [] }));
+    const res = await (await post(walletTap("TST-Monasaba - Scarbor", "$36.30", "ap-3"), `Bearer ${TOKEN}`)).json();
+    expect(res.summary).toBe("? 36.30 · TST-Monasaba - Scarbor · check currency");
+    expect(rows[0]).toMatchObject({ currency: null, uncertain: ["currency"] });
+  });
+
+  it("a stated currency is never changed: a USD tap on a CAD card isn't matched to it", async () => {
+    realSetup();
+    const res = await (await post({ ...walletTap("Amazon.com", "US$20.00", "ap-4") }, `Bearer ${TOKEN}`)).json();
+    expect(res.summary).toBe("USD 20.00 · Amazon.com");
+    expect(rows[0]).toMatchObject({ currency: "USD" });
+  });
+
+  it("typed text and screenshots name the card the same way", async () => {
+    realSetup();
+    const typed = await (await post({ source: "manual", text: "Spent $5.50 at Starbucks using TD Visa", dry_run: true }, `Bearer ${TOKEN}`)).json();
+    expect(typed.summary).toBe("Test only, nothing saved · CAD 5.50 · Starbucks · TD VISA");
+    const shot = await (await post({ source: "screenshot", text: "Payment $42.10 to Uber using TD Visa", dry_run: true }, `Bearer ${TOKEN}`)).json();
+    expect(shot.draft.currency).toBe("CAD");
+    expect(shot.account).toBe("TD VISA");
+  });
+
+  it("an ambiguous typed account keeps its currency open", async () => {
+    realSetup();
+    const res = await (await post({ source: "manual", text: "Spent $40 using TD debit", dry_run: true }, `Bearer ${TOKEN}`)).json();
+    expect(res).toMatchObject({ account: null, draft: { currency: null } });
+    expect(res.summary).toMatch(/check currency/);
+  });
+
+  it("QNB SMS keep their stated currency; the account is named once its card digits are an alias", async () => {
+    realSetup();
+    const sms = {
+      source: "sms", sender: "QNB EGYPT", expected_sender: "QNB", captured_at: "2026-12-03T18:05:00-05:00", dry_run: true,
+      text: "IPN transfer sent with amount of EGP 150.00 from 1234 on 04/12 at 01:05 AM. Ref# a1b2c3d4. For more details call 19700",
+    };
+    expect(await (await post(sms, `Bearer ${TOKEN}`)).json()).toMatchObject({ account: null, draft: { currency: "EGP", direction: "out" } });
+    (owned.money_accounts[2] as { aliases: string[] }).aliases = ["•1234"];
+    const res = await (await post({
+      source: "sms", sender: "QNB EGYPT", expected_sender: "QNB", captured_at: "2026-12-03T18:05:00-05:00", dry_run: true,
+      text: "IPN transfer sent with amount of EGP 150.00 from 1234 on 04/12 at 01:05 AM. Ref# a1b2c3d4. For more details call 19700",
+    }, `Bearer ${TOKEN}`)).json();
+    expect(res).toMatchObject({ account: "QNB EGP", draft: { currency: "EGP", direction: "out" } });
+    expect(res.summary).toMatch(/· QNB EGP · check kind$/);
+  });
+
+  it("a failed account read never blocks a capture", async () => {
+    realSetup();
+    ownedFails = true;
+    const res = await post(walletTap("Pizza Pizza # 143", "$32.97", "ap-5"), `Bearer ${TOKEN}`);
+    expect(res.status).toBe(201);
+    expect((await res.json()).summary).toBe("? 32.97 · Pizza Pizza # 143 · check currency");
+  });
+
+  it("a duplicate is still a duplicate, with the matched summary", async () => {
+    realSetup();
+    await post(walletTap("Foot Locker Canada", "$135.59", "ap-6"), `Bearer ${TOKEN}`);
+    const again = await (await post(walletTap("Foot Locker Canada", "$135.59", "ap-6"), `Bearer ${TOKEN}`)).json();
+    expect(again).toMatchObject({ status: "duplicate", summary: "Already in your inbox · CAD 135.59 · Foot Locker Canada · WealthSimple VISA IP" });
+    expect(rows).toHaveLength(1);
   });
 });
 
