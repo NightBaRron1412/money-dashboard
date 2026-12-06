@@ -5,6 +5,8 @@ import { OWNER_ID } from "@/lib/money/constants";
 import { maskLongNumbers, parseCapture, rejectionReason, type CaptureInput } from "@/lib/money/capture";
 import { needsReceiptHelp, refineReceipt } from "@/lib/money/capture-ai";
 import { generateJSON, isGeminiConfigured } from "@/lib/money/ai";
+import { paymentCandidates, resolveCaptureAccount, type PaymentCandidate } from "@/lib/money/account-resolution";
+import type { Account, CreditCard } from "@/lib/money/database.types";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -47,12 +49,26 @@ function withTimeout<T>(ms: number, p: Promise<T>): Promise<T> {
   return Promise.race([p, new Promise<T>((_, reject) => setTimeout(() => reject(new Error("timeout")), ms))]);
 }
 
-function summaryOf(draft: ReturnType<typeof parseCapture>): string {
+function summaryOf(draft: ReturnType<typeof parseCapture>, account: PaymentCandidate | null): string {
   return [
     draft.amount != null ? `${draft.currency ?? "?"} ${draft.amount.toFixed(2)}` : "Amount needed",
     draft.merchant ?? draft.source_label,
+    account?.name,
     draft.uncertain.length ? `check ${draft.uncertain.join(", ")}` : null,
   ].filter(Boolean).join(" · ");
+}
+
+/** Your active accounts and cards. A failed read only means the capture isn't matched to one. */
+async function ownerCandidates(supabase: ReturnType<typeof getServerSupabase>): Promise<PaymentCandidate[]> {
+  try {
+    const [accounts, cards] = await Promise.all([
+      supabase.from("money_accounts").select("id, name, type, currency, archived, aliases").eq("user_id", OWNER_ID),
+      supabase.from("money_credit_cards").select("id, name, currency, archived, aliases").eq("user_id", OWNER_ID),
+    ]);
+    return paymentCandidates((accounts.data ?? []) as Account[], (cards.data ?? []) as CreditCard[]);
+  } catch {
+    return [];
+  }
 }
 
 function todayEST(): string {
@@ -107,6 +123,13 @@ export async function POST(req: Request) {
   let draft = parseCapture(input, todayEST());
   const rejection = rejectionReason(input, draft);
   if (rejection) return reply("rejected", `Not saved: ${rejection}`, 422);
+
+  // Match the capture's card or account against yours now (dry runs included), so the stored
+  // draft and the notification already carry its currency and name.
+  const supabase = getServerSupabase();
+  const resolved = resolveCaptureAccount(draft, await ownerCandidates(supabase));
+  draft = resolved.draft;
+  const account = resolved.account;
   const text = (input.text ?? "").replace(/\s+/g, " ").trim();
   // Receipts vary too much for rules alone; the model's answer is checked against the text.
   // Bank alerts and Wallet taps never go to the model, and long numbers are masked first.
@@ -121,7 +144,7 @@ export async function POST(req: Request) {
   };
   if (dryRun) {
     await refine();
-    return reply("test", `Test only, nothing saved · ${summaryOf(draft)}`, 200, { draft });
+    return reply("test", `Test only, nothing saved · ${summaryOf(draft, account)}`, 200, { draft, account: account?.name ?? null });
   }
 
   // The same alert shared twice (or a Shortcut retry) must not create two drafts.
@@ -139,7 +162,6 @@ export async function POST(req: Request) {
     ))
     .digest("hex");
 
-  const supabase = getServerSupabase();
   const { data: existing } = await supabase
     .from("money_capture_drafts")
     .select("id, status")
@@ -149,7 +171,7 @@ export async function POST(req: Request) {
   // Answered before any model call, so resending the same text costs nothing.
   if (existing && existing.status !== "dismissed") {
     // Say so when it merged: a second, real purchase typed identically must not vanish unnoticed.
-    const summary = existing.status === "pending" ? `Already in your inbox · ${summaryOf(draft)}` : "Already added from your inbox";
+    const summary = existing.status === "pending" ? `Already in your inbox · ${summaryOf(draft, account)}` : "Already added from your inbox";
     return reply("duplicate", summary, 200, { duplicate: true, id: existing.id });
   }
 
@@ -173,7 +195,7 @@ export async function POST(req: Request) {
       .eq("id", existing.id)
       .eq("user_id", OWNER_ID);
     if (reviveError) return reply("error", "Not saved: server error, try again", 500);
-    return reply("saved", summaryOf(draft), 201, { id: existing.id });
+    return reply("saved", summaryOf(draft, account), 201, { id: existing.id });
   }
 
   const { data, error } = await supabase
@@ -189,7 +211,7 @@ export async function POST(req: Request) {
     return reply("error", "Not saved: server error, try again", 500);
   }
 
-  return reply("saved", summaryOf(draft), 201, { id: data.id });
+  return reply("saved", summaryOf(draft, account), 201, { id: data.id });
 }
 
 /** GET /api/capture: tells the signed-in app whether Shortcuts can authenticate. */

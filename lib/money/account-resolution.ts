@@ -212,13 +212,16 @@ export type PaymentGuess = { value: string; why: "digits" | "alias" | "named" | 
  * the tied candidates may settle it, never a weaker guess.
  */
 export function choosePaymentSource(
-  draft: { card_hint: string | null; excerpt: string | null; source_label: string | null; currency: CurrencyCode | null },
+  draft: { card_hint: string | null; excerpt: string | null; source_label: string | null; currency: CurrencyCode | null; uncertain?: readonly string[] },
   candidates: PaymentCandidate[],
   remembered: string | null,
 ): PaymentGuess {
   const known = !!remembered && candidates.some((c) => c.value === remembered);
-  let named = resolvePayment(draft.card_hint, draft.currency, candidates);
-  if (!named.explicit) named = resolveInText(draft.excerpt, draft.currency, candidates);
+  // A flagged currency is a guess (a bare "$", a model's reading), so it must not rule out
+  // the account the capture names.
+  const stated = draft.uncertain?.includes("currency") ? null : draft.currency;
+  let named = resolvePayment(draft.card_hint, stated, candidates);
+  if (!named.explicit) named = resolveInText(draft.excerpt, stated, candidates);
   if (named.value) return { value: named.value, why: named.reason === "digits" || named.reason === "alias" ? named.reason : named.confidence === "high" ? "named" : "name" };
   if (named.explicit) {
     return known && named.tied.includes(remembered!) ? { value: remembered!, why: "remembered" } : { value: null, tied: named.tied, named: true };
@@ -240,3 +243,26 @@ export function checkAliases(input: string, owner: string, candidates: PaymentCa
   }
   return { aliases, error: null };
 }
+
+/**
+ * Server side, at capture time: the account the capture's own words point to, so the
+ * notification and the stored draft already know it. Uses no browser memory. When the
+ * capture identifies the account itself (card digits, your alias, its full name), it is named;
+ * if the capture also states no currency, the account's currency is the capture's: a card is
+ * charged in its currency.
+ * Nothing is chosen for you: the inbox still asks you to confirm.
+ */
+export function resolveCaptureAccount<T extends { card_hint: string | null; excerpt: string | null; source_label: string | null; currency: CurrencyCode | null; uncertain: string[] }>(
+  draft: T,
+  candidates: PaymentCandidate[],
+): { draft: T; account: PaymentCandidate | null } {
+  const guess = choosePaymentSource(draft, candidates, null);
+  // Only what the capture identifies (card digits, your alias, the full name). Partial or
+  // sender-only matches stay inbox suggestions marked "check it's right", not notifications.
+  if (guess.value === null || !(guess.why === "digits" || guess.why === "alias" || guess.why === "named")) return { draft, account: null };
+  const account = candidates.find((c) => c.value === guess.value) ?? null;
+  if (!account) return { draft, account: null };
+  if (draft.currency && !draft.uncertain.includes("currency")) return { draft, account };
+  return { draft: { ...draft, currency: account.currency, uncertain: draft.uncertain.filter((f) => f !== "currency") } as T, account };
+}
+
