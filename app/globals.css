@@ -229,26 +229,21 @@ button,
   border-radius: 999px;
 }
 
-.section-card {
-  border: 1px solid var(--border-subtle);
-  background: var(--panel-bg);
-  border-radius: 20px;
-  box-shadow: var(--card-shadow);
-}
-
+.section-card,
 .money-surface {
-  border: 1px solid var(--border-subtle);
+  /* Same as the kit's Surface: solid, no outline, elevation 1. */
+  border: 1px solid transparent;
   background: var(--card-bg);
-  border-radius: 20px;
+  border-radius: var(--radius-card);
   box-shadow: var(--card-shadow);
 }
+.money-surface.border-dashed { border-color: var(--border-subtle); box-shadow: none; }
 
 .money-interactive-surface {
-  transition: border-color 160ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 160ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: box-shadow 200ms var(--ease-out), background-color 200ms var(--ease-out);
 }
 
 .money-interactive-surface:hover {
-  border-color: color-mix(in srgb, var(--accent-purple) 25%, var(--border-subtle));
   box-shadow: var(--card-shadow-hover);
 }
 
@@ -283,26 +278,28 @@ button,
 
 .money-section-heading h2,
 .money-section-heading h3 {
-  font-size: 1.05rem;
+  font-family: var(--font-display);
+  font-size: 1.25rem;
   font-weight: 600;
-  letter-spacing: 0;
+  letter-spacing: -0.015em;
 }
 
 .money-row {
   border: 1px solid transparent;
   background: var(--bg-elevated);
-  border-radius: 12px;
-  transition: transform 180ms ease, border-color 180ms ease, background-color 180ms ease;
+  border-radius: 14px;
+  transition: background-color 160ms var(--ease-out);
 }
 
 .money-row:hover {
-  border-color: var(--border-subtle);
+  background: color-mix(in srgb, var(--text-primary) 7%, var(--bg-elevated));
 }
 
+/* Tables read like a grouped list: one surface, hairlines between rows, quiet headers. */
 main .overflow-x-auto:has(> table) {
   overflow: auto;
-  border: 1px solid var(--border-subtle);
-  border-radius: 16px;
+  border: 0;
+  border-radius: var(--radius-card);
   background: var(--card-bg);
   box-shadow: var(--card-shadow);
 }
@@ -314,20 +311,26 @@ main table {
 }
 
 main table thead tr {
-  background: var(--bg-elevated);
+  background: transparent;
 }
 
 main table th {
   font-size: 0.75rem;
   font-weight: 500;
+  color: var(--text-tertiary);
+  border-bottom: 1px solid var(--border-subtle);
 }
 
 main table tbody tr {
-  transition: background-color 160ms ease;
+  transition: background-color 140ms var(--ease-out);
+}
+
+main table tbody tr + tr > td {
+  border-top: 1px solid var(--border-subtle);
 }
 
 main table tbody tr:hover {
-  background: color-mix(in srgb, var(--accent-purple) 5%, var(--card-bg));
+  background: color-mix(in srgb, var(--text-primary) 3%, var(--card-bg));
 }
 
 main input:not([type="checkbox"]):not([type="radio"]),
@@ -339,7 +342,7 @@ main select {
 main input:not([type="checkbox"]):not([type="radio"]):focus,
 main textarea:focus,
 main select:focus {
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-purple) 10%, transparent);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 18%, transparent);
 }
 
 
@@ -353,7 +356,8 @@ main select:focus {
 .money-status-negative { color: var(--status-negative); }
 
 main .rounded-2xl.border.border-border-subtle.bg-bg-secondary {
-  border-radius: 20px;
+  border-color: transparent;
+  border-radius: var(--radius-card);
   background: var(--card-bg);
   box-shadow: var(--card-shadow);
 }
@@ -545,9 +549,8 @@ input[type="date"]::-webkit-calendar-picker-indicator {
 /* Money workspace: readable data, restrained surfaces, and deliberate interaction. */
 .money-content :is(h1,h2,h3) { text-wrap: balance; }
 .money-content, [role=dialog] { font-variant-numeric: tabular-nums; }
-.money-page-header h1 { font-size: clamp(1.9rem, 3vw, 2.6rem); letter-spacing: -.045em; }
-.money-page-header p { max-width: 42rem; line-height: 1.65; }
-.money-stat { box-shadow: 0 1px 3px rgb(0 0 0 / .025); }
+.money-page-header h1 { font-family: var(--font-display); font-size: clamp(2rem, 3.4vw, 2.75rem); font-weight: 700; letter-spacing: -0.03em; line-height: 1.05; }
+.money-page-header p { max-width: 42rem; font-size: 15px; line-height: 1.5; color: var(--text-secondary); }
 .money-stat:hover { transform: none; }
 /* Shell chrome (app/components/money-toolbar.tsx, money-sidebar.tsx, shell/tab-bar.tsx) */
 .money-toolbar {
@@ -621,7 +624,7 @@ input[type="date"]::-webkit-calendar-picker-indicator {
 .money-disclosure > summary::after { content: '+'; color: var(--text-secondary); font-size: 24px; font-weight: 400; }
 .money-disclosure[open] > summary::after { content: '−'; }
 .money-disclosure[open] > summary { margin-bottom: 24px; }
-.money-filter-search { min-height: 44px; width: min(100%, 340px); border-radius: 12px; border: 1px solid var(--border-subtle); background: var(--card-bg); padding: 10px 14px; font-size: 14px; }
+.money-filter-search { min-height: 44px; width: min(100%, 340px); border-radius: 12px; border: 1px solid transparent; background: var(--card-bg); box-shadow: var(--elevation-1); padding: 10px 14px; font-size: 15px; }
 .money-settings-nav { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 24px; }
 .money-settings-nav a { display: inline-flex; align-items: center; min-height: 44px; padding: 8px 16px; border: 1px solid var(--border-subtle); background: var(--card-bg); border-radius: 999px; font-size: 13px; }
 .money-settings-nav a:hover { background: var(--bg-elevated); }
@@ -706,16 +709,16 @@ input[type="date"]::-webkit-calendar-picker-indicator {
 
 /* Shared form controls for new surfaces (inbox, balance details). */
 .money-label { display: block; margin-bottom: 6px; font-size: 12px; font-weight: 500; color: var(--text-secondary); }
-.money-input { display: block; min-height: 44px; border: 1px solid var(--border-subtle); border-radius: 12px; background: var(--bg-elevated); color: var(--text-primary); padding: 10px 13px; font-size: 14px; outline: none; }
+.money-input { display: block; min-height: 44px; border: 1px solid transparent; border-radius: 12px; background: var(--bg-elevated); color: var(--text-primary); padding: 10px 13px; font-size: 15px; outline: none; }
 .money-input:not(.w-auto) { width: 100%; }
-.money-input:focus { border-color: var(--accent-blue); }
+.money-input:focus { border-color: var(--accent); background: var(--bg-secondary); }
 .money-input[inputmode=decimal], .money-content dd { font-variant-numeric: tabular-nums; }
 @media (max-width: 639px) { .money-input { font-size: 16px; } }
 
 /* Stat cards lead with the number; the label and glyph stay quiet. */
 .money-stat { display: flex; flex-direction: column; min-height: 0; }
 .money-stat-label { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 500; color: var(--text-secondary); }
-.money-stat-value { margin-top: 10px; font-size: clamp(1.4rem, 2.2vw, 2rem); font-weight: 600; letter-spacing: -0.035em; line-height: 1.05; color: var(--text-primary); font-variant-numeric: tabular-nums; overflow-wrap: normal; word-break: keep-all; }
+.money-stat-value { font-family: var(--font-display); margin-top: 10px; font-size: clamp(1.4rem, 2.2vw, 2rem); font-weight: 600; letter-spacing: -0.035em; line-height: 1.05; color: var(--text-primary); font-variant-numeric: tabular-nums; overflow-wrap: normal; word-break: keep-all; }
 /* Two cards per row on phones: size amounts to fit so they never break mid-number. */
 @media (max-width: 639px) { .money-stat-value { font-size: clamp(0.95rem, 4.7vw, 1.35rem); margin-top: 8px; } }
 
@@ -736,7 +739,7 @@ input[type="date"]::-webkit-calendar-picker-indicator {
 }
 
 /* Option rows: grouped settings with an icon tile, explanation and a switch. */
-.money-option-group { overflow: hidden; border: 1px solid var(--border-subtle); border-radius: 16px; background: var(--card-bg); }
+.money-option-group { overflow: hidden; border: 1px solid transparent; border-radius: 16px; background: var(--card-bg); box-shadow: var(--elevation-1); }
 .money-option-group > .money-option { border: 0; border-radius: 0; background: transparent; }
 .money-option-group > .money-option + .money-option { border-top: 1px solid var(--border-subtle); }
 .money-option { border: 1px solid var(--border-subtle); border-radius: 16px; background: var(--card-bg); }
@@ -765,6 +768,8 @@ input[type="date"]::-webkit-calendar-picker-indicator {
 .money-form-footer { position: sticky; bottom: -24px; z-index: 10; margin: 8px -24px -24px; padding: 16px 24px 24px; border-top: 1px solid var(--border-subtle); background: var(--card-bg); }
 @media (max-width: 639px) { .money-form-footer { margin-left: -20px; margin-right: -20px; padding: 14px 20px max(20px, env(safe-area-inset-bottom)); } }
 /* Older dialogs whose last row is the button pair get the same sticky footer. */
+/* Sticky footers assume 24px of dialog padding; keep it exact so nothing peeks below them. */
+@media (min-width: 640px) { .money-form-dialog { padding: 24px; } }
 .money-form-dialog form > div.flex.gap-3:last-child { position: sticky; bottom: -24px; z-index: 10; margin: 8px -24px -24px; padding: 16px 24px 24px; border-top: 1px solid var(--border-subtle); background: var(--card-bg); }
 @media (max-width: 639px) { .money-form-dialog form > div.flex.gap-3:last-child { margin-left: -20px; margin-right: -20px; padding: 14px 20px max(20px, env(safe-area-inset-bottom)); } }
 .money-amount-flag { border-color: var(--status-warning); box-shadow: 0 0 0 1px var(--status-warning); }
