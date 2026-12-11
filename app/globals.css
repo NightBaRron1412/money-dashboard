@@ -342,6 +342,11 @@ main select:focus {
 }
 
 
+/* Safety net: legacy accent buttons with white text use the deeper fill in dark mode,
+   where the bright text accent would drop below 4.5:1. New code uses bg-accent-fill. */
+.dark .bg-accent-purple.text-white,
+.dark .bg-accent-blue.text-white { background-color: var(--accent-fill); }
+
 .money-status-positive { color: var(--status-positive); }
 .money-status-warning { color: var(--status-warning); }
 .money-status-negative { color: var(--status-negative); }

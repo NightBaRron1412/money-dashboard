@@ -101,7 +101,7 @@ export function TourCard({
             )}
             <button
               onClick={nextStep}
-              className="inline-flex items-center gap-1 rounded-xl bg-accent-purple px-4 py-2 text-sm font-medium text-white shadow-glow transition"
+              className="inline-flex items-center gap-1 rounded-xl bg-accent-fill px-4 py-2 text-sm font-medium text-white transition"
             >
               {isLast ? "Finish" : "Next"}
               {!isLast && <ChevronRight className="h-3.5 w-3.5" />}

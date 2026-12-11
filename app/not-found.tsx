@@ -8,7 +8,7 @@ export default function NotFound() {
         <p className="mt-4 text-lg text-text-secondary">Page not found</p>
         <Link
           href="/"
-          className="mt-6 inline-block rounded-xl bg-accent-purple px-6 py-2.5 text-sm font-medium text-white shadow-glow transition"
+          className="mt-6 inline-block rounded-xl bg-accent-fill px-6 py-2.5 text-sm font-medium text-white transition"
         >
           Back to Dashboard
         </Link>
