@@ -76,6 +76,16 @@ describe("buildNetWorthHistory", () => {
     expect(points.map((p) => p.value)).toEqual([0, 0, 0, 0, 0]);
   });
 
+  it("keeps a transfer into a holdings-backed brokerage neutral", () => {
+    const { points } = buildNetWorthHistory(base({
+      current: 1000,
+      accounts: [account("chq", "checking", 1000), account("inv", "investing", 0)],
+      transactions: [tx({ type: "transfer", amount: 1000, date: "2026-01-03", from_account_id: "chq", to_account_id: "inv" })],
+      holdings: [{ ...holding("CASHCAD", 1000) }],
+    }));
+    expect(points.map((p) => p.value)).toEqual([1000, 1000, 1000, 1000, 1000]);
+  });
+
   it("holds a symbol without history at today's quote", () => {
     const { points, heldFlat } = buildNetWorthHistory(base({
       current: 140,

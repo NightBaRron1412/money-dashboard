@@ -141,10 +141,19 @@ export function buildNetWorthHistory(input: NetWorthHistoryInput): NetWorthHisto
     if (acct.type === "checking") {
       series.forEach((bal, i) => (other[i] += toBase(bal, acct.currency)));
     } else if (acct.type === "investing") {
-      series.forEach((bal, i) => {
-        const cash = getInvestmentCash(acct, bal, holdings);
-        for (const [code, amount] of Object.entries(cash)) other[i] += toBase(amount ?? 0, code as CurrencyCode);
-      });
+      if (acct.balance_details?.investment_cash_source === "ledger") {
+        series.forEach((bal, i) => (other[i] += toBase(bal, acct.currency)));
+      } else {
+        // Cash comes from today's CASH/CASHCAD positions, which have no past.
+        // Walk them back with the ledger's own movements (transfers in and
+        // out, deposits), so moving money between accounts stays neutral.
+        const last = series.length - 1;
+        let todayCash = 0;
+        for (const [code, amount] of Object.entries(getInvestmentCash(acct, series[last], holdings))) {
+          todayCash += toBase(amount ?? 0, code as CurrencyCode);
+        }
+        series.forEach((bal, i) => (other[i] += todayCash + toBase(bal - series[last], acct.currency)));
+      }
     }
   }
 
