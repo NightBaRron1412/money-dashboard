@@ -4,6 +4,8 @@
  * Keeps a single crumb/cookie cache per process to avoid duplicate auth requests.
  */
 
+import { parseYahooChart, type PriceHistory } from "./net-worth-history";
+
 export interface QuoteResult {
   price: number;
   previousClose: number;
@@ -199,4 +201,48 @@ export async function fetchYahooQuotes(
   }
 
   return results;
+}
+
+/* ---------- Daily price history ---------- */
+
+const historyCache = new Map<string, { value: PriceHistory | null; expiresAt: number }>();
+const HISTORY_TTL_MS = 60 * 60 * 1000;
+export const HISTORY_RANGES = ["3mo", "6mo", "1y", "2y"] as const;
+export type HistoryRange = (typeof HISTORY_RANGES)[number];
+
+/**
+ * Daily closes per symbol from Yahoo's chart endpoint, which needs no crumb.
+ * Cash symbols are skipped; a symbol Yahoo can't price comes back missing, and
+ * the caller holds it at today's quote.
+ */
+export async function fetchYahooHistory(
+  symbols: string[],
+  range: HistoryRange = "1y"
+): Promise<Record<string, PriceHistory>> {
+  const requested = [...new Set(symbols.map((s) => s.toUpperCase().trim()).filter((s) => s && !LOCAL_SYMBOLS[s]))];
+  const out: Record<string, PriceHistory> = {};
+  await Promise.all(
+    requested.map(async (sym) => {
+      const key = `${sym}:${range}`;
+      const hit = historyCache.get(key);
+      if (hit && Date.now() < hit.expiresAt) {
+        if (hit.value) out[sym] = hit.value;
+        return;
+      }
+      const ticker = ALIASES[sym] ?? sym;
+      try {
+        const res = await fetch(
+          `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(ticker)}?range=${range}&interval=1d`,
+          { headers: { "User-Agent": "Mozilla/5.0" }, signal: AbortSignal.timeout(YAHOO_TIMEOUT_MS) }
+        );
+        const value = res.ok ? parseYahooChart(await res.json()) : null;
+        if (value && sym === "GOLD") value.currency = "USD";
+        historyCache.set(key, { value, expiresAt: Date.now() + (value ? HISTORY_TTL_MS : 5 * 60 * 1000) });
+        if (value) out[sym] = value;
+      } catch (err) {
+        console.error(`Yahoo history fetch error for ${sym}:`, err);
+      }
+    })
+  );
+  return out;
 }

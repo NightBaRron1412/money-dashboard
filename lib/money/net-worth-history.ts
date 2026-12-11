@@ -1,0 +1,256 @@
+import type {
+  Account,
+  CreditCard,
+  CreditCardCharge,
+  CreditCardPayment,
+  CurrencyCode,
+  Dividend,
+  Holding,
+  NetWorthSnapshot,
+  Transaction,
+} from "./database.types";
+import { getInvestmentCash } from "./account-balances";
+import { isCashSymbol, quoteCurrency } from "./net-worth";
+
+/** Daily closes for one symbol, oldest first, dates as YYYY-MM-DD in the exchange's time zone. */
+export interface PriceHistory {
+  currency: string;
+  closes: { date: string; close: number }[];
+}
+
+export interface HistoryPoint {
+  date: string;
+  value: number;
+}
+
+export interface NetWorthHistoryInput {
+  /** First and last day, inclusive (YYYY-MM-DD). */
+  start: string;
+  end: string;
+  /** Today's net worth exactly as the dashboard shows it; the line ends here. */
+  current: number;
+  baseCurrency: CurrencyCode;
+  toBase: (amount: number, from: CurrencyCode) => number;
+  accounts: Account[];
+  transactions: Transaction[];
+  holdings: Holding[];
+  dividends: Dividend[];
+  creditCards: CreditCard[];
+  creditCardCharges: CreditCardCharge[];
+  creditCardPayments: CreditCardPayment[];
+  /** Live quotes, used for a symbol with no price history. */
+  quotes: Record<string, { price: number; currency?: string } | undefined>;
+  priceHistory: Record<string, PriceHistory | undefined>;
+  snapshots: NetWorthSnapshot[];
+  /** Converts a snapshot saved in another base currency. */
+  convertSnapshot?: (amount: number, from: CurrencyCode) => number;
+}
+
+export interface NetWorthHistory {
+  points: HistoryPoint[];
+  /** How many saved snapshots anchor the line. */
+  anchors: number;
+  /** Symbols priced at today's quote for every day because no history was available. */
+  heldFlat: string[];
+}
+
+const DAY_MS = 86_400_000;
+const toKey = (ms: number) => new Date(ms).toISOString().slice(0, 10);
+const toMs = (key: string) => Date.parse(`${key}T00:00:00Z`);
+
+export function eachDay(start: string, end: string): string[] {
+  const out: string[] = [];
+  for (let t = toMs(start), last = toMs(end); t <= last; t += DAY_MS) out.push(toKey(t));
+  return out;
+}
+
+/** Signed effect of one transaction on one account's ledger, matching computeAccountBalance. */
+function ledgerDelta(tx: Transaction, accountId: string): number {
+  if (tx.type === "income") return tx.account_id === accountId ? tx.amount : 0;
+  if (tx.type === "expense") return tx.account_id === accountId ? -tx.amount : 0;
+  let delta = 0;
+  if (tx.type === "transfer") {
+    if (tx.from_account_id === accountId) delta -= tx.amount;
+    if (tx.to_account_id === accountId) delta += tx.received_amount ?? tx.amount;
+  } else if (tx.type === "correction") {
+    if (tx.to_account_id === accountId) delta += tx.amount;
+    if (tx.from_account_id === accountId) delta -= tx.amount;
+  }
+  return delta;
+}
+
+/** Latest close on or before each day; before the first close, the first close. */
+function priceSeries(days: string[], history: PriceHistory): number[] {
+  const closes = history.closes;
+  const out: number[] = [];
+  let i = 0;
+  for (const day of days) {
+    while (i + 1 < closes.length && closes[i + 1].date <= day) i++;
+    out.push(closes[i].close);
+  }
+  return out;
+}
+
+function median(values: number[]): number {
+  const sorted = [...values].sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+}
+
+/**
+ * Daily net worth, back-calculated: every account's ledger, card balance and
+ * dividend replayed to each day, plus today's holdings at each day's close.
+ * The result is then pinned to real data: it ends exactly at `current`, and it
+ * passes through each saved snapshot (skipping ones far out of line with the
+ * rest, such as a day captured mid-setup), with the gap between pins spread
+ * linearly so the line never jumps.
+ */
+export function buildNetWorthHistory(input: NetWorthHistoryInput): NetWorthHistory {
+  const { start, end, toBase, accounts, transactions, holdings, quotes, priceHistory } = input;
+  const days = eachDay(start, end);
+  if (days.length === 0) return { points: [], anchors: 0, heldFlat: [] };
+
+  // 1. Ledger balance of every account at the end of each day, in its own currency.
+  const ledger = new Map<string, number[]>();
+  for (const acct of accounts) {
+    const deltas = new Map<string, number>();
+    let opening = acct.starting_balance ?? 0;
+    const add = (date: string, amount: number) => {
+      if (!amount) return;
+      if (date < start) opening += amount;
+      else if (date <= end) deltas.set(date, (deltas.get(date) ?? 0) + amount);
+    };
+    for (const tx of transactions) add(tx.date, ledgerDelta(tx, acct.id));
+    for (const p of input.creditCardPayments) if (p.account_id === acct.id) add(p.date, -p.amount);
+    let running = opening;
+    ledger.set(acct.id, days.map((day) => (running += deltas.get(day) ?? 0)));
+  }
+
+  // 2. Everything that is not a security, in base currency per day.
+  const other = new Array<number>(days.length).fill(0);
+  const addSeries = (deltaByDay: Map<string, number>, opening: number, sign: 1 | -1) => {
+    let running = opening;
+    days.forEach((day, i) => {
+      running += deltaByDay.get(day) ?? 0;
+      other[i] += sign * running;
+    });
+  };
+
+  for (const acct of accounts) {
+    const series = ledger.get(acct.id)!;
+    if (acct.type === "checking") {
+      series.forEach((bal, i) => (other[i] += toBase(bal, acct.currency)));
+    } else if (acct.type === "investing") {
+      series.forEach((bal, i) => {
+        const cash = getInvestmentCash(acct, bal, holdings);
+        for (const [code, amount] of Object.entries(cash)) other[i] += toBase(amount ?? 0, code as CurrencyCode);
+      });
+    }
+  }
+
+  const dividendDeltas = new Map<string, number>();
+  let dividendOpening = 0;
+  for (const d of input.dividends) {
+    if (d.reinvested || d.date > end) continue;
+    const amount = toBase(d.amount, d.currency);
+    if (d.date < start) dividendOpening += amount;
+    else dividendDeltas.set(d.date, (dividendDeltas.get(d.date) ?? 0) + amount);
+  }
+  addSeries(dividendDeltas, dividendOpening, 1);
+
+  const cardCurrency = new Map(input.creditCards.map((c) => [c.id, c.currency as CurrencyCode]));
+  const debtDeltas = new Map<string, number>();
+  let debtOpening = 0;
+  const addDebt = (cardId: string, date: string, amount: number) => {
+    const currency = cardCurrency.get(cardId);
+    if (!currency || date > end) return;
+    const base = toBase(amount, currency);
+    if (date < start) debtOpening += base;
+    else debtDeltas.set(date, (debtDeltas.get(date) ?? 0) + base);
+  };
+  for (const c of input.creditCardCharges) addDebt(c.card_id, c.date, c.amount);
+  for (const p of input.creditCardPayments) addDebt(p.card_id, p.date, -p.amount);
+  addSeries(debtDeltas, debtOpening, -1);
+
+  // 3. Securities: today's shares at each day's close.
+  const heldFlat = new Set<string>();
+  const securities = new Array<number>(days.length).fill(0);
+  for (const h of holdings) {
+    const sym = h.symbol.toUpperCase();
+    if (isCashSymbol(sym) || !(h.shares > 0)) continue;
+    const history = priceHistory[sym];
+    if (history && history.closes.length > 0) {
+      const currency = quoteCurrency(history.currency);
+      priceSeries(days, history).forEach((price, i) => (securities[i] += h.shares * toBase(price, currency)));
+    } else {
+      const quote = quotes[sym];
+      if (!(quote && quote.price > 0)) continue;
+      heldFlat.add(sym);
+      const value = h.shares * toBase(quote.price, quoteCurrency(quote.currency));
+      for (let i = 0; i < days.length; i++) securities[i] += value;
+    }
+  }
+
+  const raw = days.map((_, i) => other[i] + securities[i]);
+
+  // 4. Pin to real data. Offsets are measured where we know the true value.
+  const convertSnapshot = input.convertSnapshot ?? ((amount: number) => amount);
+  const index = new Map(days.map((d, i) => [d, i]));
+  const pins: { i: number; offset: number }[] = [];
+  for (const s of input.snapshots) {
+    const i = index.get(s.date);
+    if (i == null || i === days.length - 1) continue;
+    pins.push({ i, offset: convertSnapshot(s.total_base, s.base_currency) - raw[i] });
+  }
+  const last = days.length - 1;
+  const todayOffset = input.current - raw[last];
+  let anchors = 0;
+  if (pins.length > 0) {
+    const mid = median([...pins.map((p) => p.offset), todayOffset]);
+    const tolerance = Math.max(250, Math.abs(input.current) * 0.1);
+    const kept = pins.filter((p) => Math.abs(p.offset - mid) <= tolerance).sort((a, b) => a.i - b.i);
+    anchors = kept.length;
+    pins.length = 0;
+    pins.push(...kept);
+  }
+  pins.push({ i: last, offset: todayOffset });
+
+  const points: HistoryPoint[] = days.map((date, i) => {
+    let offset: number;
+    const next = pins.findIndex((p) => p.i >= i);
+    if (next <= 0) offset = pins[Math.max(next, 0)].offset;
+    else {
+      const a = pins[next - 1];
+      const b = pins[next];
+      offset = a.offset + ((b.offset - a.offset) * (i - a.i)) / (b.i - a.i);
+    }
+    return { date, value: raw[i] + offset };
+  });
+  points[last] = { date: days[last], value: input.current };
+
+  return { points, anchors, heldFlat: [...heldFlat] };
+}
+
+/** Parse a Yahoo v8 chart response into daily closes. */
+export function parseYahooChart(json: unknown): PriceHistory | null {
+  const result = (json as { chart?: { result?: unknown[] } })?.chart?.result?.[0] as
+    | {
+        meta?: { currency?: string; gmtoffset?: number };
+        timestamp?: number[];
+        indicators?: { quote?: { close?: (number | null)[] }[] };
+      }
+    | undefined;
+  const stamps = result?.timestamp;
+  const closes = result?.indicators?.quote?.[0]?.close;
+  if (!stamps || !closes) return null;
+  const offset = result?.meta?.gmtoffset ?? 0;
+  const byDate = new Map<string, number>();
+  stamps.forEach((t, i) => {
+    const close = closes[i];
+    if (typeof close === "number" && Number.isFinite(close) && close > 0) {
+      byDate.set(toKey((t + offset) * 1000), close);
+    }
+  });
+  const sorted = [...byDate.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([date, close]) => ({ date, close }));
+  return sorted.length ? { currency: result?.meta?.currency ?? "USD", closes: sorted } : null;
+}
