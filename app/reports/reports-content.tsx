@@ -245,7 +245,7 @@ export function ReportsContent() {
                   onClick={() => setView(v)}
                   className={`rounded-lg px-3 py-1.5 text-xs font-medium transition ${
                     view === v
-                      ? "bg-accent-purple text-white"
+                      ? "bg-accent-fill text-white"
                       : "text-text-secondary hover:text-text-primary"
                   }`}
                 >
@@ -478,15 +478,15 @@ export function ReportsContent() {
                 <td className="px-4 py-3 font-medium text-text-primary">
                   {row.period}
                 </td>
-                <td className="px-4 py-3 text-right text-emerald-400">
+                <td className="px-4 py-3 text-right text-positive">
                   {m(row.income)}
                 </td>
-                <td className="px-4 py-3 text-right text-red-400">
+                <td className="px-4 py-3 text-right text-negative">
                   {m(row.expenses)}
                 </td>
                 <td
                   className={`px-4 py-3 text-right font-semibold ${
-                    row.savings >= 0 ? "text-emerald-400" : "text-red-400"
+                    row.savings >= 0 ? "text-positive" : "text-negative"
                   }`}
                 >
                   {m(row.savings)}

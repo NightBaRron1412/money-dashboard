@@ -314,7 +314,7 @@ export function SettingsContent() {
                         prev.filter((item) => item !== categoryName)
                       )
                     }
-                    className="rounded p-0.5 text-text-secondary transition hover:bg-red-500/10 hover:text-red-400"
+                    className="rounded p-0.5 text-text-secondary transition hover:bg-negative/10 hover:text-negative"
                     title={`Remove ${categoryName}`}
                   >
                     <X className="h-3 w-3" />
@@ -368,7 +368,7 @@ export function SettingsContent() {
                         prev.filter((item) => item !== categoryName)
                       )
                     }
-                    className="rounded p-0.5 text-text-secondary transition hover:bg-red-500/10 hover:text-red-400"
+                    className="rounded p-0.5 text-text-secondary transition hover:bg-negative/10 hover:text-negative"
                     title={`Remove ${categoryName}`}
                   >
                     <X className="h-3 w-3" />
@@ -543,7 +543,7 @@ export function SettingsContent() {
                         await refresh();
                       } catch { /* silent */ }
                     }}
-                    className="ml-0.5 rounded p-0.5 text-text-secondary hover:bg-red-500/10 hover:text-red-400"
+                    className="ml-0.5 rounded p-0.5 text-text-secondary hover:bg-negative/10 hover:text-negative"
                     title="Restore"
                   >
                     <RotateCcw className="h-3 w-3" />
@@ -583,7 +583,7 @@ export function SettingsContent() {
           </div>
 
           {accounts.length === 0 && (
-            <p className="rounded-xl border border-yellow-500/20 bg-yellow-500/5 px-4 py-3 text-xs text-yellow-400">
+            <p className="rounded-xl border border-caution/20 bg-caution/5 px-4 py-3 text-xs text-caution">
               Create accounts first to build allocation plans.
             </p>
           )}
@@ -655,7 +655,7 @@ export function SettingsContent() {
                           await deleteAllocationPlan(plan.id);
                           await refresh();
                         }}
-                        className="rounded-lg p-1 text-text-secondary transition hover:bg-red-500/10 hover:text-red-400"
+                        className="rounded-lg p-1 text-text-secondary transition hover:bg-negative/10 hover:text-negative"
                         title="Delete"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
@@ -795,7 +795,7 @@ export function SettingsContent() {
                 </div>
 
                 {planError && (
-                  <p className="rounded-lg bg-red-500/10 px-3 py-2 text-xs text-red-400">
+                  <p className="rounded-lg bg-negative/10 px-3 py-2 text-xs text-negative">
                     {planError}
                   </p>
                 )}
@@ -886,7 +886,7 @@ export function SettingsContent() {
         <ChangePinSection />
 
         {/* Danger Zone */}
-        <details className="money-settings-group rounded-2xl border border-red-500/20 bg-red-500/5 p-6"><summary><h2 className="text-base font-semibold text-text-primary">Danger zone</h2></summary>
+        <details className="money-settings-group rounded-2xl border border-negative/20 bg-negative/5 p-6"><summary><h2 className="text-base font-semibold text-text-primary">Danger zone</h2></summary>
           <p className="mb-4 text-xs text-text-secondary">
             Reset all dashboard data. This will delete all accounts,
             transactions, goals, and settings. Seed data will be recreated on
@@ -915,7 +915,7 @@ export function SettingsContent() {
               }
               window.location.reload();
             }}
-            className="inline-flex items-center gap-2 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-2 text-sm font-medium text-red-400 transition hover:bg-red-500/20"
+            className="inline-flex items-center gap-2 rounded-xl border border-negative/30 bg-negative/10 px-4 py-2 text-sm font-medium text-negative transition hover:bg-negative/20"
           >
             <RotateCcw className="h-4 w-4" /> Reset All Data
           </button>
@@ -1058,12 +1058,12 @@ function ChangePinSection() {
       </div>
 
       {error && (
-        <p className="mt-3 rounded-lg bg-red-500/10 px-3 py-2 text-xs text-red-400">
+        <p className="mt-3 rounded-lg bg-negative/10 px-3 py-2 text-xs text-negative">
           {error}
         </p>
       )}
       {success && (
-        <p className="mt-3 rounded-lg bg-green-500/10 px-3 py-2 text-xs text-green-400">
+        <p className="mt-3 rounded-lg bg-positive/10 px-3 py-2 text-xs text-positive">
           PIN changed successfully!
         </p>
       )}

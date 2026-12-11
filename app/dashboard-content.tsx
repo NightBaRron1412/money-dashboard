@@ -443,7 +443,7 @@ export function DashboardContent({
   if (error) {
     return (
       <div className="flex min-h-[60vh] items-center justify-center">
-        <p className="text-red-400">{error}</p>
+        <p className="text-negative">{error}</p>
       </div>
     );
   }
@@ -566,7 +566,7 @@ export function DashboardContent({
         : {
             card: "border-border-subtle bg-[var(--card-bg)] shadow-card",
             accent: "text-accent-blue",
-            chip: "border-accent-blue/35 bg-accent-blue/10 text-text-primary dark:bg-accent-blue/18 dark:text-blue-100",
+            chip: "border-accent-blue/35 bg-accent-blue/10 text-text-primary dark:bg-accent-blue/18",
           };
 
   const formatRelativeDay = (days: number) => {
@@ -795,7 +795,7 @@ export function DashboardContent({
                 <div className="flex items-center gap-3">
                   <div
                     className={`h-2 w-2 rounded-full ${
-                      acct.type === "investing" ? "bg-emerald-400" : "bg-accent-blue"
+                      acct.type === "investing" ? "bg-positive" : "bg-accent-blue"
                     }`}
                   />
                   <span className="text-sm text-text-primary">{acct.name}</span>
@@ -837,7 +837,7 @@ export function DashboardContent({
               key={a.category}
               className={`flex items-center gap-3 rounded-xl border px-4 py-3 text-sm ${
                 a.severity === "alert"
-                  ? "border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-200"
+                  ? "border-negative/30 bg-negative/10 text-negative"
                   : "border-[color:color-mix(in_srgb,var(--status-warning)_30%,transparent)] bg-[var(--status-warning-soft)] text-[var(--status-warning)]"
               }`}
             >
@@ -955,24 +955,24 @@ export function DashboardContent({
               color={isOverBudget ? "bg-[var(--status-negative)]" : isNearBudget ? "bg-[var(--status-warning)]" : "bg-[var(--status-positive)]"}
             />
             {isOverBudget && (
-              <p className="mt-2 flex items-center gap-1.5 text-xs font-medium text-red-400">
+              <p className="mt-2 flex items-center gap-1.5 text-xs font-medium text-negative">
                 <AlertTriangle className="h-3.5 w-3.5" />
                 Over budget by {m(monthExpensesExRent - budgetExRent)}
               </p>
             )}
             {isNearBudget && (
-              <p className="mt-2 flex items-center gap-1.5 text-xs font-medium text-amber-700 dark:text-amber-300">
+              <p className="mt-2 flex items-center gap-1.5 text-xs font-medium text-caution">
                 <AlertTriangle className="h-3.5 w-3.5" />
                 {m(budgetExRent - monthExpensesExRent)} remaining — approaching limit
               </p>
             )}
             {/* Rent status line */}
             <div className="mt-3 flex items-center gap-2 rounded-lg border border-border-subtle bg-bg-elevated px-3 py-1.5">
-              <div className="h-2 w-2 rounded-full bg-red-500" />
+              <div className="h-2 w-2 rounded-full bg-negative" />
               <span className="text-[10px] text-text-secondary">Rent</span>
               <span className="text-[10px] font-semibold text-text-primary">{showBalances ? m(rentAmount) : HIDDEN_BALANCE}</span>
               {rentPaidThisMonth ? (
-                <span className="ml-auto text-[10px] font-medium text-emerald-500">Paid</span>
+                <span className="ml-auto text-[10px] font-medium text-positive">Paid</span>
               ) : (
                 <span className="ml-auto text-[10px] font-medium text-text-secondary">
                   Due {nextRentDate.toLocaleDateString("en-US", { month: "short", day: "numeric" })}
@@ -1018,14 +1018,14 @@ export function DashboardContent({
                       {item.merchant || item.category || "Unknown"}
                     </p>
                     <div className="flex items-center gap-2 mt-0.5">
-                      <span className={`text-[10px] ${item.type === "income" ? "text-emerald-400" : "text-text-secondary"}`}>{item.type === "income" ? "Income" : "Expense"}</span>
+                      <span className={`text-[10px] ${item.type === "income" ? "text-positive" : "text-text-secondary"}`}>{item.type === "income" ? "Income" : "Expense"}</span>
                       {item.recurrence && (
                         <span className="rounded bg-accent-purple/20 px-1.5 py-0.5 text-[10px] font-semibold text-accent-purple brightness-125">
                           {item.recurrence}
                         </span>
                       )}
                       {item.loggedThisPeriod && (
-                        <span className="rounded bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-medium text-emerald-400">
+                        <span className="rounded bg-positive/10 px-1.5 py-0.5 text-[10px] font-medium text-positive">
                           ✓ logged
                         </span>
                       )}
@@ -1033,7 +1033,7 @@ export function DashboardContent({
                   </div>
                 </div>
                 <div className="flex items-center gap-2 flex-shrink-0">
-                  <span className={`text-sm font-semibold ${item.type === "income" ? "text-emerald-400" : "text-text-primary"}`}>
+                  <span className={`text-sm font-semibold ${item.type === "income" ? "text-positive" : "text-text-primary"}`}>
                     {showBalances ? formatMoney(item.amount, item.currency) : HIDDEN_BALANCE}
                   </span>
                   <button
@@ -1095,7 +1095,7 @@ export function DashboardContent({
                     }}
                     disabled={saving}
                     title="Remove recurring flag"
-                    className="rounded-lg p-1.5 text-text-secondary hover:bg-red-500/10 hover:text-red-400 transition"
+                    className="rounded-lg p-1.5 text-text-secondary hover:bg-negative/10 hover:text-negative transition"
                   >
                     <X className="h-3.5 w-3.5" />
                   </button>
@@ -1138,7 +1138,7 @@ export function DashboardContent({
                     className="mt-3"
                     color={
                       currentAmt >= target
-                        ? "bg-emerald-500"
+                        ? "bg-positive"
                         : "bg-accent-purple"
                     }
                   />
@@ -1210,8 +1210,8 @@ export function DashboardContent({
                     <p
                       className={`text-[10px] font-medium ${
                         h.quote.changePercent >= 0
-                          ? "text-emerald-400"
-                          : "text-red-400"
+                          ? "text-positive"
+                          : "text-negative"
                       }`}
                     >
                       {h.quote.changePercent >= 0 ? "+" : ""}
@@ -1235,14 +1235,14 @@ export function DashboardContent({
               <TrendingUp className="h-4 w-4 text-accent-purple" />
               90-Day Cash Flow Forecast
             </h3>
-            <span className={`rounded-full px-3 py-1 text-[10px] font-semibold ${cashForecast.monthlyNet >= 0 ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-300" : "bg-red-500/10 text-red-600 dark:text-red-300"}`}>
+            <span className={`rounded-full px-3 py-1 text-[10px] font-semibold ${cashForecast.monthlyNet >= 0 ? "bg-positive/10 text-positive" : "bg-negative/10 text-negative"}`}>
               {cashForecast.monthlyNet >= 0 ? "Positive trajectory" : "Negative trajectory"}
             </span>
           </div>
           <div className="mt-5 grid overflow-hidden rounded-[1.25rem] border border-border-subtle sm:grid-cols-3">
             <div className="p-5 sm:border-r sm:border-border-subtle">
               <p className="text-[10px] font-semibold text-text-secondary">Avg monthly income</p>
-              <p className="mt-2 text-xl font-semibold tracking-[-0.035em] text-emerald-600 dark:text-emerald-300">{m(cashForecast.monthlyIncome)}</p>
+              <p className="mt-2 text-xl font-semibold tracking-[-0.035em] text-positive">{m(cashForecast.monthlyIncome)}</p>
             </div>
             <div className="border-t border-border-subtle p-5 sm:border-r sm:border-t-0">
               <p className="text-[10px] font-semibold text-text-secondary">Avg monthly expenses</p>
@@ -1250,7 +1250,7 @@ export function DashboardContent({
             </div>
             <div className="border-t border-border-subtle p-5 sm:border-t-0">
               <p className="text-[10px] font-semibold text-text-secondary">Monthly net</p>
-              <p className={`mt-2 text-xl font-semibold tracking-[-0.035em] ${cashForecast.monthlyNet >= 0 ? "text-emerald-600 dark:text-emerald-300" : "text-red-500"}`}>
+              <p className={`mt-2 text-xl font-semibold tracking-[-0.035em] ${cashForecast.monthlyNet >= 0 ? "text-positive" : "text-negative"}`}>
                 {m(cashForecast.monthlyNet)}
               </p>
             </div>
@@ -1261,7 +1261,7 @@ export function DashboardContent({
               .map((p) => (
                 <div key={p.label} className="money-row px-4 py-3">
                   <p className="text-[10px] font-medium r text-text-secondary">{p.label}</p>
-                  <p className={`text-sm font-semibold ${p.balance >= 0 ? "text-text-primary" : "text-red-400"}`}>
+                  <p className={`text-sm font-semibold ${p.balance >= 0 ? "text-text-primary" : "text-negative"}`}>
                     {m(p.balance)}
                   </p>
                   <p className="text-[10px] text-text-secondary">{p.date}</p>
