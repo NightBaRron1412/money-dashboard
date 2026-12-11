@@ -1,6 +1,8 @@
 import nextConfig from "eslint-config-next";
 
 const config = [
+  // Third-party Claude Code skills (see .claude/skills/THIRD_PARTY.md) are vendored, not app code.
+  { ignores: [".claude/**"] },
   ...nextConfig,
   {
     rules: {
