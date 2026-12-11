@@ -805,7 +805,7 @@ export function AccountsContent() {
         if (!acct) return null;
         return (
           <section id="account-ledger" tabIndex={-1} aria-labelledby="account-ledger-title" className="mt-8 scroll-mt-4 outline-none">
-            <div className="sticky top-0 z-10 -mx-1 mb-3 flex items-center justify-between gap-3 rounded-xl bg-bg-main/95 px-1 py-2 backdrop-blur">
+            <div className="sticky top-[57px] z-10 sm:top-[65px] -mx-1 mb-3 flex items-center justify-between gap-3 rounded-xl bg-bg-main/95 px-1 py-2 backdrop-blur">
               <div className="min-w-0">
                 <h2 id="account-ledger-title" className="flex items-center gap-2 text-base font-semibold text-text-primary">
                   <BookOpen className="h-4 w-4 text-text-secondary" aria-hidden />
