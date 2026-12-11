@@ -287,7 +287,7 @@ export function PhoneCollapse({ title, summary, children }: { title: string; sum
 /*  Skeletons: hold the layout while data loads, so nothing jumps      */
 /* ------------------------------------------------------------------ */
 export function Skeleton({ className }: { className?: string }) {
-  return <span aria-hidden className={cn("block animate-pulse rounded-lg bg-bg-elevated", className)} />;
+  return <span aria-hidden className={cn("ds-skeleton block rounded-lg", className)} />;
 }
 
 /** Page placeholder shaped like the real page: title, figures, then rows. */
