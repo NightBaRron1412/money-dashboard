@@ -6,6 +6,8 @@ import { MoneyAuthProvider } from "../auth-provider";
 import { BalanceVisibilityProvider } from "../balance-visibility-provider";
 import { MoneyToolbar } from "./money-toolbar";
 import { MoneySidebar } from "./money-sidebar";
+import { MoneyTabBar } from "./shell/tab-bar";
+import { RouteTransition } from "./shell/route-transition";
 import { VoiceTransaction } from "./voice-transaction";
 import { useMoneyData } from "../hooks/use-money-data";
 import { cn } from "@/lib/utils";
@@ -56,8 +58,12 @@ function AuthGateInner({
 }) {
   const { authenticated, loading, configured } = useAuth();
   const [sidebarCollapsed, updateSidebarCollapsed] = useState(false);
+  const [sidebarReady, setSidebarReady] = useState(false);
   useEffect(() => {
     try { updateSidebarCollapsed(localStorage.getItem("money-sidebar-collapsed") === "true"); } catch {}
+    // Animate width changes only after the saved width has painted.
+    const frame = requestAnimationFrame(() => setSidebarReady(true));
+    return () => cancelAnimationFrame(frame);
   }, []);
   const setSidebarCollapsed = (value: boolean) => {
     updateSidebarCollapsed(value);
@@ -82,19 +88,25 @@ function AuthGateInner({
 
   return (
     <div className="min-h-screen bg-bg-main">
+      <a href="#main-content" className="money-skip-link">Skip to content</a>
       <MoneySidebar
         collapsed={sidebarCollapsed}
         setCollapsed={setSidebarCollapsed}
+        animate={sidebarReady}
         demoMode={demoMode}
         routeBase={routeBase}
       />
-      <main className={cn("min-h-screen transition-colors duration-200", sidebarCollapsed ? "md:ml-20" : "md:ml-64")}>
-        <a href="#main-content" className="money-skip-link">Skip to content</a>
-        <div className="mx-auto max-w-[1400px] px-4 sm:px-8 lg:px-10 xl:px-12">
-          <MoneyToolbar routeBase={routeBase} demoMode={demoMode}><VoiceTransactionOverlay demoMode={demoMode} /></MoneyToolbar>
-        </div>
-        <div id="main-content" tabIndex={-1} className="money-content mx-auto max-w-[1400px] px-4 pt-5 pb-28 sm:px-8 lg:px-10 lg:pt-7 xl:px-12 md:pb-10">
-          {children}
+      <MoneyTabBar demoMode={demoMode} routeBase={routeBase} />
+      <main
+        className={cn(
+          "min-h-screen",
+          sidebarReady && "transition-[margin] duration-[420ms] ease-sheet",
+          sidebarCollapsed ? "md:ml-[76px]" : "md:ml-64"
+        )}
+      >
+        <MoneyToolbar routeBase={routeBase} demoMode={demoMode}><VoiceTransactionOverlay demoMode={demoMode} /></MoneyToolbar>
+        <div id="main-content" tabIndex={-1} className="money-content mx-auto max-w-[1400px] px-4 pt-3 pb-32 outline-none sm:px-8 lg:px-10 lg:pt-5 xl:px-12 md:pb-12">
+          <RouteTransition>{children}</RouteTransition>
         </div>
       </main>
     </div>

@@ -161,7 +161,8 @@ body {
   color: var(--text-primary);
   font-family: var(--font-text);
   font-feature-settings: "cv11";
-  overflow-x: hidden;
+  /* clip, not hidden: hidden makes body a scroll container and breaks the sticky toolbar. */
+  overflow-x: clip;
   width: 100%;
 }
 
@@ -542,22 +543,77 @@ input[type="date"]::-webkit-calendar-picker-indicator {
 }
 
 /* Money workspace: readable data, restrained surfaces, and deliberate interaction. */
-.money-content { animation: money-enter 220ms ease-out; }
 .money-content :is(h1,h2,h3) { text-wrap: balance; }
 .money-content, [role=dialog] { font-variant-numeric: tabular-nums; }
 .money-page-header h1 { font-size: clamp(1.9rem, 3vw, 2.6rem); letter-spacing: -.045em; }
 .money-page-header p { max-width: 42rem; line-height: 1.65; }
 .money-stat { box-shadow: 0 1px 3px rgb(0 0 0 / .025); }
 .money-stat:hover { transform: none; }
-.money-toolbar { border-bottom: 1px solid var(--border-subtle); }
-.money-tool-button { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; border-radius: 50px; color: var(--text-secondary); }
-.money-tool-button:hover { background: var(--bg-elevated); color: var(--text-primary); }
+/* Shell chrome (app/components/money-toolbar.tsx, money-sidebar.tsx, shell/tab-bar.tsx) */
+.money-toolbar {
+  border-bottom: 1px solid transparent;
+  transition: background-color 200ms var(--ease-out), border-color 200ms var(--ease-out);
+}
+.money-toolbar[data-scrolled] {
+  background: var(--material-chrome);
+  -webkit-backdrop-filter: var(--material-blur);
+  backdrop-filter: var(--material-blur);
+  border-bottom-color: var(--border-subtle);
+}
+/* The page title joins the toolbar only once the large title scrolls away. */
+.money-toolbar-title { opacity: 0; transform: translateY(4px); transition: opacity 200ms var(--ease-out), transform 200ms var(--ease-out); }
+.money-toolbar[data-scrolled] .money-toolbar-title { opacity: 1; transform: none; }
+.money-tool-button { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; border-radius: 999px; color: var(--text-secondary); transition: background-color 150ms var(--ease-out), color 150ms var(--ease-out); }
+.money-tool-button:hover { background: color-mix(in srgb, var(--text-primary) 6%, transparent); color: var(--text-primary); }
+.money-sidebar {
+  background: var(--material-chrome);
+  -webkit-backdrop-filter: var(--material-blur);
+  backdrop-filter: var(--material-blur);
+}
+.money-sidebar-label { transition: opacity 240ms var(--ease-out); }
+.money-sidebar[data-collapsed] .money-sidebar-label { opacity: 0; pointer-events: none; }
+.money-tab-bar {
+  position: fixed;
+  left: 50%;
+  bottom: max(12px, env(safe-area-inset-bottom));
+  z-index: 50;
+  width: min(calc(100% - 24px), 440px);
+  translate: -50% 0;
+  border-radius: 999px;
+  border: 1px solid var(--border-subtle);
+  background: var(--material-thick);
+  -webkit-backdrop-filter: var(--material-blur);
+  backdrop-filter: var(--material-blur);
+  box-shadow: var(--elevation-2);
+}
+.money-command {
+  position: fixed;
+  left: 50%;
+  top: min(18vh, 160px);
+  z-index: 81;
+  width: min(640px, calc(100vw - 32px));
+  overflow: hidden;
+  translate: -50% 0;
+  border-radius: var(--radius-card);
+  border: 1px solid var(--border-subtle);
+  box-shadow: var(--elevation-3);
+  color: var(--text-primary);
+  outline: none;
+  transform-origin: 50% 0;
+  transition: opacity 200ms var(--ease-out), scale 200ms var(--ease-out), filter 200ms var(--ease-out);
+}
+.money-command[data-starting-style],
+.money-command[data-ending-style] { opacity: 0; scale: 0.97; filter: blur(4px); }
+.money-command[data-ending-style] { transition-duration: 140ms; }
+.money-command [cmdk-group-heading] { padding: 10px 12px 6px; font-size: 12px; font-weight: 600; color: var(--text-tertiary); }
+.money-command [cmdk-item] { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 6px 10px; border-radius: 12px; cursor: default; user-select: none; }
+.money-command [cmdk-item][data-selected=true] { background: color-mix(in srgb, var(--text-primary) 7%, transparent); }
+.money-command-icon { display: flex; height: 34px; width: 34px; flex-shrink: 0; align-items: center; justify-content: center; border-radius: 9px; background: color-mix(in srgb, var(--text-primary) 6%, transparent); color: var(--text-secondary); }
+.money-command-arrow { opacity: 0; transition: opacity 120ms var(--ease-out); }
+.money-command [cmdk-item][data-selected=true] .money-command-arrow { opacity: 1; }
+.money-kbd { display: inline-block; min-width: 20px; border-radius: 5px; padding: 1px 5px; text-align: center; font-family: var(--font-text); background: color-mix(in srgb, var(--text-primary) 6%, transparent); }
 .money-skip-link { position: fixed; top: -100px; left: 1rem; z-index: 100; border-radius: 12px; padding: 12px 20px; background: var(--text-primary); color: var(--bg-main); }
 .money-skip-link:focus { top: 1rem; }
-.money-command [cmdk-group-heading] { padding: 12px; font-size: 11px; font-weight: 600; color: var(--text-secondary); }
-.money-command [cmdk-item] { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 12px; cursor: pointer; }
-.money-command [cmdk-item][data-selected=true] { background: var(--bg-elevated); }
-.money-more-sheet { left: 12px; right: 12px; top: auto; bottom: max(12px, env(safe-area-inset-bottom)); width: auto; max-width: none; max-height: calc(100dvh - 32px - env(safe-area-inset-top)); transform: none; padding: 20px; }
 .money-disclosure { margin: 24px 0; border: 1px solid var(--border-subtle); border-radius: 20px; background: var(--card-bg); padding: 20px; }
 .money-disclosure > summary { display: flex; justify-content: space-between; align-items: center; gap: 16px; cursor: pointer; font-size: 15px; font-weight: 600; list-style: none; min-height: 44px; }
 .money-disclosure > summary::-webkit-details-marker { display: none; }
@@ -568,8 +624,7 @@ input[type="date"]::-webkit-calendar-picker-indicator {
 .money-settings-nav { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 24px; }
 .money-settings-nav a { display: inline-flex; align-items: center; min-height: 44px; padding: 8px 16px; border: 1px solid var(--border-subtle); background: var(--card-bg); border-radius: 999px; font-size: 13px; }
 .money-settings-nav a:hover { background: var(--bg-elevated); }
-.money-content section[id] { scroll-margin-top: 20px; }
-@keyframes money-enter { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: none; } }
+.money-content section[id] { scroll-margin-top: 84px; }
 @media (hover: hover) {
   button:active:not(:disabled), .money-primary-action:active { transform: scale(.98); }
 }
@@ -582,7 +637,7 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   .money-content button:has(> svg:only-child) { min-width: 44px; }
   .money-content :is(input, textarea, select), [role=dialog] :is(input, textarea, select) { font-size: 16px; }
   .money-form-dialog { top: auto; bottom: 0; left: 0; width: 100%; max-width: none; max-height: calc(100dvh - 16px - env(safe-area-inset-top)); transform: none; border-radius: 28px 28px 0 0; padding: 24px 20px max(24px, env(safe-area-inset-bottom)); }
-  .money-command { top: 16px; transform: translateX(-50%); max-height: calc(100dvh - 32px); }
+  .money-command { top: max(12px, env(safe-area-inset-top)); width: calc(100vw - 24px); }
   .money-disclosure { padding: 16px; border-radius: 20px; }
   .money-settings-nav { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 6px; }
   .money-settings-nav a { flex-shrink: 0; }
@@ -664,9 +719,6 @@ input[type="date"]::-webkit-calendar-picker-indicator {
 .money-input:focus { border-color: var(--accent-blue); }
 .money-input[inputmode=decimal], .money-content dd { font-variant-numeric: tabular-nums; }
 @media (max-width: 639px) { .money-input { font-size: 16px; } }
-@media (max-width: 639px) {
-  .money-add-sheet { left: 12px; right: 12px; top: auto; bottom: max(12px, env(safe-area-inset-bottom)); width: auto; max-width: none; transform: none; border-radius: 28px; }
-}
 
 /* Stat cards lead with the number; the label and glyph stay quiet. */
 .money-stat { display: flex; flex-direction: column; min-height: 0; }
@@ -725,6 +777,8 @@ input[type="date"]::-webkit-calendar-picker-indicator {
 @media (max-width: 639px) { .money-form-dialog form > div.flex.gap-3:last-child { margin-left: -20px; margin-right: -20px; padding: 14px 20px max(20px, env(safe-area-inset-bottom)); } }
 .money-amount-flag { border-color: var(--status-warning); box-shadow: 0 0 0 1px var(--status-warning); }
 .money-amount-input:focus-visible, .money-amount-currency:focus-visible { outline: none !important; }
+/* The palette field is the whole dialog's subject; the caret is focus enough. */
+.money-command-input:focus-visible { outline: none !important; }
 /* Amount and date are full-row fields: inside any two-column form grid they take the whole row. */
 .grid > .money-field-wide { grid-column: 1 / -1; }
 /* Long account or card names in a picker must not widen a form grid past the dialog. */
