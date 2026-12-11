@@ -41,7 +41,7 @@ import {
   createLinkedCreditCardCharge,
 } from "@/lib/money/queries";
 import { findCaptureMatches } from "@/lib/money/capture";
-import toast from "react-hot-toast";
+import { toast } from "sonner";
 import type {
   Subscription,
   RecurrenceFrequency,

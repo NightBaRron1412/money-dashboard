@@ -37,7 +37,7 @@ import { getCaptureDrafts, getMonthRange, createTransaction, updateTransaction, 
 import type { CurrencyCode, RecurrenceFrequency } from "@/lib/money/database.types";
 import { convertCurrency } from "@/lib/money/fx";
 import { getCurrentAvailableBalance, getInvestmentCash } from "@/lib/money/account-balances";
-import toast from "react-hot-toast";
+import { toast } from "sonner";
 import {
   NetWorthChart,
   ExpensesByCategoryChart,

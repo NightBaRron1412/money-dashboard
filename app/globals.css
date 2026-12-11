@@ -89,6 +89,16 @@
   --dur-pop: 220ms;
   --dur-page: 280ms;
   --dur-sheet: 500ms;
+
+  /* Charts and categories: eight hues at matched lightness */
+  --chart-1: #0066cc;
+  --chart-2: #0f8f8c;
+  --chart-3: #5e5ce6;
+  --chart-4: #2f9e44;
+  --chart-5: #d9620b;
+  --chart-6: #d6336c;
+  --chart-7: #9b51e0;
+  --chart-8: #a87b00;
 }
 
 .dark {
@@ -125,6 +135,15 @@
   --elevation-1: 0 0 0 1px rgba(255, 255, 255, 0.06);
   --elevation-2: 0 0 0 1px rgba(255, 255, 255, 0.08), 0 16px 40px -16px rgba(0, 0, 0, 0.8);
   --elevation-3: 0 0 0 1px rgba(255, 255, 255, 0.1), 0 32px 72px -24px rgba(0, 0, 0, 0.9);
+
+  --chart-1: #2997ff;
+  --chart-2: #40c8e0;
+  --chart-3: #7d7aff;
+  --chart-4: #30d158;
+  --chart-5: #ff9f0a;
+  --chart-6: #ff6482;
+  --chart-7: #bf5af2;
+  --chart-8: #ffd60a;
 }
 
 @media (prefers-reduced-transparency: reduce) {
@@ -709,3 +728,149 @@ input[type="date"]::-webkit-calendar-picker-indicator {
 /* No spinner arrows on money fields. */
 .money-amount-input::-webkit-outer-spin-button, .money-amount-input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
 .money-amount-input { -moz-appearance: textfield; appearance: textfield; }
+
+/* ─── Design system components (app/components/ds) ─── */
+
+/* Glass material for chrome surfaces */
+.ds-material {
+  background: var(--material-thick);
+  -webkit-backdrop-filter: var(--material-blur);
+  backdrop-filter: var(--material-blur);
+}
+
+/* Skeleton: a soft sweep instead of a pulse */
+.ds-skeleton {
+  position: relative;
+  overflow: hidden;
+  background: var(--bg-elevated);
+}
+.ds-skeleton::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--bg-secondary) 55%, transparent), transparent);
+  animation: ds-sweep 1.6s var(--ease-in-out) infinite;
+}
+@keyframes ds-sweep { to { transform: translateX(100%); } }
+
+/* Sheet (Base UI Drawer), bottom edge, iOS curve */
+.ds-sheet-backdrop {
+  --backdrop-opacity: 0.28;
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  min-height: 100dvh;
+  background: #000;
+  opacity: calc(var(--backdrop-opacity) * (1 - var(--drawer-swipe-progress, 0)));
+  transition: opacity var(--dur-sheet) var(--ease-sheet);
+}
+.dark .ds-sheet-backdrop { --backdrop-opacity: 0.6; }
+.ds-sheet-backdrop[data-starting-style],
+.ds-sheet-backdrop[data-ending-style] { opacity: 0; }
+.ds-sheet-backdrop[data-swiping] { transition-duration: 0ms; }
+.ds-sheet-backdrop[data-ending-style] { transition-duration: calc(var(--drawer-swipe-strength, 1) * 400ms); }
+
+.ds-sheet-viewport {
+  position: fixed;
+  inset: 0;
+  z-index: 81;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  pointer-events: none;
+}
+.ds-sheet-popup {
+  --bleed: 3rem;
+  pointer-events: auto;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 640px;
+  max-height: calc(100dvh - max(16px, env(safe-area-inset-top)) + var(--bleed));
+  margin-bottom: calc(-1 * var(--bleed));
+  padding-bottom: var(--bleed);
+  border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+  box-shadow: var(--elevation-3);
+  outline: none;
+  transform: translateY(calc(var(--drawer-snap-point-offset, 0px) + var(--drawer-swipe-movement-y, 0px)));
+  transition: transform var(--dur-sheet) var(--ease-sheet);
+  will-change: transform;
+}
+.ds-sheet-popup[data-swiping] { transition-duration: 0ms; user-select: none; }
+.ds-sheet-popup[data-starting-style],
+.ds-sheet-popup[data-ending-style] { transform: translateY(calc(100% - var(--bleed) + 2px)); }
+.ds-sheet-popup[data-ending-style] { transition-duration: calc(var(--drawer-swipe-strength, 1) * 400ms); }
+.ds-sheet-grabber {
+  width: 36px;
+  height: 5px;
+  margin: 8px auto 0;
+  border-radius: 999px;
+  background: var(--text-tertiary);
+  opacity: 0.45;
+  flex: none;
+}
+
+/* Menu and popover: grow from the trigger */
+.ds-pop {
+  transform-origin: var(--transform-origin);
+  transition: opacity var(--dur-pop) var(--ease-out), transform var(--dur-pop) var(--ease-out), filter var(--dur-pop) var(--ease-out);
+}
+.ds-pop[data-starting-style],
+.ds-pop[data-ending-style] { opacity: 0; transform: scale(0.94); filter: blur(4px); }
+.ds-pop[data-ending-style] { transition-duration: 150ms; }
+
+/* Money: hide balances by blurring the figure away */
+.ds-money { display: inline-grid; vertical-align: baseline; }
+.ds-money > * { grid-area: 1 / 1; transition: opacity 260ms var(--ease-out), filter 260ms var(--ease-out); }
+.ds-money[data-hidden="true"] > .ds-money-value { opacity: 0; filter: blur(10px); }
+.ds-money[data-hidden="false"] > .ds-money-mask { opacity: 0; filter: blur(6px); }
+.ds-money number-flow-react { --number-flow-char-height: 1em; }
+
+/* Trend chart: the line draws once */
+.ds-trend-line { stroke-dasharray: var(--len); stroke-dashoffset: var(--len); animation: ds-draw 1.2s var(--ease-out) 120ms forwards; }
+.ds-trend-area { opacity: 0; animation: ds-fade 900ms var(--ease-out) 500ms forwards; }
+@keyframes ds-draw { to { stroke-dashoffset: 0; } }
+@keyframes ds-fade { to { opacity: 1; } }
+
+@media (hover: hover) {
+  .ds-hover-lift:hover { box-shadow: var(--elevation-2); }
+}
+
+/* Dialog (Base UI), desktop: materializes from slightly smaller with a blur */
+.ds-dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  min-height: 100dvh;
+  background: rgba(0, 0, 0, 0.28);
+  -webkit-backdrop-filter: blur(2px);
+  backdrop-filter: blur(2px);
+  transition: opacity var(--dur-pop) var(--ease-out);
+}
+.dark .ds-dialog-backdrop { background: rgba(0, 0, 0, 0.6); }
+.ds-dialog-backdrop[data-starting-style],
+.ds-dialog-backdrop[data-ending-style] { opacity: 0; }
+.ds-dialog-popup {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  z-index: 81;
+  display: flex;
+  flex-direction: column;
+  width: min(520px, calc(100vw - 32px));
+  max-height: min(86dvh, 760px);
+  translate: -50% -50%;
+  border-radius: var(--radius-sheet);
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+  box-shadow: var(--elevation-3);
+  outline: none;
+  transition: opacity 240ms var(--ease-out), scale 240ms var(--ease-out), filter 240ms var(--ease-out);
+}
+.ds-dialog-popup[data-starting-style],
+.ds-dialog-popup[data-ending-style] { opacity: 0; scale: 0.96; filter: blur(4px); }
+.ds-dialog-popup[data-ending-style] { transition-duration: 160ms; }
