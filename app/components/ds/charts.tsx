@@ -93,8 +93,10 @@ export function TrendChart({
     const pad = (max - min) * 0.12 || 1;
     const top = 8;
     const usable = height - top - 4;
+    // Inset the ends so the marker dot is never clipped by the edge.
+    const inset = 7;
     return data.map((d, i) => ({
-      x: (i / (data.length - 1)) * width,
+      x: inset + (i / (data.length - 1)) * (width - inset * 2),
       y: top + usable - ((d.value - (min - pad)) / (max + pad - (min - pad))) * usable,
     }));
   }, [data, width, height]);
@@ -119,8 +121,9 @@ export function TrendChart({
   const fromPointer = (event: React.PointerEvent) => {
     const box = ref.current?.getBoundingClientRect();
     if (!box || data.length < 2) return;
-    const x = Math.min(Math.max(event.clientX - box.left, 0), box.width);
-    set(Math.round((x / box.width) * (data.length - 1)));
+    const inset = 7;
+    const x = Math.min(Math.max(event.clientX - box.left - inset, 0), box.width - inset * 2);
+    set(Math.round((x / (box.width - inset * 2)) * (data.length - 1)));
   };
 
   const onKeyDown = (event: React.KeyboardEvent) => {
@@ -161,7 +164,7 @@ export function TrendChart({
               <stop offset="1" stopColor={color} stopOpacity="0" />
             </linearGradient>
           </defs>
-          <path className="ds-trend-area" d={`${path} L${width},${height} L0,${height} Z`} fill={`url(#${gradientId})`} />
+          <path className="ds-trend-area" d={`${path} L${points[points.length - 1].x},${height} L${points[0].x},${height} Z`} fill={`url(#${gradientId})`} />
           <path
             className="ds-trend-line"
             style={{ ["--len" as string]: length }}
