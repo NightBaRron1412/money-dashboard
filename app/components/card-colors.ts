@@ -50,3 +50,10 @@ export function cardColorClasses(
   const found = BY_SLUG.get(slug as CardColorSlug);
   return found ? { icon: found.icon, bar: found.bar } : fallback;
 }
+
+/** Hex for a stored slug, for surfaces painted in the card's own color (the wallet-style card face). */
+export function cardColorHex(slug: string | null | undefined): string | null {
+  if (!slug) return null;
+  const found = BY_SLUG.get(slug as CardColorSlug);
+  return found ? found.swatch.match(/#[0-9a-f]{6}/i)?.[0] ?? null : null;
+}

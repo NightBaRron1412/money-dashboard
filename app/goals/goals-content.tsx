@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { Badge, Button, IconButton, Money, ProgressRing, Stagger, Surface } from "../components/ds";
 import { OptionRow } from "../components/option-rows";
 import { AmountField } from "../components/form-fields";
 import { useMoneyData } from "../hooks/use-money-data";
@@ -17,6 +18,7 @@ import {
 } from "../components/money-ui";
 import {
   Target,
+  Check,
   Loader2,
   Plus,
   PartyPopper,
@@ -577,12 +579,9 @@ export function GoalsContent() {
         title="Goals"
         description="Progress toward each goal. Investment accounts count at market value plus cash."
         action={
-          <button
-            onClick={openAdd}
-            className="inline-flex items-center gap-2 rounded-xl bg-accent-purple px-4 py-2 text-sm font-medium text-white shadow-glow transition"
-          >
-            <Plus className="h-4 w-4" /> Add goal
-          </button>
+          <Button onClick={openAdd}>
+            <Plus /> Add goal
+          </Button>
         }
       />
       </div>
@@ -593,16 +592,14 @@ export function GoalsContent() {
           title="No goals set"
           description="Create your first goal to start tracking progress"
           action={
-            <button
-              onClick={openAdd}
-              className="rounded-xl bg-accent-purple px-4 py-2 text-sm font-medium text-white shadow-glow transition"
-            >
-              Add goal
-            </button>
+            <Button onClick={openAdd}>
+              <Plus /> Add goal
+            </Button>
           }
         />
       ) : (
-        <div data-tour="goals-cards" className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+        <div data-tour="goals-cards">
+        <Stagger className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3" itemClassName="min-w-0">
           {goals.map((goal) => {
             const linkedAccountIds = getGoalAccountIds(goal);
             const linkedAccountIdSet = new Set(linkedAccountIds);
@@ -612,85 +609,82 @@ export function GoalsContent() {
             const isManuallyComplete = goal.completed_at !== null;
 
             return (
-              <div
-                key={goal.id}
-                className={`rounded-2xl border p-6 transition ${
-                  isComplete
-                    ? "border-positive/30 bg-positive/5"
-                    : "border-border-subtle bg-bg-secondary"
-                }`}
-              >
-                <div className="flex items-start justify-between">
-                  <div>
-                    <h3 className="text-base font-semibold text-text-primary">
-                      {goal.name}
-                    </h3>
-                    {isComplete && (
-                      <span className="mt-1 inline-flex items-center gap-1 text-xs font-medium text-positive">
-                        <PartyPopper className="h-3 w-3" /> Complete!
-                      </span>
-                    )}
-                  </div>
-                  <div className="flex items-center gap-1">
-                    <button
-                      onClick={() => handleToggleComplete(goal)}
-                      className={`rounded-lg p-1 hover:bg-positive/10 ${isManuallyComplete ? "text-positive" : "text-text-secondary hover:text-positive"}`}
-                      title={isManuallyComplete ? "Mark as not complete" : "Mark as complete"}
+              <Surface key={goal.id} as="article" className="flex h-full flex-col">
+                <div className="flex items-start justify-between gap-4">
+                  {target ? (
+                    <ProgressRing
+                      value={current / target}
+                      size={72}
+                      color={isComplete ? "var(--status-positive)" : "var(--accent)"}
+                      label={`${Math.min(100, Math.round((current / target) * 100))}% of target`}
                     >
-                      {isManuallyComplete ? <CheckCircle2 className="h-4 w-4" /> : <Circle className="h-4 w-4" />}
-                    </button>
-                    <button
-                      onClick={() => openEdit(goal)}
-                      className="rounded-lg p-1 text-text-secondary hover:bg-accent-blue/10 hover:text-accent-blue"
-                     aria-label="Edit" title="Edit">
-                      <Pencil className="h-4 w-4" />
-                    </button>
-                    <button
-                      onClick={() => handleDeleteGoal(goal)}
-                      className="rounded-lg p-1 text-text-secondary hover:bg-negative/10 hover:text-negative"
-                     aria-label="Delete" title="Delete">
-                      <Trash2 className="h-4 w-4" />
-                    </button>
+                      {isComplete ? (
+                        <Check className="h-6 w-6 text-positive" strokeWidth={2.5} aria-hidden />
+                      ) : (
+                        <span className="text-subhead font-semibold tabular-nums text-text-primary">
+                          {Math.min(99, Math.floor((current / target) * 100))}%
+                        </span>
+                      )}
+                    </ProgressRing>
+                  ) : (
+                    <span className="grid h-[72px] w-[72px] shrink-0 place-items-center rounded-full bg-accent/10 text-accent">
+                      <Target className="h-7 w-7" aria-hidden />
+                    </span>
+                  )}
+                  <div className="-mr-2 -mt-2 flex items-center">
+                    <IconButton
+                      size="sm"
+                      label={isManuallyComplete ? "Mark as not complete" : "Mark as complete"}
+                      onClick={() => handleToggleComplete(goal)}
+                      className={isManuallyComplete ? "text-positive hover:text-positive" : undefined}
+                    >
+                      {isManuallyComplete ? <CheckCircle2 /> : <Circle />}
+                    </IconButton>
+                    <IconButton size="sm" label="Edit" onClick={() => openEdit(goal)}>
+                      <Pencil />
+                    </IconButton>
+                    <IconButton size="sm" label="Delete" onClick={() => handleDeleteGoal(goal)} className="hover:text-negative">
+                      <Trash2 />
+                    </IconButton>
                   </div>
                 </div>
 
-                <div className="mt-4">
-                  {linkedAccountIds.length > 0 && (
-                    <p className="mb-2 text-xs text-text-secondary">
-                      Linked:{" "}
+                <div className="mt-4 min-w-0">
+                  <h3 className="truncate font-display text-headline text-text-primary">{goal.name}</h3>
+                  {linkedAccountIds.length > 0 ? (
+                    <p className="mt-0.5 truncate text-footnote text-text-secondary">
                       {linkedAccountIds
                         .map((id) => accounts.find((a) => a.id === id)?.name)
                         .filter(Boolean)
                         .join(", ")}
                     </p>
+                  ) : (
+                    <p className="mt-0.5 text-footnote text-text-tertiary">No linked accounts</p>
                   )}
-                  <div className="flex items-baseline justify-between">
-                    <span className="text-2xl font-semibold text-text-primary">
-                      {m(current)}
+                  {isComplete ? (
+                    <Badge tone="positive" className="mt-2">
+                      <PartyPopper className="h-3 w-3" aria-hidden /> Complete
+                    </Badge>
+                  ) : null}
+                </div>
+
+                <div className="mt-3 flex-1">
+                  <div className="flex flex-wrap items-baseline gap-x-2">
+                    <span className="font-display text-title-2 font-semibold tracking-tight text-text-primary">
+                      <Money value={current} currency={baseCurrency} />
                     </span>
-                    {target && (
-                      <span className="text-sm text-text-secondary">
-                        / {m(target)}
+                    {target ? (
+                      <span className="text-subhead text-text-secondary">
+                        of <Money value={target} currency={baseCurrency} animate={false} />
                       </span>
+                    ) : (
+                      <span className="text-subhead text-text-secondary">no cap, keep going</span>
                     )}
                   </div>
 
-                  {target ? (
-                    <ProgressBar
-                      value={current}
-                      max={target}
-                      className="mt-3"
-                      color={isComplete ? "bg-positive" : "bg-accent-purple"}
-                    />
-                  ) : (
-                    <p className="mt-2 text-xs text-text-secondary">
-                      No cap — keep investing!
-                    </p>
-                  )}
-
                   {/* Spent against goal (linked expenses) */}
                   {(spentByGoal[goal.id] ?? 0) > 0 && (
-                    <div className="mt-3 flex items-center justify-between rounded-lg border border-border-subtle bg-bg-elevated px-3 py-2 text-xs">
+                    <div className="mt-3 flex items-center justify-between rounded-tile bg-bg-elevated px-3.5 py-2.5 text-footnote">
                       <div className="flex items-center gap-3">
                         <span className="text-text-secondary">Spent</span>
                         <span className="font-semibold text-text-primary">{m(spentByGoal[goal.id])}</span>
@@ -725,9 +719,12 @@ export function GoalsContent() {
                       const monthsLeft = Math.max(0.1, daysLeft / 30);
                       const neededPerMonth = remaining / monthsLeft;
                       return (
-                        <div className="mt-2 flex items-center gap-1.5 text-xs text-text-secondary">
-                          <CalendarClock className="h-3 w-3" />
-                          <span>Target: {new Date(goal.target_date + "T00:00:00").toLocaleDateString("en-US", { month: "short", year: "numeric" })} — need {showBalances ? formatMoney(neededPerMonth, baseCurrency) : HIDDEN_BALANCE}/mo</span>
+                        <div className="mt-3 flex items-center gap-1.5 text-footnote text-text-secondary">
+                          <CalendarClock className="h-3.5 w-3.5" aria-hidden />
+                          <span>
+                            By {new Date(goal.target_date + "T00:00:00").toLocaleDateString("en-US", { month: "short", year: "numeric" })}, about{" "}
+                            <span className="font-semibold text-text-primary">{showBalances ? formatMoney(neededPerMonth, baseCurrency) : HIDDEN_BALANCE}</span> a month
+                          </span>
                         </div>
                       );
                     }
@@ -742,8 +739,8 @@ export function GoalsContent() {
                         const estDate = new Date();
                         estDate.setMonth(estDate.getMonth() + Math.ceil(monthsToGo));
                         return (
-                          <p className="mt-2 flex items-center gap-1.5 text-xs text-text-secondary">
-                            <CalendarClock className="h-3 w-3" />
+                          <p className="mt-3 flex items-center gap-1.5 text-footnote text-text-secondary">
+                            <CalendarClock className="h-3.5 w-3.5" aria-hidden />
                             Est. completion: {estDate.toLocaleDateString("en-US", { month: "short", year: "numeric" })}
                           </p>
                         );
@@ -755,14 +752,14 @@ export function GoalsContent() {
                     if (pred?.predictedDate) {
                       return (
                         <div className="mt-2 space-y-1">
-                          <p className="flex items-center gap-1.5 text-xs text-text-secondary">
-                            <CalendarClock className="h-3 w-3" />
+                          <p className="flex items-center gap-1.5 text-footnote text-text-secondary">
+                            <CalendarClock className="h-3.5 w-3.5" aria-hidden />
                             Est. completion: {new Date(pred.predictedDate + "T00:00:00").toLocaleDateString("en-US", { month: "short", year: "numeric" })}
                           </p>
                           {pred.onTrack ? (
-                            <span className="inline-flex items-center rounded-lg bg-positive/10 px-2 py-0.5 text-[10px] font-medium text-positive">On track</span>
+                            <Badge tone="positive">On track</Badge>
                           ) : (
-                            <span className="inline-flex items-center rounded-lg bg-caution/10 px-2 py-0.5 text-[10px] font-medium text-caution">Behind schedule</span>
+                            <Badge tone="caution">Behind schedule</Badge>
                           )}
                         </div>
                       );
@@ -771,7 +768,10 @@ export function GoalsContent() {
                   })()}
                 </div>
 
-                <button
+                <Button
+                  variant="secondary"
+                  block
+                  className="mt-5"
                   onClick={() => {
                     const targetIds = getGoalAccountIds(goal);
                     const defaultTargetId = targetIds[0] ?? "";
@@ -803,14 +803,14 @@ export function GoalsContent() {
                     setContributeError("");
                   }}
                   disabled={linkedAccountIds.length === 0}
-                  className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl border border-border-subtle px-4 py-2 text-sm text-text-primary transition hover:border-accent-blue hover:text-accent-blue"
-                 aria-label="Add" title="Add">
-                  <Plus className="h-4 w-4" />
+                >
+                  <Plus />
                   {linkedAccountIds.length === 0 ? "Link accounts first" : "Add contribution"}
-                </button>
-              </div>
+                </Button>
+              </Surface>
             );
           })}
+        </Stagger>
         </div>
       )}
 
