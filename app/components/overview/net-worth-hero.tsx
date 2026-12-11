@@ -110,6 +110,13 @@ export function NetWorthHero({
   const { points, estimated } = useHistory({ range, today, current: netWorth, snapshots, transactions, baseCurrency, fx });
 
   const hasChart = !pending && points.length >= 2;
+  // The range control stays whenever there is history in any range, so picking
+  // an empty range never strands the user without a way back.
+  const hasHistory = React.useMemo(
+    () => snapshots.length > 0 || transactions.some((tx) => tx.type === "income" || tx.type === "expense"),
+    [snapshots, transactions]
+  );
+  const showRanges = !pending && hasHistory;
   const shown = hasChart && scrub != null ? points[scrub] : null;
   const value = shown ? shown.value : netWorth;
   const first = hasChart ? points[0].value : 0;
@@ -158,12 +165,16 @@ export function NetWorthHero({
             className="rounded-none"
           />
         </div>
+      ) : showRanges ? (
+        <div className="mt-auto flex h-[200px] items-center justify-center pt-5 text-subhead text-text-tertiary">
+          No income or spending in {RANGE_WORDS[range]}
+        </div>
       ) : (
         <div className="mt-auto" />
       )}
 
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border-subtle px-5 py-3 sm:px-7">
-        {hasChart ? (
+        {showRanges ? (
           <SegmentedControl<Range>
             label="Chart range"
             size="sm"
