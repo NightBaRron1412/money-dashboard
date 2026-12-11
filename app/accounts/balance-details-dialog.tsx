@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import toast from "react-hot-toast";
+import { toast } from "sonner";
 import type { Account, AccountBalanceDetails, CurrencyCode } from "@/lib/money/database.types";
 import { updateAccount } from "@/lib/money/queries";
 import { formatMoney, Modal } from "../components/money-ui";

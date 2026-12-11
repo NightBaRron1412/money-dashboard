@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import toast from "react-hot-toast";
+import { toast } from "sonner";
 import { AlertTriangle, CheckCircle2, Inbox, Loader2, Scale, Trash2 } from "lucide-react";
 import type { CaptureDraft, CurrencyCode, Transaction } from "@/lib/money/database.types";
 import { createTransaction, deleteTransaction, getCaptureDrafts } from "@/lib/money/queries";

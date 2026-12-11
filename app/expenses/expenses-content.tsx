@@ -2,7 +2,7 @@
 import { TransactionEditDialog, EditField } from "../components/transaction-edit-dialog";
 import { useAddIntent } from "../hooks/use-add-intent";
 import { useSharedMonth } from "../hooks/use-shared-month";
-import toast from "react-hot-toast";
+import { toast } from "sonner";
 import { MonthlyExclusion } from "../components/monthly-exclusion";
 
 import { useEffect, useMemo, useState, useCallback } from "react";

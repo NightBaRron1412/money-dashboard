@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
-import toast from "react-hot-toast";
+import { toast } from "sonner";
 import { Bell, Camera, CheckCircle2, ClipboardPaste, CreditCard, Inbox, Link2, Loader2, Mail, MessageSquare, Smartphone, Wallet } from "lucide-react";
 import type { CaptureDraft, CurrencyCode, RecurrenceFrequency } from "@/lib/money/database.types";
 import { findCaptureMatches, type CaptureKind } from "@/lib/money/capture";

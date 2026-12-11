@@ -200,6 +200,26 @@ Library: Motion (`motion/react`). Tokens in `lib/design/motion.ts`, CSS mirrors 
 - Reduced motion: the in-app setting is Match system (default), On, or Off. The provider sets
   `data-motion="full"` or `"reduce"` on `<html>`; CSS and `MotionConfig` follow it.
 
+## Components
+
+The kit lives in `app/components/ds` and is exported from `app/components/ds/index.ts`.
+Every component is shown live, in both themes, at `/design` (not linked from the app).
+
+| Need | Use |
+|---|---|
+| Actions | `Button` (primary, accent, secondary, ghost, destructive, link; sm, md, lg; `loading`), `IconButton` (needs `label`) |
+| One choice from a few | `SegmentedControl` (sliding thumb, arrow keys) |
+| Filters | `Chip` (`selected`) |
+| Status | `Badge` (neutral, accent, positive, caution, negative; `dot`) |
+| Forms | `Field` wrapping `Input`, `Select`, `Textarea`, `AmountInput`; `Switch` |
+| Cards and lists | `Surface`, `SectionHeader`, `List` + `ListRow`, `StatTile` |
+| Money | `Money` (rolling digits, privacy blur, US$ and CA$ labels) |
+| Overlays | `AdaptiveDialog` for forms (sheet on phones, dialog on desktop), `Dialog`, `Sheet`, `Menu` |
+| Toasts | `toast` from `sonner`; the app-wide `Toaster` is styled glass. Add an Undo action after deletes. |
+| Loading and empty | `Skeleton`, `EmptyState`, `Notice` |
+| Charts | `TrendChart` (scrub, draw-in), and for Recharts `chartAxis`, `chartGrid`, `chartColor(i)`, `ChartTooltip` |
+| Entrance | `Stagger` (first mount only) |
+
 ## Do's and Don'ts
 
 - Do lead each screen with one large figure. Don't repeat a headline-size value.

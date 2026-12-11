@@ -52,6 +52,7 @@ const config: Config = {
           DEFAULT: token("--status-negative"),
           soft: token("--status-negative-soft")
         },
+        chart: Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8].map((i) => [String(i), token(`--chart-${i}`)])),
         caution: {
           DEFAULT: token("--status-warning"),
           soft: token("--status-warning-soft")
