@@ -118,6 +118,16 @@ export function TrendChart({
     onScrub?.(index);
   };
 
+  // A new series can be shorter than the old one: drop a selection that no
+  // longer exists so the marker never reads past the end.
+  const length0 = data.length;
+  React.useEffect(() => {
+    if (active != null && active >= length0) {
+      setActive(null);
+      onScrub?.(null);
+    }
+  }, [active, length0, onScrub]);
+
   const fromPointer = (event: React.PointerEvent) => {
     const box = ref.current?.getBoundingClientRect();
     if (!box || data.length < 2) return;
@@ -138,7 +148,7 @@ export function TrendChart({
     event.preventDefault();
   };
 
-  const marker = points[active ?? points.length - 1];
+  const marker = points[active != null && active < points.length ? active : points.length - 1];
   const length = Math.ceil(width * 2.2);
 
   return (

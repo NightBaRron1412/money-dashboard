@@ -178,13 +178,16 @@ export function buildNetWorthHistory(input: NetWorthHistoryInput): NetWorthHisto
   for (const h of holdings) {
     const sym = h.symbol.toUpperCase();
     if (isCashSymbol(sym) || !(h.shares > 0)) continue;
+    // Same inclusion rule as computeInvestmentsBase: no live quote means the
+    // current total leaves this holding out, so every past day must too, or
+    // pinning to today would turn its whole value into a fake loss.
+    const quote = quotes[sym];
+    if (!(quote && quote.price > 0)) continue;
     const history = priceHistory[sym];
     if (history && history.closes.length > 0) {
       const currency = quoteCurrency(history.currency);
       priceSeries(days, history).forEach((price, i) => (securities[i] += h.shares * toBase(price, currency)));
     } else {
-      const quote = quotes[sym];
-      if (!(quote && quote.price > 0)) continue;
       heldFlat.add(sym);
       const value = h.shares * toBase(quote.price, quoteCurrency(quote.currency));
       for (let i = 0; i < days.length; i++) securities[i] += value;

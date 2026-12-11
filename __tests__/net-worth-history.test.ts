@@ -57,6 +57,7 @@ describe("buildNetWorthHistory", () => {
       current: 1400 * 1.1,
       accounts: [account("inv", "investing", 0)],
       holdings: [holding("VOO", 1)],
+      quotes: { VOO: { price: 1100, currency: "USD" } },
       priceHistory: {
         VOO: { currency: "USD", closes: [{ date: "2026-01-02", close: 1000 }, { date: "2026-01-05", close: 1100 }] },
       },
@@ -64,6 +65,15 @@ describe("buildNetWorthHistory", () => {
     // Before the first close uses the first close; weekend days carry the last close.
     expect(points.map((p) => Math.round(p.value))).toEqual([1400, 1400, 1400, 1400, 1540]);
     expect(heldFlat).toEqual([]);
+  });
+
+  it("leaves out a holding with no live quote, like today's total does", () => {
+    const { points } = buildNetWorthHistory(base({
+      current: 0,
+      holdings: [holding("ABC", 10)],
+      priceHistory: { ABC: { currency: "CAD", closes: [{ date: "2026-01-01", close: 80 }, { date: "2026-01-05", close: 100 }] } },
+    }));
+    expect(points.map((p) => p.value)).toEqual([0, 0, 0, 0, 0]);
   });
 
   it("holds a symbol without history at today's quote", () => {
