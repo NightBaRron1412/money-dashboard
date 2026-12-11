@@ -1,0 +1,128 @@
+import { describe, expect, it } from "vitest";
+import { buildNetWorthHistory, eachDay, parseYahooChart, type NetWorthHistoryInput } from "@/lib/money/net-worth-history";
+import type { Account, CurrencyCode, Holding, NetWorthSnapshot, Transaction } from "@/lib/money/database.types";
+
+const uid = "u";
+const account = (id: string, type: Account["type"], starting_balance: number): Account => ({
+  id, user_id: uid, name: id, type, currency: "CAD", starting_balance, position: null, color: null, archived: false, created_at: "",
+});
+let n = 0;
+const tx = (o: Partial<Transaction> & Pick<Transaction, "type" | "amount" | "date">): Transaction => ({
+  id: `t${++n}`, user_id: uid, currency: "CAD", category: null, account_id: null, from_account_id: null, to_account_id: null,
+  merchant: null, notes: null, recurrence: null, is_recurring: false, exclude_from_monthly: false, goal_id: null,
+  linked_charge_id: null, idempotency_key: null, received_amount: null, created_at: "", ...o,
+});
+const holding = (symbol: string, shares: number, account_id = "inv"): Holding => ({
+  id: symbol, user_id: uid, account_id, symbol, shares, cost_basis: 0, cost_currency: "USD", created_at: "",
+});
+const snapshot = (date: string, total_base: number): NetWorthSnapshot => ({
+  id: date, user_id: uid, date, cash_base: 0, holdings_base: 0, dividends_base: 0, total_base, base_currency: "CAD", created_at: "",
+});
+
+const base = (o: Partial<NetWorthHistoryInput>): NetWorthHistoryInput => ({
+  start: "2026-01-01",
+  end: "2026-01-05",
+  current: 0,
+  baseCurrency: "CAD",
+  toBase: (amount: number, from: CurrencyCode) => (from === "USD" ? amount * 1.4 : amount),
+  accounts: [],
+  transactions: [],
+  holdings: [],
+  dividends: [],
+  creditCards: [],
+  creditCardCharges: [],
+  creditCardPayments: [],
+  quotes: {},
+  priceHistory: {},
+  snapshots: [],
+  ...o,
+});
+
+describe("buildNetWorthHistory", () => {
+  it("replays the ledger day by day and ends at today's figure", () => {
+    const { points } = buildNetWorthHistory(base({
+      current: 1300,
+      accounts: [account("chq", "checking", 1000)],
+      transactions: [
+        tx({ type: "income", amount: 500, date: "2025-12-20", account_id: "chq" }),
+        tx({ type: "expense", amount: 200, date: "2026-01-03", account_id: "chq" }),
+      ],
+    }));
+    expect(points.map((p) => p.value)).toEqual([1500, 1500, 1300, 1300, 1300]);
+    expect(points[0].date).toBe("2026-01-01");
+  });
+
+  it("prices today's shares at each day's close and converts currency", () => {
+    const { points, heldFlat } = buildNetWorthHistory(base({
+      current: 1400 * 1.1,
+      accounts: [account("inv", "investing", 0)],
+      holdings: [holding("VOO", 1)],
+      priceHistory: {
+        VOO: { currency: "USD", closes: [{ date: "2026-01-02", close: 1000 }, { date: "2026-01-05", close: 1100 }] },
+      },
+    }));
+    // Before the first close uses the first close; weekend days carry the last close.
+    expect(points.map((p) => Math.round(p.value))).toEqual([1400, 1400, 1400, 1400, 1540]);
+    expect(heldFlat).toEqual([]);
+  });
+
+  it("holds a symbol without history at today's quote", () => {
+    const { points, heldFlat } = buildNetWorthHistory(base({
+      current: 140,
+      holdings: [holding("ABC", 1)],
+      quotes: { ABC: { price: 100, currency: "USD" } },
+    }));
+    expect(new Set(points.map((p) => Math.round(p.value)))).toEqual(new Set([140]));
+    expect(heldFlat).toEqual(["ABC"]);
+  });
+
+  it("subtracts card debt as of each day", () => {
+    const { points } = buildNetWorthHistory(base({
+      current: 700,
+      accounts: [account("chq", "checking", 1000)],
+      creditCards: [{ id: "card", currency: "CAD" } as never],
+      creditCardCharges: [{ card_id: "card", date: "2026-01-02", amount: 300 } as never],
+      creditCardPayments: [{ card_id: "card", account_id: "chq", date: "2026-01-04", amount: 200 } as never],
+    }));
+    // Payment moves money from chequing to the card, so it nets to zero that day.
+    expect(points.map((p) => p.value)).toEqual([1000, 700, 700, 700, 700]);
+  });
+
+  it("passes through snapshots and skips an outlier", () => {
+    const { points, anchors } = buildNetWorthHistory(base({
+      current: 1000,
+      accounts: [account("chq", "checking", 1000)],
+      snapshots: [snapshot("2026-01-02", 1100), snapshot("2026-01-03", 5)],
+    }));
+    expect(anchors).toBe(1);
+    expect(points[0].value).toBe(1100); // before the first pin, its offset holds
+    expect(points[1].value).toBe(1100);
+    expect(points[2].value).toBeCloseTo(1100 - 100 / 3);
+    expect(points[4].value).toBe(1000);
+  });
+});
+
+describe("eachDay", () => {
+  it("lists every day inclusive", () => {
+    expect(eachDay("2026-02-27", "2026-03-01")).toEqual(["2026-02-27", "2026-02-28", "2026-03-01"]);
+  });
+});
+
+describe("parseYahooChart", () => {
+  it("reads closes in the exchange's time zone and drops gaps", () => {
+    const parsed = parseYahooChart({
+      chart: {
+        result: [{
+          meta: { currency: "USD", gmtoffset: -18000 },
+          timestamp: [1767364200, 1767623400, 1767709800],
+          indicators: { quote: [{ close: [100.5, null, 102] }] },
+        }],
+      },
+    });
+    expect(parsed).toEqual({ currency: "USD", closes: [{ date: "2026-01-02", close: 100.5 }, { date: "2026-01-06", close: 102 }] });
+  });
+
+  it("returns null for an error payload", () => {
+    expect(parseYahooChart({ chart: { result: null, error: { code: "Not Found" } } })).toBeNull();
+  });
+});
