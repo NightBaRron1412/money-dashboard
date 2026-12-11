@@ -4,8 +4,6 @@ import { useState, useEffect, useCallback, useMemo } from "react";
 import { useMoneyData } from "./hooks/use-money-data";
 import { useMoneyFx } from "./hooks/use-money-fx";
 import {
-  StatCard,
-  ProgressBar,
   PageHeader,
   formatMoney,
   HIDDEN_BALANCE,
@@ -13,24 +11,37 @@ import {
   nowEST,
   todayEST,
   PhoneCollapse,
-  Skeleton,
   PageSkeleton,
 } from "./components/money-ui";
 import {
-  DollarSign,
+  Badge,
+  Button,
+  IconButton,
+  List,
+  ListRow,
+  Money,
+  Notice,
+  SectionHeader,
+  Skeleton,
+  Spinner,
+  Stagger,
+  StatTile,
+  Surface,
+  buttonStyles,
+  chartColor,
+} from "./components/ds";
+import { NetWorthHero } from "./components/overview/net-worth-hero";
+import { cn } from "@/lib/utils";
+import {
   TrendingUp,
-  TrendingDown,
   Wallet,
   AlertTriangle,
-  Plus,
-  ArrowDownUp,
-  Loader2,
-  BarChart3,
-  Target,
-  Repeat,
   Copy,
   X,
   Inbox,
+  Sparkles,
+  CalendarClock,
+  Landmark,
 } from "lucide-react";
 import Link from "next/link";
 import { getCaptureDrafts, getMonthRange, createTransaction, updateTransaction, createLinkedCreditCardCharge, computeCreditCardBalance } from "@/lib/money/queries";
@@ -550,24 +561,7 @@ export function DashboardContent({
   const hasBillsDueSoon = isRentDueSoon || dueSoonBillsCount > 0;
   const greetingMode = isOverBudget ? "over_budget" : hasBillsDueSoon ? "bills_due" : "stable";
 
-  const greetingTheme =
-    greetingMode === "over_budget"
-      ? {
-          card: "border-border-subtle bg-[var(--card-bg)] shadow-card",
-          accent: "text-[var(--status-negative)]",
-          chip: "border-[color:color-mix(in_srgb,var(--status-negative)_30%,transparent)] bg-[var(--status-negative-soft)] text-[var(--status-negative)]",
-        }
-      : greetingMode === "bills_due"
-        ? {
-            card: "border-border-subtle bg-[var(--card-bg)] shadow-card",
-            accent: "text-[var(--status-warning)]",
-            chip: "border-[color:color-mix(in_srgb,var(--status-warning)_30%,transparent)] bg-[var(--status-warning-soft)] text-[var(--status-warning)]",
-          }
-        : {
-            card: "border-border-subtle bg-[var(--card-bg)] shadow-card",
-            accent: "text-accent-blue",
-            chip: "border-accent-blue/35 bg-accent-blue/10 text-text-primary dark:bg-accent-blue/18",
-          };
+  const statusTone = greetingMode === "over_budget" ? "negative" : greetingMode === "bills_due" ? "caution" : "positive";
 
   const formatRelativeDay = (days: number) => {
     if (days <= 0) return "today";
@@ -627,15 +621,22 @@ export function DashboardContent({
         <PageHeader title="Overview" description="Add your first account to see where your money is" />
         <EmptyState
           icon={<Wallet className="h-6 w-6" />}
-          title="Welcome to your Finance Dashboard"
+          title="Welcome to Money"
           description="Add your first account to start tracking balances, spending, and the things you’re saving for"
           action={
-            <Link href={`${appBase}/accounts` as any} className="money-primary-action inline-flex rounded-full px-5 py-3 text-sm font-semibold">Set up an account</Link>
+            <Link href={`${appBase}/accounts` as any} className={buttonStyles({ variant: "accent" })}>Set up an account</Link>
           }
         />
       </>
     );
   }
+
+  const statusLabel = greetingMode === "stable" ? "On track" : greetingMode === "bills_due" ? "Payment due" : "Over budget";
+  const activeAccounts = accounts.filter((acct) => !acct.archived);
+  const accountGroups = [
+    { label: "Cash", items: activeAccounts.filter((a) => a.type !== "investing") },
+    { label: "Investing", items: activeAccounts.filter((a) => a.type === "investing") },
+  ].filter((group) => group.items.length > 0);
 
   return (
     <>
@@ -645,240 +646,147 @@ export function DashboardContent({
         action={demoMode ? <TakeTourButton /> : undefined}
       />
 
-      <section data-tour="greeting" className={`relative mb-7 overflow-hidden rounded-[20px] border ${greetingTheme.card}`}>
-        <div className="money-hero relative p-6 sm:p-8 lg:p-8">
-          <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
-            <div>
-              {/* The title names the day; the AI note below keeps the personal tone. */}
-              <div className="flex flex-wrap items-center gap-3">
-                <p className="text-2xl font-semibold tracking-[-0.03em] text-text-primary sm:text-3xl">{todayLabel}</p>
-                <span className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium ${greetingTheme.chip}`}>
-                  <span className="h-1.5 w-1.5 rounded-full bg-current" />
-                  {greetingMode === "stable" ? "On track" : greetingMode === "bills_due" ? "Payment due" : "Needs attention"}
-                </span>
-              </div>
-              <p className="mt-2 max-w-2xl text-sm leading-6 text-text-secondary">
-              {aiGreetingLoading ? (
-                <span className="inline-flex items-center gap-1.5 text-text-secondary/60">
-                  <Loader2 className="h-3 w-3 animate-spin" /> Thinking…
-                </span>
-              ) : (
-                aiGreeting ?? fallbackToneLine()
-              )}
-              </p>
-            </div>
-            {isRentDueSoon && (
-              <div className="inline-flex w-fit items-center gap-2 rounded-full border border-[color:color-mix(in_srgb,var(--status-warning)_30%,transparent)] bg-[var(--status-warning-soft)] px-3 py-2 text-xs font-medium text-[var(--status-warning)]">
-                <span className="h-2 w-2 rounded-full bg-[var(--status-warning)]" />
-                {`Rent ${formatRelativeDay(daysUntilRent)}`}
-              </div>
-            )}
-          </div>
-
-          <div data-tour="summary-stats" className="mt-8 grid gap-4 lg:grid-cols-[minmax(0,1.45fr)_minmax(260px,0.55fr)]">
-            <div className="flex min-h-[250px] flex-col justify-between rounded-[16px] border border-border-subtle bg-bg-elevated p-6 text-text-primary sm:p-8">
-              <div>
-                <p className="text-xs font-semibold text-text-secondary">Total net worth</p>
-                <p className="mt-4 break-words text-4xl font-semibold leading-none tracking-[-0.065em] tabular-nums sm:text-5xl lg:text-6xl">
-                  {pricesPending ? <Skeleton className="h-12 w-64 max-w-full sm:h-14" /> : <>{portfolioPricesMissing && showBalances ? "≈ " : ""}{m(netWorthBase)}</>}
-                </p>
-                {!pricesPending && portfolioPricesMissing && (
-                  <p className="mt-3 text-xs money-status-warning">Excludes {investments.missingSymbols.join(", ")} until a price is available.</p>
-                )}
-              </div>
-              <div className="mt-10 flex flex-wrap items-center gap-3 text-xs font-semibold">
-                <Link href={`${appBase}/reports` as any} className="rounded-full border border-border-subtle bg-[var(--card-bg)] px-4 py-2 text-text-primary transition">
-                  View reports
-                </Link>
-                <span className="text-text-secondary">Cash + investments − credit cards</span>
-              </div>
-            </div>
-
-            <div className="money-hero-accounts grid grid-cols-2 gap-3 lg:grid-cols-1">
-              <Link href={`${appBase}/accounts` as any} className="money-interactive-surface flex min-h-[116px] items-center justify-between rounded-[16px] bg-bg-elevated p-5">
-                <div>
-                  <p className="text-xs font-semibold text-text-secondary">Available to spend</p>
-                  <p className="mt-2 text-2xl font-semibold tracking-[-0.04em] text-text-primary tabular-nums">{m(spendableBase)}</p>
-                  {showBalances && Math.abs(spendableBase - cashTotalBase) >= 0.01 && (
-                    <p className="mt-1 text-[11px] text-text-secondary tabular-nums">Posted {formatMoney(cashTotalBase, baseCurrency)}</p>
-                  )}
-                </div>
-                <span className="flex h-11 w-11 items-center justify-center rounded-full bg-[var(--card-bg)] text-accent-purple"><Wallet className="h-5 w-5" /></span>
-              </Link>
-              <Link href={`${appBase}/stocks` as any} className="money-interactive-surface flex min-h-[116px] items-center justify-between rounded-[16px] bg-bg-elevated p-5">
-                <div>
-                  <p className="text-xs font-semibold text-text-secondary">Investments</p>
-                  <p className="mt-2 text-2xl font-semibold tracking-[-0.04em] text-text-primary tabular-nums">{pricesPending ? <Skeleton className="mt-1 h-7 w-32" /> : portfolioPricesMissing ? "Awaiting prices" : m(portfolioMarketValueBase)}</p>
-                  <p className="mt-1 text-[11px] text-text-secondary">Market value + uninvested cash</p>
-                </div>
-                <span className="flex h-11 w-11 items-center justify-center rounded-full bg-[var(--card-bg)] text-accent-purple"><TrendingUp className="h-5 w-5" /></span>
-              </Link>
-            </div>
-          </div>
-
-          <div className="money-month-summary mt-4 grid overflow-hidden rounded-[16px] border border-border-subtle bg-[var(--card-bg)] sm:grid-cols-3">
-            <Link href={`${appBase}/income` as any} className="block p-5 transition hover:bg-bg-elevated sm:border-r sm:border-border-subtle">
-              <div className="flex items-center gap-2 text-xs font-semibold text-text-secondary">
-                <span className="h-2 w-2 rounded-full bg-[var(--status-positive)]" /> Income this month
-              </div>
-              <p className="mt-2 text-xl font-semibold tracking-[-0.035em] text-text-primary">{m(monthIncomeBase)}</p>
-            </Link>
-            <Link href={`${appBase}/expenses` as any} className="block border-t border-border-subtle p-5 transition hover:bg-bg-elevated sm:border-r sm:border-t-0">
-              <div className="flex items-center gap-2 text-xs font-semibold text-text-secondary">
-                <span className="h-2 w-2 rounded-full bg-[var(--status-negative)]" /> Spending this month
-              </div>
-              <p className="mt-2 text-xl font-semibold tracking-[-0.035em] text-text-primary">{m(monthExpensesBase)}</p>
-            </Link>
-            <Link href={`${appBase}/reports` as any} className="block border-t border-border-subtle p-5 transition hover:bg-bg-elevated sm:border-t-0">
-              <div className="flex items-center gap-2 text-xs font-semibold text-text-secondary">
-                <span className="h-2 w-2 rounded-full bg-accent-purple" /> Saved this month
-              </div>
-              <div className="mt-2 flex items-baseline gap-2">
-                <p className="text-xl font-semibold tracking-[-0.035em] text-text-primary">{m(monthSavingsBase)}</p>
-                {showBalances && monthSavingsRate !== null && <span className="text-xs font-semibold text-accent-purple">{monthSavingsRate.toFixed(0)}%</span>}
-              </div>
-            </Link>
-          </div>
-
-          {(inboxCount > 0 || (!pricesPending && portfolioPricesMissing)) && (
-            <nav aria-label="Needs attention" className="mt-4 flex flex-wrap gap-2">
-              {inboxCount > 0 && (
-                <Link href={`${appBase}/inbox` as any} className="inline-flex min-h-9 items-center gap-2 rounded-full bg-text-primary px-3.5 text-xs font-semibold text-bg-main">
-                  <Inbox className="h-3.5 w-3.5" aria-hidden /> {inboxCount} to review in Inbox
-                </Link>
-              )}
-              {!pricesPending && portfolioPricesMissing && (
-                <Link href={`${appBase}/stocks` as any} className="inline-flex min-h-9 items-center gap-2 rounded-full border border-border-subtle bg-[var(--card-bg)] px-3.5 text-xs font-semibold text-text-primary">
-                  <AlertTriangle className="h-3.5 w-3.5 money-status-warning" aria-hidden /> Missing price: {investments.missingSymbols.join(", ")}
-                </Link>
-              )}
-            </nav>
-          )}
-
-          <div className="mt-4 flex flex-wrap gap-2">
-              {timelineChips.map((chip, index) => (
-                <span
-                  key={`${chip}-${index}`}
-                  className={`inline-flex items-center rounded-full border px-3 py-1.5 text-[11px] font-medium ${greetingTheme.chip}`}
-                >
-                  {chip}
-                </span>
-              ))}
-          </div>
+      {/* The day and a one-line read on it. The AI note keeps the personal tone. */}
+      <section data-tour="greeting" className="mb-6 max-w-3xl">
+        <div className="flex flex-wrap items-center gap-2">
+          <p className="font-display text-headline text-text-primary">{todayLabel}</p>
+          <Badge tone={statusTone} dot>{statusLabel}</Badge>
+          {isRentDueSoon && <Badge tone="caution">{`Rent ${formatRelativeDay(daysUntilRent)}`}</Badge>}
         </div>
+        <p className="mt-1.5 text-body text-text-secondary">
+          {aiGreetingLoading ? (
+            <span className="inline-flex items-center gap-2 text-text-tertiary"><Spinner className="h-3.5 w-3.5" /> Thinking…</span>
+          ) : (
+            aiGreeting ?? fallbackToneLine()
+          )}
+        </p>
       </section>
 
-      {/* Quick account balances */}
-      <div className="mt-10">
-        <div className="money-section-heading">
-          <h2 className="text-text-primary">Account balances</h2>
-          <Link href={`${appBase}/accounts` as any} className="text-xs font-semibold text-text-secondary transition hover:text-text-primary">Manage accounts →</Link>
+      <Stagger className="grid gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(280px,1fr)]" itemClassName="min-w-0">
+        <div data-tour="summary-stats" className="h-full">
+          <NetWorthHero
+            netWorth={netWorthBase}
+            baseCurrency={baseCurrency}
+            approximate={portfolioPricesMissing}
+            pending={pricesPending}
+            missingNote={!pricesPending && portfolioPricesMissing ? `Excludes ${investments.missingSymbols.join(", ")} until a price is available.` : undefined}
+            snapshots={netWorthSnapshots}
+            transactions={transactions}
+            fx={fx}
+            today={balanceDate}
+            reportsHref={`${appBase}/reports`}
+          />
         </div>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {/* Archived accounts stay on the Accounts page; here they only add noise. */}
-          {accounts.filter((acct) => !acct.archived).map((acct) => {
-            const postedBalance = balances[acct.id] ?? 0;
-            const isInvesting = acct.type === "investing";
-            const investmentCash = isInvesting
-              ? Object.entries(getInvestmentCash(acct, postedBalance, holdings))
-              : [];
-            const available = getCurrentAvailableBalance(acct, postedBalance, balanceDate);
-            const balance = isInvesting
-              ? investmentCash.map(([code, amount]) => formatMoney(amount, code as CurrencyCode)).join(" + ")
-              : formatMoney(available ?? postedBalance, acct.currency);
-            const contributions = isInvesting ? acct.balance_details?.contributions : undefined;
-            return (
-              <div
-                key={acct.id}
-                className="money-row flex items-center justify-between px-4 py-4"
-              >
-                <div className="flex items-center gap-3">
-                  <div
-                    className={`h-2 w-2 rounded-full ${
-                      acct.type === "investing" ? "bg-positive" : "bg-accent-blue"
-                    }`}
-                  />
-                  <span className="text-sm text-text-primary">{acct.name}</span>
-                </div>
-                <div className="text-right">
-                  <span className="text-sm font-semibold text-text-primary">
-                    {showBalances ? balance || "Not tracked" : HIDDEN_BALANCE}
-                  </span>
-                  <p className="text-[10px] text-text-secondary">
-                    {isInvesting ? "Uninvested cash" : available !== null ? "Available balance" : "Posted balance"}
-                  </p>
-                  {showBalances && available !== null && (
-                    <p className="text-[10px] text-text-secondary">
-                      Posted {formatMoney(postedBalance, acct.currency)}
-                    </p>
-                  )}
-                  {showBalances && !isInvesting && available === null && acct.currency !== baseCurrency && (
-                    <p className="text-[10px] text-text-secondary">
-                      ≈ {formatMoney(convertCurrency(postedBalance, acct.currency, baseCurrency, fx), baseCurrency)}
-                    </p>
-                  )}
-                  {showBalances && contributions && (
-                    <p className="text-[10px] text-text-secondary">
-                      Contributions {formatMoney(contributions.amount, contributions.currency)} as of {contributions.date}
-                    </p>
-                  )}
-                </div>
-              </div>
-            );
-          })}
+
+        <div className="grid h-full gap-4 sm:grid-cols-2 lg:grid-cols-1 lg:grid-rows-[auto_auto_1fr]">
+          <OverviewTile
+            href={`${appBase}/accounts`}
+            label="Available to spend"
+            icon={<Wallet className="h-[18px] w-[18px]" />}
+            value={<Money value={spendableBase} currency={baseCurrency} />}
+            detail={showBalances && Math.abs(spendableBase - cashTotalBase) >= 0.01 ? <>Posted <Money value={cashTotalBase} currency={baseCurrency} animate={false} /></> : "Across your cash accounts"}
+          />
+          <OverviewTile
+            href={`${appBase}/stocks`}
+            label="Investments"
+            icon={<TrendingUp className="h-[18px] w-[18px]" />}
+            value={pricesPending ? <Skeleton className="h-7 w-32" /> : portfolioPricesMissing ? "Awaiting prices" : <Money value={portfolioMarketValueBase} currency={baseCurrency} />}
+            detail="Market value + uninvested cash"
+          />
+          <Surface padding="none" className="overflow-hidden sm:col-span-2 lg:col-span-1">
+            <p className="px-5 pb-1 pt-4 text-footnote font-semibold text-text-secondary">This month</p>
+            <List inset className="rounded-none shadow-none">
+              <ListRow
+                href={`${appBase}/income`}
+                leading={<span className="h-2 w-2 rounded-full bg-positive" />}
+                title="Income"
+                trailing={<Money value={monthIncomeBase} currency={baseCurrency} />}
+                className="min-h-[52px]"
+              />
+              <ListRow
+                href={`${appBase}/expenses`}
+                leading={<span className="h-2 w-2 rounded-full bg-negative" />}
+                title="Spending"
+                trailing={<Money value={monthExpensesBase} currency={baseCurrency} />}
+                className="min-h-[52px]"
+              />
+              <ListRow
+                href={`${appBase}/reports`}
+                leading={<span className="h-2 w-2 rounded-full bg-accent" />}
+                title={<span className="inline-flex items-center gap-2">Saved{showBalances && monthSavingsRate !== null ? <Badge tone={monthSavingsRate >= 0 ? "accent" : "negative"}>{monthSavingsRate.toFixed(0)}%</Badge> : null}</span>}
+                trailing={<Money value={monthSavingsBase} currency={baseCurrency} />}
+                className="min-h-[52px]"
+              />
+            </List>
+          </Surface>
         </div>
-      </div>
+      </Stagger>
+
+      <nav aria-label="Needs attention" className="mt-4 flex flex-wrap gap-2">
+        {inboxCount > 0 && (
+          <Link href={`${appBase}/inbox` as any} className="inline-flex h-9 items-center gap-2 rounded-full bg-accent-fill px-3.5 text-footnote font-semibold text-white transition-transform duration-press active:scale-[0.97]">
+            <Inbox className="h-4 w-4" aria-hidden /> {inboxCount} to review in Inbox
+          </Link>
+        )}
+        {!pricesPending && portfolioPricesMissing && (
+          <Link href={`${appBase}/stocks` as any} className="inline-flex h-9 items-center gap-2 rounded-full bg-caution/[0.12] px-3.5 text-footnote font-semibold text-caution transition-transform duration-press active:scale-[0.97]">
+            <AlertTriangle className="h-4 w-4" aria-hidden /> Missing price: {investments.missingSymbols.join(", ")}
+          </Link>
+        )}
+        {timelineChips.map((chip, index) => (
+          <span key={`${chip}-${index}`} className="inline-flex h-9 items-center gap-2 rounded-full bg-bg-secondary px-3.5 text-footnote font-medium text-text-secondary shadow-e1">
+            <CalendarClock className="h-4 w-4 text-text-tertiary" aria-hidden /> {chip}
+          </span>
+        ))}
+      </nav>
 
       {/* Spending anomaly alerts */}
       {visibleAnomalies.length > 0 && (
-        <div className="mb-4 mt-6 space-y-2">
+        <div className="mt-6 space-y-2">
           {visibleAnomalies.map((a) => (
-            <div
-              key={a.category}
-              className={`flex items-center gap-3 rounded-xl border px-4 py-3 text-sm ${
-                a.severity === "alert"
-                  ? "border-negative/30 bg-negative/10 text-negative"
-                  : "border-[color:color-mix(in_srgb,var(--status-warning)_30%,transparent)] bg-[var(--status-warning-soft)] text-[var(--status-warning)]"
-              }`}
-            >
-              <AlertTriangle className="h-4 w-4 flex-shrink-0" />
-              <span className="flex-1">
-                <strong>{a.category}</strong> spending is{" "}
-                <strong>{a.ratio}x</strong> your 3-month average
-                {showBalances ? ` (${formatMoney(a.currentMonthSpend, baseCurrency)} vs avg ${formatMoney(a.averageSpend, baseCurrency)})` : ""}
-              </span>
-              <button
-                onClick={() => setDismissedAnomalies((prev) => new Set([...prev, a.category]))}
-                className="rounded-lg p-2 opacity-60 transition hover:opacity-100"
-                title="Dismiss"
-              >
-                <X className="h-3.5 w-3.5" />
-              </button>
-            </div>
+            <Notice key={a.category} tone={a.severity === "alert" ? "negative" : "caution"} icon={<AlertTriangle />} className="items-center pr-2">
+              <div className="flex items-center gap-3">
+                <span className="flex-1">
+                  <strong className="font-semibold">{a.category}</strong> spending is <strong className="font-semibold">{a.ratio}x</strong> your 3-month average
+                  {showBalances ? ` (${formatMoney(a.currentMonthSpend, baseCurrency)} vs avg ${formatMoney(a.averageSpend, baseCurrency)})` : ""}
+                </span>
+                <IconButton
+                  size="sm"
+                  label={`Dismiss ${a.category} alert`}
+                  onClick={() => setDismissedAnomalies((prev) => new Set([...prev, a.category]))}
+                >
+                  <X />
+                </IconButton>
+              </div>
+            </Notice>
           ))}
         </div>
       )}
 
+      {/* Rent reminder */}
+      {isRentDueSoon && (
+        <Notice tone="caution" icon={<CalendarClock />} className="mt-6">
+          <p className="font-semibold">Rent due {formatRelativeDay(daysUntilRent)}</p>
+          <p className="text-footnote text-text-secondary">
+            {m(rentAmount)} due on {nextRentDate.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
+          </p>
+        </Notice>
+      )}
+
       {/* AI Insights card */}
       {(aiInsights || aiInsightsLoading) && (
-        <div data-tour="ai-insights" className="money-surface mb-5 p-6 animate-in fade-in duration-500">
-          <div className="flex items-start justify-between">
-            <div className="flex items-center gap-2">
-              <span className="flex h-9 w-9 items-center justify-center rounded-full bg-bg-elevated text-accent-purple"><BarChart3 className="h-4 w-4" /></span>
-              <h3 className="text-sm font-semibold text-text-primary">AI insights</h3>
+        <Surface data-tour="ai-insights" className="mt-6">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <span className="flex h-9 w-9 items-center justify-center rounded-[10px] bg-accent/10 text-accent"><Sparkles className="h-[18px] w-[18px]" /></span>
+              <h2 className="font-display text-headline text-text-primary">Insights</h2>
             </div>
-            {(aiInsights || aiInsightsLoading) && (
-              <button
-                onClick={() => fetchAiInsights(true)}
-                disabled={aiInsightsLoading}
-                className="rounded-full border border-border-subtle px-3 py-1.5 text-[10px] font-semibold text-text-secondary hover:bg-bg-elevated hover:text-text-primary disabled:opacity-40"
-              >
-                {aiInsightsLoading ? "Analyzing…" : "Refresh"}
-              </button>
-            )}
+            <Button variant="secondary" size="sm" onClick={() => fetchAiInsights(true)} disabled={aiInsightsLoading}>
+              {aiInsightsLoading ? "Analyzing…" : "Refresh"}
+            </Button>
           </div>
           {aiInsights ? (
-            <p className="mt-2 line-clamp-4 text-sm leading-relaxed text-text-secondary whitespace-pre-line sm:line-clamp-none">
+            <p className="mt-3 line-clamp-5 whitespace-pre-line text-body leading-relaxed text-text-secondary sm:line-clamp-none">
               {aiInsights.split(/(\$?\d[\d,]*\.?\d*%?|\bCA\$[\d,]+\.?\d*|\b\d+%)/g).map((part, i) =>
                 /^\$?\d[\d,]*\.?\d*%?$|^CA\$[\d,]+\.?\d*$|^\d+%$/.test(part)
                   ? <span key={i} className="font-semibold text-text-primary">{part}</span>
@@ -886,45 +794,72 @@ export function DashboardContent({
               )}
             </p>
           ) : (
-            <div className="mt-3 space-y-2.5">
-              <div className="flex items-center gap-2">
-                <Loader2 className="h-3.5 w-3.5 animate-spin text-accent-purple/70" />
-                <span className="text-xs font-medium text-accent-purple/80">Loading insights…</span>
-              </div>
-              <div className="h-3 w-[90%] animate-pulse rounded-full bg-bg-elevated" />
-              <div className="h-3 w-[75%] animate-pulse rounded-full bg-bg-elevated" />
-              <div className="h-3 w-[60%] animate-pulse rounded-full bg-bg-elevated" />
+            <div className="mt-4 space-y-2.5" aria-label="Loading insights">
+              <Skeleton className="h-3.5 w-[90%] rounded-full" />
+              <Skeleton className="h-3.5 w-[75%] rounded-full" />
+              <Skeleton className="h-3.5 w-[60%] rounded-full" />
             </div>
           )}
-        </div>
+        </Surface>
       )}
 
-      {/* Rent reminder */}
-      {isRentDueSoon && (
-        <div className="mt-6 flex items-center gap-3 rounded-2xl border border-[color:color-mix(in_srgb,var(--status-warning)_30%,transparent)] bg-[var(--status-warning-soft)] px-5 py-4">
-          <AlertTriangle className="h-5 w-5 flex-shrink-0 text-[var(--status-warning)]" />
-          <div>
-            <p className="text-sm font-medium text-text-primary">
-              Rent due in {daysUntilRent} day{daysUntilRent !== 1 ? "s" : ""}
-            </p>
-            <p className="text-xs text-text-secondary">
-              {m(rentAmount)} due on{" "}
-              {nextRentDate.toLocaleDateString("en-US", {
-                month: "short",
-                day: "numeric",
-                year: "numeric",
-              })}
-            </p>
-          </div>
+      {/* Quick account balances */}
+      <section className="mt-10">
+        <SectionHeader
+          title="Accounts"
+          action={<Link href={`${appBase}/accounts` as any} className="text-subhead font-medium text-accent hover:underline">Manage</Link>}
+        />
+        <div className="grid items-start gap-4 lg:grid-cols-2">
+          {accountGroups.map((group) => (
+            <div key={group.label} className="min-w-0">
+              <p className="mb-2 px-1 text-footnote font-semibold text-text-tertiary">{group.label}</p>
+              <List>
+                {group.items.map((acct) => {
+                  const postedBalance = balances[acct.id] ?? 0;
+                  const isInvesting = acct.type === "investing";
+                  const investmentCash = isInvesting ? Object.entries(getInvestmentCash(acct, postedBalance, holdings)) : [];
+                  const available = getCurrentAvailableBalance(acct, postedBalance, balanceDate);
+                  const investingText = investmentCash.map(([code, amount]) => formatMoney(amount, code as CurrencyCode)).join(" + ");
+                  const contributions = isInvesting ? acct.balance_details?.contributions : undefined;
+                  const sub = isInvesting
+                    ? showBalances && contributions
+                      ? `Uninvested cash · Contributions ${formatMoney(contributions.amount, contributions.currency)} as of ${contributions.date}`
+                      : "Uninvested cash"
+                    : available !== null
+                      ? showBalances ? `Available · Posted ${formatMoney(postedBalance, acct.currency)}` : "Available balance"
+                      : showBalances && acct.currency !== baseCurrency
+                        ? `Posted · ≈ ${formatMoney(convertCurrency(postedBalance, acct.currency, baseCurrency, fx), baseCurrency)}`
+                        : "Posted balance";
+                  return (
+                    <ListRow
+                      key={acct.id}
+                      href={`${appBase}/accounts`}
+                      leading={
+                        <span className={cn("flex h-9 w-9 items-center justify-center rounded-[10px]", isInvesting ? "bg-positive/10 text-positive" : "bg-accent/10 text-accent")}>
+                          {isInvesting ? <TrendingUp className="h-[18px] w-[18px]" /> : <Landmark className="h-[18px] w-[18px]" />}
+                        </span>
+                      }
+                      title={acct.name}
+                      subtitle={sub}
+                      trailing={
+                        isInvesting
+                          ? showBalances ? investingText || "Not tracked" : HIDDEN_BALANCE
+                          : <Money value={available ?? postedBalance} currency={acct.currency} animate={false} />
+                      }
+                    />
+                  );
+                })}
+              </List>
+            </div>
+          ))}
         </div>
-      )}
+      </section>
 
       {/* Budget vs Actual (excluding rent) */}
       {(() => {
         if (budgetAmount <= 0) return null;
         const budgetPct = budgetExRent > 0 ? (monthExpensesExRent / budgetExRent) * 100 : 0;
         const isNearBudget = budgetPct >= 80 && !isOverBudget;
-        // Category breakdown for this month's expenses (excluding rent)
         const catMap: Record<string, number> = {};
         for (const tx of monthTxs.filter((t) => t.type === "expense" && t.category?.toLowerCase() !== "rent")) {
           const cat = tx.category || "Other";
@@ -933,368 +868,312 @@ export function DashboardContent({
         const catBreakdown = Object.entries(catMap)
           .sort(([, a], [, b]) => b - a)
           .map(([name, amount]) => ({ name, amount }));
-        const BUDGET_CAT_COLORS: Record<string, string> = {
-          Food: "bg-[#d4875f]", Transport: "bg-[#6581c3]", Bills: "bg-[#8072b2]",
-          Fun: "bg-[#bc7297]", Health: "bg-[#4f8f7e]", "Personal Care": "bg-[#966c98]", Other: "bg-[#7d8490]",
-        };
+        const barTone = isOverBudget ? "bg-negative" : isNearBudget ? "bg-caution" : "bg-positive";
         return (
-          <div className="money-surface mt-10 p-6">
-            <div className="flex items-center justify-between mb-3">
-              <div className="flex items-center gap-2">
-                <Target className="h-4 w-4 text-text-secondary" />
-                <h2 className="text-lg font-semibold text-text-primary">Monthly budget</h2>
+          <section className="mt-10">
+            <SectionHeader title="Monthly budget" description="Excluding rent" />
+            <Surface>
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <p className="font-display text-title-2 text-text-primary">
+                  <Money value={monthExpensesExRent} currency={baseCurrency} />
+                  <span className="text-subhead font-normal text-text-tertiary"> of {m(budgetExRent)}</span>
+                </p>
+                {isOverBudget ? (
+                  <Badge tone="negative">Over by {m(monthExpensesExRent - budgetExRent)}</Badge>
+                ) : isNearBudget ? (
+                  <Badge tone="caution">{m(budgetExRent - monthExpensesExRent)} left</Badge>
+                ) : (
+                  <Badge tone="positive">{m(Math.max(0, budgetExRent - monthExpensesExRent))} left</Badge>
+                )}
               </div>
-              <span className="text-xs text-text-secondary">
-                {showBalances ? `${formatMoney(monthExpensesExRent, baseCurrency)} / ${formatMoney(budgetExRent, baseCurrency)}` : HIDDEN_BALANCE}
-              </span>
-            </div>
-            <p className="text-[10px] text-text-secondary mb-2">Excluding rent</p>
-            <ProgressBar
-              value={monthExpensesExRent}
-              max={budgetExRent}
-              color={isOverBudget ? "bg-[var(--status-negative)]" : isNearBudget ? "bg-[var(--status-warning)]" : "bg-[var(--status-positive)]"}
-            />
-            {isOverBudget && (
-              <p className="mt-2 flex items-center gap-1.5 text-xs font-medium text-negative">
-                <AlertTriangle className="h-3.5 w-3.5" />
-                Over budget by {m(monthExpensesExRent - budgetExRent)}
-              </p>
-            )}
-            {isNearBudget && (
-              <p className="mt-2 flex items-center gap-1.5 text-xs font-medium text-caution">
-                <AlertTriangle className="h-3.5 w-3.5" />
-                {m(budgetExRent - monthExpensesExRent)} remaining — approaching limit
-              </p>
-            )}
-            {/* Rent status line */}
-            <div className="mt-3 flex items-center gap-2 rounded-lg border border-border-subtle bg-bg-elevated px-3 py-1.5">
-              <div className="h-2 w-2 rounded-full bg-negative" />
-              <span className="text-[10px] text-text-secondary">Rent</span>
-              <span className="text-[10px] font-semibold text-text-primary">{showBalances ? m(rentAmount) : HIDDEN_BALANCE}</span>
-              {rentPaidThisMonth ? (
-                <span className="ml-auto text-[10px] font-medium text-positive">Paid</span>
-              ) : (
-                <span className="ml-auto text-[10px] font-medium text-text-secondary">
-                  Due {nextRentDate.toLocaleDateString("en-US", { month: "short", day: "numeric" })}
-                </span>
+              <div className="mt-4 h-2.5 overflow-hidden rounded-full bg-bg-elevated" role="progressbar" aria-label="Budget used" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(Math.min(budgetPct, 100))}>
+                <div className={cn("h-full rounded-full transition-[width] duration-700 ease-out", barTone)} style={{ width: `${Math.min(budgetPct, 100)}%` }} />
+              </div>
+              {catBreakdown.length > 0 && (
+                <div className="mt-4 flex flex-wrap gap-2">
+                  {catBreakdown.map(({ name, amount }, i) => (
+                    <span key={name} className="inline-flex items-center gap-1.5 rounded-full bg-bg-elevated px-2.5 py-1 text-footnote">
+                      <span className="h-2 w-2 rounded-full" style={{ background: chartColor(i) }} />
+                      <span className="text-text-secondary">{name}</span>
+                      <span className="font-semibold tabular-nums text-text-primary">{m(amount)}</span>
+                    </span>
+                  ))}
+                </div>
               )}
-            </div>
-            {catBreakdown.length > 0 && (
-              <div className="mt-2 flex flex-wrap gap-2">
-                {catBreakdown.map(({ name, amount }) => (
-                  <div key={name} className="flex items-center gap-1.5 rounded-lg border border-border-subtle bg-bg-elevated px-2.5 py-1">
-                    <div className={`h-2 w-2 rounded-full ${BUDGET_CAT_COLORS[name] || "bg-[#7d8490]"}`} />
-                    <span className="text-[10px] text-text-secondary">{name}</span>
-                    <span className="text-[10px] font-semibold text-text-primary">{m(amount)}</span>
-                  </div>
-                ))}
+              <div className="mt-4 flex items-center gap-2 border-t border-border-subtle pt-3 text-footnote">
+                <span className="text-text-secondary">Rent</span>
+                <span className="font-semibold tabular-nums text-text-primary">{m(rentAmount)}</span>
+                {rentPaidThisMonth ? (
+                  <Badge tone="positive" className="ml-auto">Paid</Badge>
+                ) : (
+                  <span className="ml-auto text-text-tertiary">Due {nextRentDate.toLocaleDateString("en-US", { month: "short", day: "numeric" })}</span>
+                )}
               </div>
-            )}
-          </div>
+            </Surface>
+          </section>
         );
       })()}
-
-
-      {/* Recurring Transactions */}
-      {recurringItems.length > 0 && (
-        <details className="money-disclosure">
-          <summary>Recurring transactions<span className="ml-auto text-xs font-normal text-text-secondary">{recurringItems.length} regular payments</span></summary>
-          <div className="money-section-heading">
-            <div className="flex items-center gap-2">
-              <Repeat className="h-4 w-4 text-accent-purple" />
-              <h2 className="text-lg font-semibold text-text-primary">Recurring transactions</h2>
-            </div>
-            <span className="text-[10px] text-text-secondary">
-              {recurringItems.filter(i => i.loggedThisPeriod).length}/{recurringItems.length} logged this period
-            </span>
-          </div>
-          <div className="grid gap-2 sm:grid-cols-2">
-            {recurringItems.map(item => (
-              <div key={item.id} className="money-row flex items-center justify-between px-4 py-3">
-                <div className="flex items-center gap-3 min-w-0">
-                  <div className={`h-2 w-2 rounded-full flex-shrink-0 ${item.type === "income" ? "bg-[var(--status-positive)]" : ({ Food: "bg-[#d4875f]", Transport: "bg-[#6581c3]", Bills: "bg-[#8072b2]", Rent: "bg-[#c45f5f]", Fun: "bg-[#bc7297]", Health: "bg-[#4f8f7e]", "Personal Care": "bg-[#966c98]" }[item.category || ""] || "bg-[#7d8490]")}`} />
-                  <div className="min-w-0">
-                    <p className="text-sm font-medium text-text-primary truncate">
-                      {item.merchant || item.category || "Unknown"}
-                    </p>
-                    <div className="flex items-center gap-2 mt-0.5">
-                      <span className={`text-[10px] ${item.type === "income" ? "text-positive" : "text-text-secondary"}`}>{item.type === "income" ? "Income" : "Expense"}</span>
-                      {item.recurrence && (
-                        <span className="rounded bg-accent-purple/20 px-1.5 py-0.5 text-[10px] font-semibold text-accent-purple brightness-125">
-                          {item.recurrence}
-                        </span>
-                      )}
-                      {item.loggedThisPeriod && (
-                        <span className="rounded bg-positive/10 px-1.5 py-0.5 text-[10px] font-medium text-positive">
-                          ✓ logged
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                </div>
-                <div className="flex items-center gap-2 flex-shrink-0">
-                  <span className={`text-sm font-semibold ${item.type === "income" ? "text-positive" : "text-text-primary"}`}>
-                    {showBalances ? formatMoney(item.amount, item.currency) : HIDDEN_BALANCE}
-                  </span>
-                  <button
-                    onClick={async () => {
-                      setSaving(true);
-                      try {
-                        if (item.linked_charge_id) {
-                          const charge = creditCardCharges.find((c) => c.id === item.linked_charge_id);
-                          const card = charge ? creditCards.find((c) => c.id === charge.card_id) : null;
-                          if (charge && card) {
-                            await createLinkedCreditCardCharge(
-                              { card_id: card.id, date: todayEST(), amount: charge.amount, merchant: charge.merchant, category: charge.category, notes: charge.notes },
-                              { currency: card.currency, cardName: card.name, personal_share_percent: item.personal_share_percent ?? 100, shared_with: item.shared_with ?? null, exclude_from_monthly: item.exclude_from_monthly, is_recurring: true, recurrence: item.recurrence }
-                            );
-                          }
-                        } else {
-                          await createTransaction({
-                            type: item.type as "income" | "expense",
-                            date: todayEST(),
-                            amount: item.amount,
-                            currency: item.currency,
-                            category: item.category,
-                            account_id: item.account_id,
-                            merchant: item.merchant,
-                            notes: null,
-                            personal_share_percent: item.personal_share_percent ?? 100, shared_with: item.shared_with ?? null, exclude_from_monthly: item.exclude_from_monthly,
-                            is_recurring: true,
-                            recurrence: item.recurrence as RecurrenceFrequency | null,
-                            from_account_id: null,
-                            to_account_id: null,
-                          });
-                        }
-                        await refresh();
-                        toast.success("Transaction logged!");
-                      } catch {
-                        toast.error("Failed to log transaction");
-                      } finally {
-                        setSaving(false);
-                      }
-                    }}
-                    disabled={saving}
-                    title="Log again today"
-                    className="rounded-lg p-1.5 text-text-secondary hover:bg-accent-purple/10 hover:text-accent-purple transition"
-                  >
-                    <Copy className="h-4 w-4" />
-                  </button>
-                  <button
-                    onClick={async () => {
-                      setSaving(true);
-                      try {
-                        await updateTransaction(item.id, { is_recurring: false, recurrence: null });
-                        await refresh();
-                        toast.success("Removed from recurring");
-                      } catch {
-                        toast.error("Failed to update");
-                      } finally {
-                        setSaving(false);
-                      }
-                    }}
-                    disabled={saving}
-                    title="Remove recurring flag"
-                    className="rounded-lg p-1.5 text-text-secondary hover:bg-negative/10 hover:text-negative transition"
-                  >
-                    <X className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
-        </details>
-      )}
-
 
       {/* Goal progress */}
       {goals.length > 0 && (
         <PhoneCollapse title="Goals" summary={`${goals.length} active`}>
-      <div className="mt-10">
-        <div className="money-section-heading">
-          <h2 className="text-text-primary">Goal progress</h2>
-          <Link href={`${appBase}/goals` as any} className="text-xs font-semibold text-text-secondary transition hover:text-text-primary">View goals →</Link>
-        </div>
-        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {goals.map((goal) => {
-            const currentAmt = getGoalCurrentInBase(goal.id);
-            const target = goal.target_amount;
-            return (
-              <div
-                key={goal.id}
-                className="money-surface p-6"
-              >
-                <div className="flex items-center justify-between">
-                  <p className="text-sm font-medium text-text-primary">{goal.name}</p>
-                  <p className="text-xs text-text-secondary">
-                    {showBalances ? formatMoney(currentAmt, baseCurrency) : HIDDEN_BALANCE}
-                    {target ? ` / ${showBalances ? formatMoney(target, baseCurrency) : HIDDEN_BALANCE}` : ""}
-                  </p>
-                </div>
-                {target ? (
-                  <ProgressBar
-                    value={currentAmt}
-                    max={target}
-                    className="mt-3"
-                    color={
-                      currentAmt >= target
-                        ? "bg-positive"
-                        : "bg-accent-purple"
-                    }
-                  />
-                ) : (
-                  <p className="mt-2 text-xs text-text-secondary">
-                    No cap — {m(currentAmt)} invested
-                  </p>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      </div>
+          <section className="mt-10">
+            <SectionHeader
+              title="Goals"
+              action={<Link href={`${appBase}/goals` as any} className="text-subhead font-medium text-accent hover:underline">See all</Link>}
+            />
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {goals.map((goal) => {
+                const currentAmt = getGoalCurrentInBase(goal.id);
+                const target = goal.target_amount;
+                const pct = target ? Math.min(100, (currentAmt / target) * 100) : 0;
+                const done = !!target && currentAmt >= target;
+                return (
+                  <Surface key={goal.id} padding="sm" className="sm:p-5">
+                    <div className="flex items-start justify-between gap-3">
+                      <p className="text-body font-semibold text-text-primary">{goal.name}</p>
+                      {target ? <span className={cn("text-footnote font-semibold tabular-nums", done ? "text-positive" : "text-text-secondary")}>{showBalances ? `${pct.toFixed(0)}%` : ""}</span> : null}
+                    </div>
+                    <p className="mt-1 text-footnote tabular-nums text-text-tertiary">
+                      {m(currentAmt)}{target ? ` of ${m(target)}` : " saved, no cap"}
+                    </p>
+                    {target ? (
+                      <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-bg-elevated">
+                        <div className={cn("h-full rounded-full transition-[width] duration-700 ease-out", done ? "bg-positive" : "bg-accent")} style={{ width: `${pct}%` }} />
+                      </div>
+                    ) : null}
+                  </Surface>
+                );
+              })}
+            </div>
+          </section>
         </PhoneCollapse>
       )}
 
       {/* Portfolio summary */}
       {holdings.length > 0 && (
         <PhoneCollapse title="Portfolio" summary={pricesPending ? <Skeleton className="h-4 w-24" /> : portfolioPricesMissing ? "Awaiting prices" : m(portfolioMarketValueBase)}>
-        <div className="mt-10">
-          <div className="money-section-heading">
-            <h2 className="text-text-primary">Portfolio</h2>
-            <Link
-              href={`${appBase}/stocks` as any}
-              className="text-xs font-semibold text-text-secondary transition hover:text-text-primary"
-            >
-              View all →
-            </Link>
-          </div>
-          <div className="mb-5 grid gap-5 sm:grid-cols-3">
-            <StatCard
-              title="Portfolio value"
-              value={pricesPending ? <Skeleton className="h-7 w-32" /> : portfolioPricesMissing ? "Unavailable" : m(portfolioMarketValueBase)}
-              icon={<BarChart3 className="h-5 w-5" />}
+          <section className="mt-10">
+            <SectionHeader
+              title="Portfolio"
+              action={<Link href={`${appBase}/stocks` as any} className="text-subhead font-medium text-accent hover:underline">See all</Link>}
             />
-            <StatCard
-              title="Total gain/loss"
-              value={pricesPending ? <Skeleton className="h-7 w-32" /> : portfolioPricesMissing ? "Unavailable" : showBalances ? `${portfolioGainBase >= 0 ? "+" : ""}${formatMoney(portfolioGainBase, baseCurrency)}` : HIDDEN_BALANCE}
-              subtitle={
-                !portfolioPricesMissing && showBalances && portfolioCostBase > 0
-                  ? `${portfolioGainBase >= 0 ? "+" : ""}${((portfolioGainBase / portfolioCostBase) * 100).toFixed(1)}%`
-                  : undefined
-              }
-              icon={portfolioGainBase >= 0 ? <TrendingUp className="h-5 w-5" /> : <TrendingDown className="h-5 w-5" />}
-            />
-            <StatCard
-              title="Today's change"
-              value={pricesPending ? <Skeleton className="h-7 w-32" /> : portfolioPricesMissing ? "Unavailable" : showBalances ? `${portfolioDayChangeBase >= 0 ? "+" : ""}${formatMoney(portfolioDayChangeBase, baseCurrency)}` : HIDDEN_BALANCE}
-              icon={<DollarSign className="h-5 w-5" />}
-            />
-          </div>
-          {/* The full list lives on Investments; phones keep just the totals here. */}
-          <div className="hidden gap-3 sm:grid sm:grid-cols-2 lg:grid-cols-5">
-            {topHoldings.map((h) => (
-              <div
-                key={h.sym}
-                className="money-row flex items-center justify-between px-4 py-4"
-              >
-                <div className="flex items-center gap-2">
-                  <span className="font-mono text-sm font-semibold text-text-primary">
-                    {h.sym}
-                  </span>
-                </div>
-                <div className="text-right">
-                  <p className="text-sm font-semibold text-text-primary">
-                    {!["CASH", "CASHCAD"].includes(h.sym) && !(h.quote?.price && h.quote.price > 0) ? "Awaiting price" : m(h.value)}
-                  </p>
-                  {showBalances && h.quote && (
-                    <p
-                      className={`text-[10px] font-medium ${
-                        h.quote.changePercent >= 0
-                          ? "text-positive"
-                          : "text-negative"
-                      }`}
-                    >
-                      {h.quote.changePercent >= 0 ? "+" : ""}
-                      {h.quote.changePercent.toFixed(2)}%
-                    </p>
-                  )}
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
+            <div className="grid gap-4 sm:grid-cols-3">
+              <StatTile
+                label="Value"
+                value={pricesPending ? <Skeleton className="h-7 w-32" /> : portfolioPricesMissing ? "Unavailable" : <Money value={portfolioMarketValueBase} currency={baseCurrency} />}
+              />
+              <StatTile
+                label="Total gain or loss"
+                tone={pricesPending || portfolioPricesMissing ? undefined : portfolioGainBase >= 0 ? "positive" : "negative"}
+                value={pricesPending ? <Skeleton className="h-7 w-32" /> : portfolioPricesMissing ? "Unavailable" : <Money value={portfolioGainBase} currency={baseCurrency} signed />}
+                detail={!portfolioPricesMissing && showBalances && portfolioCostBase > 0 ? `${portfolioGainBase >= 0 ? "+" : ""}${((portfolioGainBase / portfolioCostBase) * 100).toFixed(1)}% on cost` : undefined}
+              />
+              <StatTile
+                label="Today"
+                tone={pricesPending || portfolioPricesMissing ? undefined : portfolioDayChangeBase >= 0 ? "positive" : "negative"}
+                value={pricesPending ? <Skeleton className="h-7 w-32" /> : portfolioPricesMissing ? "Unavailable" : <Money value={portfolioDayChangeBase} currency={baseCurrency} signed />}
+              />
+            </div>
+            {/* The full list lives on Investments; phones keep just the totals here. */}
+            {topHoldings.length > 0 && (
+              <List className="mt-4 hidden sm:block">
+                {topHoldings.map((h) => (
+                  <ListRow
+                    key={h.sym}
+                    leading={<span className="flex h-9 min-w-9 items-center justify-center rounded-[10px] bg-bg-elevated px-1.5 text-caption font-bold text-text-secondary">{h.sym.slice(0, 4)}</span>}
+                    title={h.sym}
+                    subtitle={h.quote?.name && h.quote.name !== h.sym ? h.quote.name : undefined}
+                    trailing={!["CASH", "CASHCAD"].includes(h.sym) && !(h.quote?.price && h.quote.price > 0) ? "Awaiting price" : <Money value={h.value} currency={baseCurrency} animate={false} />}
+                    trailingSub={showBalances && h.quote ? (
+                      <span className={h.quote.changePercent >= 0 ? "text-positive" : "text-negative"}>
+                        {h.quote.changePercent >= 0 ? "+" : ""}{h.quote.changePercent.toFixed(2)}%
+                      </span>
+                    ) : undefined}
+                  />
+                ))}
+              </List>
+            )}
+          </section>
         </PhoneCollapse>
       )}
 
       {/* Cash flow forecast */}
       {cashForecast && (
         <PhoneCollapse title="90-day forecast" summary={`${cashForecast.monthlyNet >= 0 ? "+" : ""}${m(cashForecast.monthlyNet)}/mo`}>
-        <div className="money-surface mt-10 p-6">
-          <div className="money-section-heading">
-            <h3 className="flex items-center gap-2 text-text-primary">
-              <TrendingUp className="h-4 w-4 text-accent-purple" />
-              90-Day Cash Flow Forecast
-            </h3>
-            <span className={`rounded-full px-3 py-1 text-[10px] font-semibold ${cashForecast.monthlyNet >= 0 ? "bg-positive/10 text-positive" : "bg-negative/10 text-negative"}`}>
-              {cashForecast.monthlyNet >= 0 ? "Positive trajectory" : "Negative trajectory"}
-            </span>
-          </div>
-          <div className="mt-5 grid overflow-hidden rounded-[1.25rem] border border-border-subtle sm:grid-cols-3">
-            <div className="p-5 sm:border-r sm:border-border-subtle">
-              <p className="text-[10px] font-semibold text-text-secondary">Avg monthly income</p>
-              <p className="mt-2 text-xl font-semibold tracking-[-0.035em] text-positive">{m(cashForecast.monthlyIncome)}</p>
+          <section className="mt-10">
+            <SectionHeader
+              title="Next 90 days"
+              description="Based on your average monthly income and spending"
+              action={<Badge tone={cashForecast.monthlyNet >= 0 ? "positive" : "negative"} dot>{cashForecast.monthlyNet >= 0 ? "Growing" : "Shrinking"}</Badge>}
+            />
+            <div className="grid gap-4 sm:grid-cols-3">
+              <StatTile label="Average monthly income" value={<Money value={cashForecast.monthlyIncome} currency={baseCurrency} />} />
+              <StatTile label="Average monthly spending" value={<Money value={cashForecast.monthlyExpenses} currency={baseCurrency} />} />
+              <StatTile
+                label="Monthly net"
+                tone={cashForecast.monthlyNet >= 0 ? "positive" : "negative"}
+                value={<Money value={cashForecast.monthlyNet} currency={baseCurrency} signed />}
+              />
             </div>
-            <div className="border-t border-border-subtle p-5 sm:border-r sm:border-t-0">
-              <p className="text-[10px] font-semibold text-text-secondary">Avg monthly expenses</p>
-              <p className="mt-2 text-xl font-semibold tracking-[-0.035em] text-[var(--status-negative)]">{m(cashForecast.monthlyExpenses)}</p>
-            </div>
-            <div className="border-t border-border-subtle p-5 sm:border-t-0">
-              <p className="text-[10px] font-semibold text-text-secondary">Monthly net</p>
-              <p className={`mt-2 text-xl font-semibold tracking-[-0.035em] ${cashForecast.monthlyNet >= 0 ? "text-positive" : "text-negative"}`}>
-                {m(cashForecast.monthlyNet)}
-              </p>
-            </div>
-          </div>
-          <div className="mt-4 flex flex-wrap gap-4">
-            {cashForecast.points
-              .filter((p) => p.label)
-              .map((p) => (
-                <div key={p.label} className="money-row px-4 py-3">
-                  <p className="text-[10px] font-medium r text-text-secondary">{p.label}</p>
-                  <p className={`text-sm font-semibold ${p.balance >= 0 ? "text-text-primary" : "text-negative"}`}>
-                    {m(p.balance)}
-                  </p>
-                  <p className="text-[10px] text-text-secondary">{p.date}</p>
-                </div>
-              ))}
-          </div>
-        </div>
+            {cashForecast.points.some((p) => p.label) && (
+              <List className="mt-4">
+                {cashForecast.points
+                  .filter((p) => p.label)
+                  .map((p) => (
+                    <ListRow
+                      key={p.label}
+                      title={p.label}
+                      subtitle={p.date}
+                      trailing={<span className={p.balance < 0 ? "text-negative" : undefined}><Money value={p.balance} currency={baseCurrency} animate={false} /></span>}
+                    />
+                  ))}
+              </List>
+            )}
+          </section>
         </PhoneCollapse>
       )}
 
-      <details className="money-disclosure" data-tour="charts">
-        <summary>Explore charts &amp; trends<span className="ml-auto text-xs font-normal text-text-secondary">Your money over time</span></summary>
-      {/* Charts */}
-      <div className="money-section-heading mt-10">
-        <h2 className="flex items-center gap-2 text-text-primary"><BarChart3 className="h-4 w-4 text-accent-purple" /> Charts &amp; trends</h2>
-        <Link href={`${appBase}/reports` as any} className="text-xs font-semibold text-text-secondary transition hover:text-text-primary">Open reports →</Link>
-      </div>
-      <div className="grid gap-6 lg:grid-cols-2">
-        <NetWorthChart baseCurrency={baseCurrency} netWorthSnapshots={netWorthSnapshots} />
-        <ExpensesByCategoryChart transactions={transactions} baseCurrency={baseCurrency} fx={fx} />
-        <IncomeVsExpensesChart transactions={monthlyTransactions} baseCurrency={baseCurrency} fx={fx} />
-        <GoalProgressChart
-          goals={goals.map((g) => ({
-            name: g.name,
-            current: getGoalCurrentInBase(g.id),
-            target: g.target_amount,
-          }))}
-          baseCurrency={baseCurrency}
-        />
-      </div>
-      </details>
+      {/* Recurring Transactions */}
+      {recurringItems.length > 0 && (
+        <details className="money-disclosure">
+          <summary>
+            Recurring transactions
+            <span className="ml-auto text-footnote font-normal text-text-secondary">
+              {recurringItems.filter((i) => i.loggedThisPeriod).length} of {recurringItems.length} logged this period
+            </span>
+          </summary>
+          <List inset className="shadow-none ring-1 ring-border-subtle">
+            {recurringItems.map((item) => (
+              <ListRow
+                key={item.id}
+                leading={<span className={cn("h-2 w-2 rounded-full", item.type === "income" ? "bg-positive" : "bg-text-tertiary")} />}
+                title={item.merchant || item.category || "Unknown"}
+                subtitle={
+                  <span className="inline-flex items-center gap-1.5">
+                    {item.type === "income" ? "Income" : "Expense"}
+                    {item.recurrence ? <> · {item.recurrence}</> : null}
+                    {item.loggedThisPeriod ? <Badge tone="positive" className="ml-1">Logged</Badge> : null}
+                  </span>
+                }
+                trailing={
+                  <span className="flex items-center gap-1">
+                    <span className={cn("mr-1", item.type === "income" && "text-positive")}>
+                      <Money value={item.amount} currency={item.currency} animate={false} />
+                    </span>
+                    <IconButton
+                      size="sm"
+                      label={`Log ${item.merchant || item.category || "this"} again today`}
+                      title="Log again today"
+                      disabled={saving}
+                      onClick={async () => {
+                        setSaving(true);
+                        try {
+                          if (item.linked_charge_id) {
+                            const charge = creditCardCharges.find((c) => c.id === item.linked_charge_id);
+                            const card = charge ? creditCards.find((c) => c.id === charge.card_id) : null;
+                            if (charge && card) {
+                              await createLinkedCreditCardCharge(
+                                { card_id: card.id, date: todayEST(), amount: charge.amount, merchant: charge.merchant, category: charge.category, notes: charge.notes },
+                                { currency: card.currency, cardName: card.name, personal_share_percent: item.personal_share_percent ?? 100, shared_with: item.shared_with ?? null, exclude_from_monthly: item.exclude_from_monthly, is_recurring: true, recurrence: item.recurrence }
+                              );
+                            }
+                          } else {
+                            await createTransaction({
+                              type: item.type as "income" | "expense",
+                              date: todayEST(),
+                              amount: item.amount,
+                              currency: item.currency,
+                              category: item.category,
+                              account_id: item.account_id,
+                              merchant: item.merchant,
+                              notes: null,
+                              personal_share_percent: item.personal_share_percent ?? 100, shared_with: item.shared_with ?? null, exclude_from_monthly: item.exclude_from_monthly,
+                              is_recurring: true,
+                              recurrence: item.recurrence as RecurrenceFrequency | null,
+                              from_account_id: null,
+                              to_account_id: null,
+                            });
+                          }
+                          await refresh();
+                          toast.success("Transaction logged");
+                        } catch {
+                          toast.error("Couldn’t log the transaction");
+                        } finally {
+                          setSaving(false);
+                        }
+                      }}
+                    >
+                      <Copy />
+                    </IconButton>
+                    <IconButton
+                      size="sm"
+                      label={`Stop treating ${item.merchant || item.category || "this"} as recurring`}
+                      title="Remove recurring flag"
+                      disabled={saving}
+                      onClick={async () => {
+                        setSaving(true);
+                        try {
+                          await updateTransaction(item.id, { is_recurring: false, recurrence: null });
+                          await refresh();
+                          toast.success("Removed from recurring");
+                        } catch {
+                          toast.error("Couldn’t update it");
+                        } finally {
+                          setSaving(false);
+                        }
+                      }}
+                    >
+                      <X />
+                    </IconButton>
+                  </span>
+                }
+              />
+            ))}
+          </List>
+        </details>
+      )}
 
-      
+      <details className="money-disclosure" data-tour="charts">
+        <summary>
+          Charts and trends
+          <span className="ml-auto text-footnote font-normal text-text-secondary">Your money over time</span>
+        </summary>
+        <div className="mb-4 flex justify-end">
+          <Link href={`${appBase}/reports` as any} className="text-subhead font-medium text-accent hover:underline">Open reports</Link>
+        </div>
+        <div className="grid gap-6 lg:grid-cols-2">
+          <NetWorthChart baseCurrency={baseCurrency} netWorthSnapshots={netWorthSnapshots} />
+          <ExpensesByCategoryChart transactions={transactions} baseCurrency={baseCurrency} fx={fx} />
+          <IncomeVsExpensesChart transactions={monthlyTransactions} baseCurrency={baseCurrency} fx={fx} />
+          <GoalProgressChart
+            goals={goals.map((g) => ({
+              name: g.name,
+              current: getGoalCurrentInBase(g.id),
+              target: g.target_amount,
+            }))}
+            baseCurrency={baseCurrency}
+          />
+        </div>
+      </details>
     </>
+  );
+}
+
+function OverviewTile({ href, label, icon, value, detail }: { href: string; label: string; icon: React.ReactNode; value: React.ReactNode; detail?: React.ReactNode }) {
+  return (
+    <Link
+      href={href as never}
+      className="group flex min-w-0 flex-col justify-between gap-4 rounded-card bg-bg-secondary p-5 shadow-e1 transition-shadow duration-pop ease-out ds-hover-lift"
+    >
+      <div className="flex items-center justify-between gap-3">
+        <p className="text-subhead font-medium text-text-secondary">{label}</p>
+        <span className="flex h-8 w-8 items-center justify-center rounded-full bg-bg-elevated text-text-secondary transition-colors group-hover:text-accent">{icon}</span>
+      </div>
+      <div className="min-w-0">
+        <p className="truncate font-display text-title-1 font-semibold tracking-[-0.02em] text-text-primary">{value}</p>
+        {detail ? <p className="mt-1 truncate text-footnote text-text-tertiary">{detail}</p> : null}
+      </div>
+    </Link>
   );
 }
