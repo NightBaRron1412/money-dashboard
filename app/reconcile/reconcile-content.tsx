@@ -193,7 +193,7 @@ export function ReconcileContent() {
                       <div key={t.id} className="flex items-center justify-between gap-3 py-1">
                         <span className="min-w-0 truncate text-text-primary">{describe(t)} · <span className="tabular-nums">{m(effectOn(acct!.id, t))}</span></span>
                         <button type="button" onClick={() => remove(t)} disabled={!!busy}
-                          className="inline-flex min-h-9 shrink-0 items-center gap-1 rounded-lg px-2 text-xs font-medium money-status-negative hover:bg-red-500/10">
+                          className="inline-flex min-h-9 shrink-0 items-center gap-1 rounded-lg px-2 text-xs font-medium money-status-negative hover:bg-negative/10">
                           {busy === t.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" aria-hidden />}
                           {confirmDelete === t.id ? "Confirm delete" : "Delete this copy"}
                         </button>

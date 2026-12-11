@@ -287,7 +287,7 @@ export function VoiceTransaction({ accounts, creditCards, settings, refresh, dem
 
   const isUnclear = (field: string) => parsed?.unclear_fields?.includes(field);
   const fieldClass = (field: string) =>
-    isUnclear(field) ? "ring-2 ring-yellow-500/50" : "";
+    isUnclear(field) ? "ring-2 ring-caution/50" : "";
 
   const isActive = recorderState === "recording" || sending;
 
@@ -378,7 +378,7 @@ export function VoiceTransaction({ accounts, creditCards, settings, refresh, dem
 
         {/* Error toast */}
         {errorMessage && !parsed && (
-          <div className="max-w-[260px] rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-400 shadow-lg backdrop-blur">
+          <div className="max-w-[260px] rounded-xl border border-negative/30 bg-negative/10 px-3 py-2 text-xs text-negative shadow-lg backdrop-blur">
             <div className="flex items-start gap-2">
               <AlertTriangle className="h-3.5 w-3.5 mt-0.5 flex-shrink-0" />
               <span>{errorMessage}</span>
@@ -441,7 +441,7 @@ export function VoiceTransaction({ accounts, creditCards, settings, refresh, dem
               <p className="text-xs text-text-secondary mb-1">What I heard:</p>
               <p className="text-sm text-text-primary" dir="auto">&ldquo;{parsed.transcript}&rdquo;</p>
               {parsed.confidence < 0.6 && (
-                <div className="mt-2 flex items-center gap-1.5 text-xs text-yellow-500">
+                <div className="mt-2 flex items-center gap-1.5 text-xs text-caution">
                   <AlertTriangle className="h-3.5 w-3.5" />
                   <span>Low confidence — please double-check all fields</span>
                 </div>
@@ -449,7 +449,7 @@ export function VoiceTransaction({ accounts, creditCards, settings, refresh, dem
             </div>
 
             {saveError && (
-              <div className="rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-400">
+              <div className="rounded-xl border border-negative/30 bg-negative/10 px-3 py-2 text-xs text-negative">
                 {saveError}
               </div>
             )}
@@ -465,7 +465,7 @@ export function VoiceTransaction({ accounts, creditCards, settings, refresh, dem
                     className={cn(
                       "flex-1 rounded-lg py-1.5 text-xs font-medium transition",
                       txType === t
-                        ? "bg-accent-purple text-white"
+                        ? "bg-accent-fill text-white"
                         : "text-text-secondary hover:text-text-primary"
                     )}
                   >
@@ -489,7 +489,7 @@ export function VoiceTransaction({ accounts, creditCards, settings, refresh, dem
                   className={cn(
                     "w-full rounded-xl border border-border-subtle bg-bg-elevated px-3 py-2 text-sm text-text-primary placeholder:text-text-secondary/50 focus:outline-none focus:ring-2 focus:ring-accent-purple/50",
                     fieldClass("amount"),
-                    !amount && "ring-2 ring-red-500/50"
+                    !amount && "ring-2 ring-negative/50"
                   )}
                 />
               </div>
@@ -756,7 +756,7 @@ export function VoiceTransaction({ accounts, creditCards, settings, refresh, dem
 
             {/* Unclear fields hint */}
             {parsed.unclear_fields.length > 0 && (
-              <div className="flex items-start gap-2 rounded-xl bg-yellow-500/10 border border-yellow-500/20 px-3 py-2 text-xs text-yellow-500">
+              <div className="flex items-start gap-2 rounded-xl bg-caution/10 border border-caution/20 px-3 py-2 text-xs text-caution">
                 <AlertTriangle className="h-3.5 w-3.5 mt-0.5 flex-shrink-0" />
                 <span>
                   Please verify: {parsed.unclear_fields.map((f) => f.replace(/_/g, " ")).join(", ")}

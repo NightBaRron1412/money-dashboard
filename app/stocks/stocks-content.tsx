@@ -605,7 +605,7 @@ export function StocksContent() {
         </div>
       </div>
       {formError && (
-        <p className="rounded-lg bg-red-500/10 px-3 py-2 text-xs text-red-400">
+        <p className="rounded-lg bg-negative/10 px-3 py-2 text-xs text-negative">
           {formError}
         </p>
       )}
@@ -650,7 +650,7 @@ export function StocksContent() {
                   onClick={() => setCurrency(code)}
                   className={`px-3 py-2 transition ${
                     currency === code
-                      ? "bg-accent-purple text-white"
+                      ? "bg-accent-fill text-white"
                       : "bg-bg-secondary text-text-secondary hover:text-text-primary"
                   }`}
                 >
@@ -681,14 +681,14 @@ export function StocksContent() {
       </div>
 
       {investingAccounts.length === 0 && (
-        <div className="mb-6 rounded-xl border border-yellow-500/20 bg-yellow-500/5 px-4 py-3 text-xs text-yellow-400">
+        <div className="mb-6 rounded-xl border border-caution/20 bg-caution/5 px-4 py-3 text-xs text-caution">
           Create an investing account first in the Accounts page.
         </div>
       )}
 
       {missingPrices && <p role="status" className="mb-4 rounded-xl border border-border-subtle bg-bg-elevated px-4 py-3 text-sm text-text-secondary">{quotesLoading ? "Loading market prices…" : "Some market prices are unavailable. Portfolio totals will appear when all prices are available."}</p>}
       {quotesError && (
-        <div className="mb-4 rounded-xl border border-red-500/20 bg-red-500/5 px-4 py-3 text-xs text-red-400">
+        <div className="mb-4 rounded-xl border border-negative/20 bg-negative/5 px-4 py-3 text-xs text-negative">
           {quotesError}
         </div>
       )}
@@ -1036,8 +1036,8 @@ export function StocksContent() {
                               <span
                                 className={
                                   h.dayChange >= 0
-                                    ? "text-emerald-400"
-                                    : "text-red-400"
+                                    ? "text-positive"
+                                    : "text-negative"
                                 }
                               >
                                 {h.dayChange >= 0 ? "+" : ""}
@@ -1056,8 +1056,8 @@ export function StocksContent() {
                               <span
                                 className={
                                   h.gain >= 0
-                                    ? "text-emerald-400"
-                                    : "text-red-400"
+                                    ? "text-positive"
+                                    : "text-negative"
                                 }
                               >
                                 {h.gain >= 0 ? "+" : ""}
@@ -1082,7 +1082,7 @@ export function StocksContent() {
                                 </button>
                                 <button
                                   onClick={() => handleDelete(h)}
-                                  className="rounded-lg p-1 text-text-secondary hover:bg-red-500/10 hover:text-red-400"
+                                  className="rounded-lg p-1 text-text-secondary hover:bg-negative/10 hover:text-negative"
                                  aria-label="Delete" title="Delete">
                                   <Trash2 className="h-4 w-4" />
                                 </button>
@@ -1254,7 +1254,7 @@ export function StocksContent() {
                         {d.currency}
                       </span>
                     </td>
-                    <td className="px-4 py-3 text-right font-semibold text-emerald-400">
+                    <td className="px-4 py-3 text-right font-semibold text-positive">
                       {(
                         showBalances ? `+${formatMoney(d.amount, d.currency)}` : HIDDEN_BALANCE
                       )}
@@ -1273,7 +1273,7 @@ export function StocksContent() {
                           </button>
                           <button
                             onClick={() => handleDeleteDividend(d)}
-                            className="rounded-lg p-1 text-text-secondary hover:bg-red-500/10 hover:text-red-400"
+                            className="rounded-lg p-1 text-text-secondary hover:bg-negative/10 hover:text-negative"
                            aria-label="Delete" title="Delete">
                             <Trash2 className="h-4 w-4" />
                           </button>
@@ -1371,7 +1371,7 @@ export function StocksContent() {
             Reinvested (excluded from net worth / portfolio value)
           </label>
           {divError && (
-            <p className="rounded-lg bg-red-500/10 px-3 py-2 text-xs text-red-400">
+            <p className="rounded-lg bg-negative/10 px-3 py-2 text-xs text-negative">
               {divError}
             </p>
           )}

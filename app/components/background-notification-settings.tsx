@@ -226,7 +226,7 @@ export function BackgroundNotificationSettings() {
 
       <p className="mt-3 text-xs text-text-secondary">{message}</p>
       {state === "blocked" && (
-        <p className="mt-1 text-xs text-yellow-500 dark:text-yellow-300">
+        <p className="mt-1 text-xs text-caution">
           Open browser site settings and set Notifications to Allow.
         </p>
       )}

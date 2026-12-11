@@ -19,3 +19,4 @@ certificates/
 test-results/
 playwright-report/
 .playwright-cli/
+__pycache__/

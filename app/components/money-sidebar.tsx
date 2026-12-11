@@ -266,7 +266,7 @@ export function MoneySidebar({
                       setMoreMenuOpen(false);
                       signOut();
                     }}
-                    className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm text-red-400 transition hover:bg-red-500/10"
+                    className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm text-negative transition hover:bg-negative/10"
                   >
                     <LogOut className="h-5 w-5 flex-shrink-0" />
                     <span>Sign out</span>
@@ -405,7 +405,7 @@ export function MoneySidebar({
             <button
               onClick={() => signOut()}
               className={cn(
-                "flex w-full items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium text-text-secondary transition hover:bg-red-500/10 hover:text-red-400",
+                "flex w-full items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium text-text-secondary transition hover:bg-negative/10 hover:text-negative",
                 collapsed && "justify-center px-0"
               )}
               title={collapsed ? "Sign out" : undefined}

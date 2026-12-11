@@ -181,7 +181,7 @@ export function LoginForm() {
             </div>
 
             {error && (
-              <p className="mb-4 rounded-xl bg-red-500/10 px-3 py-2 text-xs font-medium text-red-500">{error}</p>
+              <p className="mb-4 rounded-xl bg-negative/10 px-3 py-2 text-xs font-medium text-negative">{error}</p>
             )}
 
             {loading && (
