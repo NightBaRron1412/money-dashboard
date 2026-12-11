@@ -52,7 +52,7 @@ export function ProgressBar({
   max,
   label,
   showPercentage = true,
-  color = "bg-accent-purple",
+  color = "bg-accent",
   className,
 }: ProgressBarProps) {
   const pct = max > 0 ? Math.max(0, Math.min((value / max) * 100, 100)) : 0;
@@ -111,15 +111,15 @@ interface EmptyStateProps {
 
 export function EmptyState({ icon, title, description, action }: EmptyStateProps) {
   return (
-    <div className="money-surface flex flex-col items-center justify-center border-dashed px-6 py-20 text-center">
+    <div className="money-surface flex flex-col items-center justify-center px-6 py-16 text-center sm:py-20">
       {icon && (
-        <div className="mb-5 flex h-14 w-14 items-center justify-center rounded-full bg-bg-elevated text-accent-purple">
+        <div className="mb-5 flex h-14 w-14 items-center justify-center rounded-[16px] bg-accent/10 text-accent [&_svg]:h-6 [&_svg]:w-6">
           {icon}
         </div>
       )}
-      <h3 className="text-lg font-semibold text-text-primary">{title}</h3>
-      <p className="mt-1 max-w-sm text-sm text-text-secondary">{description}</p>
-      {action && <div className="mt-4">{action}</div>}
+      <h3 className="font-display text-title-2 text-text-primary">{title}</h3>
+      <p className="mt-1.5 max-w-sm text-subhead text-text-secondary">{description}</p>
+      {action && <div className="mt-5">{action}</div>}
     </div>
   );
 }
@@ -160,7 +160,7 @@ export function Modal({ open, onClose, title, children, className }: ModalProps)
             (intended ?? target)?.focus({ preventScroll: true });
           }
         }} onCloseAutoFocus={event => { if (returnFocus.current?.isConnected) { event.preventDefault(); returnFocus.current.focus(); } }} className={cn("money-form-dialog max-w-lg", className)}>
-        <DialogTitle className="mb-6 pr-10 text-xl">{title}</DialogTitle>
+        <DialogTitle className="mb-6 pr-10">{title}</DialogTitle>
         {children}
       </DialogContent>
     </Dialog>

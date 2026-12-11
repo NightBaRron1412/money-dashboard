@@ -14,7 +14,7 @@ const DialogOverlay = React.forwardRef<React.ElementRef<typeof DialogPrimitive.O
     <DialogPrimitive.Overlay
       ref={ref}
       className={cn(
-        "fixed inset-0 z-[80] bg-black/60 backdrop-blur-sm data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=open]:fade-in-0 data-[state=closed]:fade-out-0",
+        "fixed inset-0 z-[80] bg-black/30 backdrop-blur-[2px] dark:bg-black/60 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=open]:fade-in-0 data-[state=closed]:fade-out-0",
         className
       )}
       {...props}
@@ -35,7 +35,7 @@ const DialogContent = React.forwardRef<React.ElementRef<typeof DialogPrimitive.C
       <DialogPrimitive.Content
         ref={ref}
         className={cn(
-          "fixed left-1/2 top-1/2 z-[80] w-[min(960px,95vw)] max-h-[90dvh] translate-x-[-50%] translate-y-[-50%] overflow-y-auto rounded-[1.75rem] border border-border-subtle bg-[var(--card-bg)] p-7 shadow-card focus:outline-none data-[state=open]:animate-in data-[state=open]:zoom-in-95 data-[state=open]:fade-in-0",
+          "fixed left-1/2 top-1/2 z-[80] w-[min(960px,95vw)] max-h-[90dvh] translate-x-[-50%] translate-y-[-50%] overflow-y-auto rounded-sheet bg-bg-secondary p-7 shadow-e3 focus:outline-none data-[state=open]:animate-in data-[state=open]:zoom-in-[0.96] data-[state=open]:fade-in-0 data-[state=open]:duration-300",
           className
         )}
         {...props}
@@ -59,7 +59,7 @@ DialogHeader.displayName = "DialogHeader";
 
 const DialogTitle = React.forwardRef<React.ElementRef<typeof DialogPrimitive.Title>, React.ComponentPropsWithoutRef<typeof DialogPrimitive.Title>>(
   ({ className, ...props }, ref) => (
-    <DialogPrimitive.Title ref={ref} className={cn("text-xl font-semibold leading-none tracking-tight", className)} {...props} />
+    <DialogPrimitive.Title ref={ref} className={cn("font-display text-title-2 text-text-primary", className)} {...props} />
   )
 );
 DialogTitle.displayName = DialogPrimitive.Title.displayName;

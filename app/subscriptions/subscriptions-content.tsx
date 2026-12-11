@@ -680,7 +680,7 @@ export function SubscriptionsContent() {
             {byCategory.map(([cat, amt]) => (
               <div
                 key={cat}
-                className="rounded-xl border border-border-subtle bg-bg-elevated px-3 py-2 text-xs"
+                className="rounded-full bg-bg-elevated px-3 py-1.5 text-footnote"
               >
                 <span className="text-text-secondary">{cat}</span>
                 <span className="ml-2 font-semibold text-text-primary">
@@ -694,19 +694,19 @@ export function SubscriptionsContent() {
 
       {/* Detected subscriptions (AI) */}
       {detectedSubs.length > 0 && (
-        <div className="mb-6 rounded-2xl border border-accent-purple/30 bg-accent-purple/5 p-5">
-          <h3 className="mb-3 flex items-center gap-2 text-sm font-semibold text-text-primary">
-            <Sparkles className="h-4 w-4 text-accent-purple" />
+        <div className="money-surface mb-6 p-5 sm:p-6">
+          <h3 className="mb-1 flex items-center gap-3 font-display text-headline text-text-primary">
+            <span className="flex h-8 w-8 items-center justify-center rounded-[10px] bg-accent/10 text-accent"><Sparkles className="h-4 w-4" /></span>
             Detected recurring charges
           </h3>
-          <p className="mb-3 text-xs text-text-secondary">
+          <p className="mb-4 text-subhead text-text-secondary">
             These look like subscriptions based on your transaction history.
           </p>
           <div className="space-y-2">
             {detectedSubs.map((d) => (
               <div
                 key={d.merchant}
-                className="flex items-center justify-between rounded-xl border border-border-subtle bg-bg-secondary px-4 py-3"
+                className="flex items-center justify-between gap-3 rounded-tile bg-bg-elevated px-4 py-3"
               >
                 <div>
                   <p className="text-sm font-medium text-text-primary">{d.merchant}</p>
@@ -718,7 +718,7 @@ export function SubscriptionsContent() {
                   <button
                     onClick={() => handleAddDetected(d)}
                     disabled={saving}
-                    className="rounded-xl bg-accent-fill px-3 py-1.5 text-xs font-medium text-white transition hover:bg-accent-fill/80 disabled:opacity-60"
+                    className="inline-flex h-8 items-center rounded-full bg-accent-fill px-3.5 text-footnote font-semibold text-white transition-[transform,opacity] duration-press hover:opacity-90 active:scale-[0.97] disabled:opacity-60"
                   >
                     <Plus className="mr-1 inline h-3 w-3" />
                     Add
@@ -734,7 +734,8 @@ export function SubscriptionsContent() {
                         });
                       } catch { /* silent */ }
                     }}
-                    className="rounded-lg p-1 text-text-secondary hover:bg-negative/10 hover:text-negative"
+                    className="flex h-8 w-8 items-center justify-center rounded-full text-text-secondary hover:bg-text-primary/[0.06] hover:text-text-primary"
+                    aria-label={`Dismiss ${d.merchant}`}
                     title="Dismiss — won't show again"
                   >
                     <X className="h-4 w-4" />

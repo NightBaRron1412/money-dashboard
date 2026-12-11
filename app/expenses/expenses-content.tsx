@@ -713,7 +713,7 @@ export function ExpensesContent() {
                         format(new Date(tx.date + "T00:00:00"), "MMM d, yyyy")
                       )}
                     </td>
-                    <td className="whitespace-nowrap px-4 py-3 font-semibold text-negative" data-field="amount">
+                    <td className="whitespace-nowrap px-4 py-3 font-semibold tabular-nums text-text-primary" data-field="amount">
                       {showBalances ? (
                         <span>
                           -{formatMoney(tx.amount, tx.currency)}
