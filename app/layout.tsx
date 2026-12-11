@@ -1,5 +1,5 @@
 import "./globals.css";
-import { Manrope } from "next/font/google";
+import { Inter } from "next/font/google";
 import type { Metadata, Viewport } from "next/types";
 import { ReactNode } from "react";
 import { Analytics } from "@vercel/analytics/react";
@@ -8,14 +8,16 @@ import { isAnalyticsEnabled, isSpeedInsightsEnabled } from "@/lib/analytics";
 import { Providers } from "./providers";
 import { SwRegister } from "./sw-register";
 
-const manrope = Manrope({ subsets: ["latin"], variable: "--font-manrope" });
+// Apple devices render the system font (SF Pro). Inter, with its optical size axis,
+// is the fallback everywhere else. The variable sits on <html> so the :root font tokens can read it.
+const inter = Inter({ subsets: ["latin"], variable: "--font-inter", axes: ["opsz"], display: "swap" });
 
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f6f5f2" },
-    { media: "(prefers-color-scheme: dark)", color: "#0e1014" },
+    { media: "(prefers-color-scheme: light)", color: "#f5f5f7" },
+    { media: "(prefers-color-scheme: dark)", color: "#000000" },
   ],
 };
 
@@ -52,8 +54,8 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" suppressHydrationWarning>
-      <body className={`${manrope.variable} antialiased text-sm sm:text-base`} suppressHydrationWarning>
+    <html lang="en" className={inter.variable} suppressHydrationWarning>
+      <body className="antialiased text-sm sm:text-base" suppressHydrationWarning>
         <Providers>{children}</Providers>
         <SwRegister />
         {isAnalyticsEnabled ? <Analytics /> : null}

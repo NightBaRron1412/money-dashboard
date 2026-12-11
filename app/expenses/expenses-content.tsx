@@ -713,7 +713,7 @@ export function ExpensesContent() {
                         format(new Date(tx.date + "T00:00:00"), "MMM d, yyyy")
                       )}
                     </td>
-                    <td className="whitespace-nowrap px-4 py-3 font-semibold text-red-400" data-field="amount">
+                    <td className="whitespace-nowrap px-4 py-3 font-semibold text-negative" data-field="amount">
                       {showBalances ? (
                         <span>
                           -{formatMoney(tx.amount, tx.currency)}
@@ -751,14 +751,14 @@ export function ExpensesContent() {
                           {(tx.refunded_amount ?? 0) > 0 && <span className="mt-1 block text-xs text-accent-blue">Refunded {formatMoney(tx.refunded_amount!, tx.currency)} · Net {formatMoney(tx.amount - tx.refunded_amount!, tx.currency)}</span>}
                           {(tx.personal_share_percent ?? 100) < 100 && <span className="mt-1 block whitespace-normal text-xs text-accent-blue">Shared{tx.shared_with ? ` with ${tx.shared_with}` : ""} · {tx.personal_share_percent}% yours</span>}
                           {tx.exclude_from_monthly && (
-                            <span className="mt-0.5 inline-flex items-center gap-0.5 rounded bg-yellow-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-yellow-600 dark:text-yellow-400" title="Excluded from monthly totals">
+                            <span className="mt-0.5 inline-flex items-center gap-0.5 rounded bg-caution/20 px-1.5 py-0.5 text-[10px] font-semibold text-caution" title="Excluded from monthly totals">
                               Excluded
                             </span>
                           )}
                           {tx.goal_id && (() => {
                             const g = goals.find((g) => g.id === tx.goal_id);
                             return g ? (
-                              <span className="mt-0.5 inline-flex items-center gap-0.5 rounded bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-600 dark:text-emerald-400" title={`Counted against goal: ${g.name}`}>
+                              <span className="mt-0.5 inline-flex items-center gap-0.5 rounded bg-positive/20 px-1.5 py-0.5 text-[10px] font-semibold text-positive" title={`Counted against goal: ${g.name}`}>
                                 ↳ {g.name}
                               </span>
                             ) : null;
@@ -793,7 +793,7 @@ export function ExpensesContent() {
                             <Pencil className="h-4 w-4" />
                           </button>
                           <button onClick={() => handleDelete(tx.id)}
-                            className="rounded-lg p-1 text-text-secondary hover:bg-red-500/10 hover:text-red-400" aria-label="Delete" title="Delete">
+                            className="rounded-lg p-1 text-text-secondary hover:bg-negative/10 hover:text-negative" aria-label="Delete" title="Delete">
                             <Trash2 className="h-4 w-4" />
                           </button>
                         </div>
@@ -871,7 +871,7 @@ export function ExpensesContent() {
                 Pay from
               </label>
               {accounts.length === 0 && creditCards.length === 0 ? (
-                <p className="rounded-xl border border-yellow-500/20 bg-yellow-500/5 px-4 py-2.5 text-xs text-yellow-400">
+                <p className="rounded-xl border border-caution/20 bg-caution/5 px-4 py-2.5 text-xs text-caution">
                   Create an account or credit card first.
                 </p>
               ) : (
@@ -934,7 +934,7 @@ export function ExpensesContent() {
             <GoalOption value={goalId} onChange={setGoalId} goals={goals} />
           </OptionGroup>
           {formError && (
-            <p className="rounded-lg bg-red-500/10 px-3 py-2 text-xs text-red-400">
+            <p className="rounded-lg bg-negative/10 px-3 py-2 text-xs text-negative">
               {formError}
             </p>
           )}

@@ -144,7 +144,7 @@ export function ChatContent({
               <div
                 className={`max-w-[80%] rounded-2xl px-4 py-3 text-sm leading-relaxed ${
                   msg.role === "user"
-                    ? "bg-accent-purple text-white"
+                    ? "bg-accent-fill text-white"
                     : "bg-bg-elevated text-text-primary border border-border-subtle"
                 }`}
               >
@@ -187,7 +187,7 @@ export function ChatContent({
               aria-label="Send message"
               onClick={sendMessage}
               disabled={loading || !input.trim()}
-              className="flex h-[46px] w-[46px] items-center justify-center rounded-xl bg-accent-purple text-white transition hover:bg-accent-purple/80 disabled:opacity-40"
+              className="flex h-[46px] w-[46px] items-center justify-center rounded-xl bg-accent-fill text-white transition hover:bg-accent-fill/80 disabled:opacity-40"
             >
               <Send className="h-4 w-4" />
             </button>

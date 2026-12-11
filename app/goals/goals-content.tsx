@@ -466,7 +466,7 @@ export function GoalsContent() {
           Linked accounts
         </label>
         {accounts.length === 0 ? (
-          <p className="rounded-xl border border-yellow-500/20 bg-yellow-500/5 px-3 py-2 text-xs text-yellow-400">
+          <p className="rounded-xl border border-caution/20 bg-caution/5 px-3 py-2 text-xs text-caution">
             Create accounts first.
           </p>
         ) : (
@@ -518,7 +518,7 @@ export function GoalsContent() {
         </p>
       </div>
       {formError && (
-        <p className="rounded-lg bg-red-500/10 px-3 py-2 text-xs text-red-400">
+        <p className="rounded-lg bg-negative/10 px-3 py-2 text-xs text-negative">
           {formError}
         </p>
       )}
@@ -616,7 +616,7 @@ export function GoalsContent() {
                 key={goal.id}
                 className={`rounded-2xl border p-6 transition ${
                   isComplete
-                    ? "border-emerald-500/30 bg-emerald-500/5"
+                    ? "border-positive/30 bg-positive/5"
                     : "border-border-subtle bg-bg-secondary"
                 }`}
               >
@@ -626,7 +626,7 @@ export function GoalsContent() {
                       {goal.name}
                     </h3>
                     {isComplete && (
-                      <span className="mt-1 inline-flex items-center gap-1 text-xs font-medium text-emerald-400">
+                      <span className="mt-1 inline-flex items-center gap-1 text-xs font-medium text-positive">
                         <PartyPopper className="h-3 w-3" /> Complete!
                       </span>
                     )}
@@ -634,7 +634,7 @@ export function GoalsContent() {
                   <div className="flex items-center gap-1">
                     <button
                       onClick={() => handleToggleComplete(goal)}
-                      className={`rounded-lg p-1 hover:bg-emerald-500/10 ${isManuallyComplete ? "text-emerald-500" : "text-text-secondary hover:text-emerald-500"}`}
+                      className={`rounded-lg p-1 hover:bg-positive/10 ${isManuallyComplete ? "text-positive" : "text-text-secondary hover:text-positive"}`}
                       title={isManuallyComplete ? "Mark as not complete" : "Mark as complete"}
                     >
                       {isManuallyComplete ? <CheckCircle2 className="h-4 w-4" /> : <Circle className="h-4 w-4" />}
@@ -647,7 +647,7 @@ export function GoalsContent() {
                     </button>
                     <button
                       onClick={() => handleDeleteGoal(goal)}
-                      className="rounded-lg p-1 text-text-secondary hover:bg-red-500/10 hover:text-red-400"
+                      className="rounded-lg p-1 text-text-secondary hover:bg-negative/10 hover:text-negative"
                      aria-label="Delete" title="Delete">
                       <Trash2 className="h-4 w-4" />
                     </button>
@@ -680,7 +680,7 @@ export function GoalsContent() {
                       value={current}
                       max={target}
                       className="mt-3"
-                      color={isComplete ? "bg-emerald-500" : "bg-accent-purple"}
+                      color={isComplete ? "bg-positive" : "bg-accent-purple"}
                     />
                   ) : (
                     <p className="mt-2 text-xs text-text-secondary">
@@ -698,7 +698,7 @@ export function GoalsContent() {
                       {target && (
                         <div className="flex items-center gap-1.5">
                           <span className="text-text-secondary">Remaining</span>
-                          <span className={`font-semibold ${target - spentByGoal[goal.id] <= 0 ? "text-red-400" : "text-emerald-500"}`}>
+                          <span className={`font-semibold ${target - spentByGoal[goal.id] <= 0 ? "text-negative" : "text-positive"}`}>
                             {m(Math.max(0, target - spentByGoal[goal.id]))}
                           </span>
                         </div>
@@ -760,9 +760,9 @@ export function GoalsContent() {
                             Est. completion: {new Date(pred.predictedDate + "T00:00:00").toLocaleDateString("en-US", { month: "short", year: "numeric" })}
                           </p>
                           {pred.onTrack ? (
-                            <span className="inline-flex items-center rounded-lg bg-emerald-500/10 px-2 py-0.5 text-[10px] font-medium text-emerald-600 dark:text-emerald-400">On track</span>
+                            <span className="inline-flex items-center rounded-lg bg-positive/10 px-2 py-0.5 text-[10px] font-medium text-positive">On track</span>
                           ) : (
-                            <span className="inline-flex items-center rounded-lg bg-amber-500/10 px-2 py-0.5 text-[10px] font-medium text-amber-600 dark:text-amber-400">Behind schedule</span>
+                            <span className="inline-flex items-center rounded-lg bg-caution/10 px-2 py-0.5 text-[10px] font-medium text-caution">Behind schedule</span>
                           )}
                         </div>
                       );
@@ -890,7 +890,7 @@ export function GoalsContent() {
                 Source account
               </label>
               {contributingSourceAccounts.length === 0 ? (
-                <p className="rounded-xl border border-yellow-500/20 bg-yellow-500/5 px-4 py-2.5 text-xs text-yellow-400">
+                <p className="rounded-xl border border-caution/20 bg-caution/5 px-4 py-2.5 text-xs text-caution">
                   No eligible source account with {contributeTargetAccount.currency}. Create one first.
                 </p>
               ) : (
@@ -942,7 +942,7 @@ export function GoalsContent() {
             )}
           </div>
           {contributeError && (
-            <p className="rounded-lg bg-red-500/10 px-3 py-2 text-xs text-red-400">
+            <p className="rounded-lg bg-negative/10 px-3 py-2 text-xs text-negative">
               {contributeError}
             </p>
           )}
@@ -1006,7 +1006,7 @@ export function GoalsContent() {
             </button>
             <button
               onClick={handleSwitchToPhase2}
-              className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-medium text-white transition"
+              className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-positive-fill px-4 py-2.5 text-sm font-medium text-white transition"
             >
               Switch to Phase 2 <ArrowRight className="h-4 w-4" />
             </button>

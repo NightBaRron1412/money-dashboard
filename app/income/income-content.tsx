@@ -661,7 +661,7 @@ export function IncomeContent() {
                         format(new Date(tx.date + "T00:00:00"), "MMM d, yyyy")
                       )}
                     </td>
-                    <td className="whitespace-nowrap px-4 py-3 font-semibold text-emerald-400" data-field="amount">
+                    <td className="whitespace-nowrap px-4 py-3 font-semibold text-positive" data-field="amount">
                       {(
                         <>+{showBalances ? formatMoney(tx.amount, tx.currency) : HIDDEN_BALANCE}</>
                       )}
@@ -669,7 +669,7 @@ export function IncomeContent() {
                     <td className="px-4 py-3" data-field="category">
                       {(
                         <span className="inline-flex items-center gap-1.5">
-                          <span className={`h-2 w-2 rounded-full ${SOURCE_COLORS[tx.category || "Other"] || "bg-gray-500"}`} />
+                          <span className={`h-2 w-2 rounded-full ${SOURCE_COLORS[tx.category || "Other"] || "bg-text-tertiary"}`} />
                           <span className="text-text-primary text-xs">{tx.category || "Paycheck"}</span>
                         </span>
                       )}
@@ -692,7 +692,7 @@ export function IncomeContent() {
                           )}
                           {tx.refund_of_transaction_id && <span className="block text-xs text-accent-blue">Refund for {transactions.find(t=>t.id===tx.refund_of_transaction_id)?.merchant || "linked expense"}</span>}
                           {tx.exclude_from_monthly && !tx.refund_of_transaction_id && (
-                            <span className="inline-flex shrink-0 rounded bg-yellow-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-yellow-600 dark:text-yellow-400" title="Excluded from reports, summaries, and forecasts">
+                            <span className="inline-flex shrink-0 rounded bg-caution/20 px-1.5 py-0.5 text-[10px] font-semibold text-caution" title="Excluded from reports, summaries, and forecasts">
                               Excluded
                             </span>
                           )}
@@ -701,7 +701,7 @@ export function IncomeContent() {
                     </td>
                     <td className="px-4 py-3" data-field="note">
                       {isTriplePaycheck ? (
-                        <span className="inline-flex items-center gap-1 rounded-lg border border-amber-400/30 bg-amber-500/12 px-2 py-0.5 text-xs font-medium text-amber-700 dark:border-yellow-400/20 dark:bg-yellow-500/10 dark:text-yellow-300">
+                        <span className="inline-flex items-center gap-1 rounded-lg border border-caution/30 bg-caution/12 px-2 py-0.5 text-xs font-medium text-caution">
                           <Star className="h-3 w-3" /> 3 paychecks
                         </span>
                       ) : (
@@ -725,7 +725,7 @@ export function IncomeContent() {
                             <Pencil className="h-4 w-4" />
                           </button>
                           <button onClick={() => handleDelete(tx.id)}
-                            className="rounded-lg p-1 text-text-secondary hover:bg-red-500/10 hover:text-red-400" aria-label="Delete" title="Delete">
+                            className="rounded-lg p-1 text-text-secondary hover:bg-negative/10 hover:text-negative" aria-label="Delete" title="Delete">
                             <Trash2 className="h-4 w-4" />
                           </button>
                         </div>
@@ -785,7 +785,7 @@ export function IncomeContent() {
                 Deposit into
               </label>
               {accounts.length === 0 ? (
-                <p className="rounded-xl border border-yellow-500/20 bg-yellow-500/5 px-4 py-2.5 text-xs text-yellow-400">
+                <p className="rounded-xl border border-caution/20 bg-caution/5 px-4 py-2.5 text-xs text-caution">
                   Create an account first in the Accounts page.
                 </p>
               ) : (
@@ -904,8 +904,8 @@ export function IncomeContent() {
                     <span
                       className={`font-semibold ${
                         remaining < -0.01
-                          ? "text-red-400"
-                          : "text-emerald-400"
+                          ? "text-negative"
+                          : "text-positive"
                       }`}
                     >
                       {formatMoney(Math.max(remaining, 0), depositCurrency)}
@@ -918,7 +918,7 @@ export function IncomeContent() {
           )}
 
           {formError && (
-            <p className="rounded-lg bg-red-500/10 px-3 py-2 text-xs text-red-400">
+            <p className="rounded-lg bg-negative/10 px-3 py-2 text-xs text-negative">
               {formError}
             </p>
           )}

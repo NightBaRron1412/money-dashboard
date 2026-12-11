@@ -556,9 +556,9 @@ export function SubscriptionsContent() {
             <span
               className={
                 isOverdue
-                  ? "text-red-400"
+                  ? "text-negative"
                   : isSoon
-                    ? "text-yellow-400"
+                    ? "text-caution"
                     : "text-text-secondary"
               }
             >
@@ -583,7 +583,7 @@ export function SubscriptionsContent() {
               {sub.is_active && (
                 <button
                   onClick={() => openPaymentModal(sub)}
-                  className="rounded-lg p-1 text-text-secondary hover:bg-emerald-500/10 hover:text-emerald-400"
+                  className="rounded-lg p-1 text-text-secondary hover:bg-positive/10 hover:text-positive"
                   title="Mark as paid"
                 >
                   <Check className="h-4 w-4" />
@@ -593,7 +593,7 @@ export function SubscriptionsContent() {
                 onClick={() => handleToggleActive(sub)}
                 className={`rounded-lg p-1 transition ${
                   sub.is_active
-                    ? "text-emerald-400 hover:bg-emerald-500/10"
+                    ? "text-positive hover:bg-positive/10"
                     : "text-text-secondary hover:bg-accent-purple/10 hover:text-accent-purple"
                 }`}
                 title={sub.is_active ? "Pause" : "Resume"}
@@ -612,7 +612,7 @@ export function SubscriptionsContent() {
               </button>
               <button
                 onClick={() => handleDelete(sub)}
-                className="rounded-lg p-1 text-text-secondary hover:bg-red-500/10 hover:text-red-400"
+                className="rounded-lg p-1 text-text-secondary hover:bg-negative/10 hover:text-negative"
                aria-label="Delete" title="Delete">
                 <Trash2 className="h-4 w-4" />
               </button>
@@ -718,7 +718,7 @@ export function SubscriptionsContent() {
                   <button
                     onClick={() => handleAddDetected(d)}
                     disabled={saving}
-                    className="rounded-xl bg-accent-purple px-3 py-1.5 text-xs font-medium text-white transition hover:bg-accent-purple/80 disabled:opacity-60"
+                    className="rounded-xl bg-accent-fill px-3 py-1.5 text-xs font-medium text-white transition hover:bg-accent-fill/80 disabled:opacity-60"
                   >
                     <Plus className="mr-1 inline h-3 w-3" />
                     Add
@@ -734,7 +734,7 @@ export function SubscriptionsContent() {
                         });
                       } catch { /* silent */ }
                     }}
-                    className="rounded-lg p-1 text-text-secondary hover:bg-red-500/10 hover:text-red-400"
+                    className="rounded-lg p-1 text-text-secondary hover:bg-negative/10 hover:text-negative"
                     title="Dismiss — won't show again"
                   >
                     <X className="h-4 w-4" />
@@ -961,7 +961,7 @@ export function SubscriptionsContent() {
             </select>
           </div>
           {formError && (
-            <p className="rounded-lg bg-red-500/10 px-3 py-2 text-xs text-red-400">
+            <p className="rounded-lg bg-negative/10 px-3 py-2 text-xs text-negative">
               {formError}
             </p>
           )}
@@ -1016,7 +1016,7 @@ export function SubscriptionsContent() {
                   if (card && card.currency !== subCur) {
                     const converted = convertCurrency(payingSub.amount, subCur, card.currency, fx);
                     return (
-                      <div className="mt-1 text-sm text-yellow-400">
+                      <div className="mt-1 text-sm text-caution">
                         ≈ {formatMoney(Math.round(converted * 100) / 100, card.currency)} will be charged
                       </div>
                     );
@@ -1026,7 +1026,7 @@ export function SubscriptionsContent() {
                   if (selectedAcct && selectedAcct.currency !== subCur) {
                     const converted = convertCurrency(payingSub.amount, subCur, selectedAcct.currency, fx);
                     return (
-                      <div className="mt-1 text-sm text-yellow-400">
+                      <div className="mt-1 text-sm text-caution">
                         ≈ {formatMoney(Math.round(converted * 100) / 100, selectedAcct.currency)} will be deducted
                       </div>
                     );
@@ -1065,7 +1065,7 @@ export function SubscriptionsContent() {
                 Pay from {payingSub.payment_account_id ? "(change if needed)" : ""}
               </label>
               {accounts.length === 0 && creditCards.length === 0 ? (
-                <p className="rounded-xl border border-yellow-500/20 bg-yellow-500/5 px-4 py-2.5 text-xs text-yellow-400">
+                <p className="rounded-xl border border-caution/20 bg-caution/5 px-4 py-2.5 text-xs text-caution">
                   Create an account or credit card first.
                 </p>
               ) : (
@@ -1099,7 +1099,7 @@ export function SubscriptionsContent() {
             )}
 
             {paymentError && (
-              <p className="rounded-lg bg-red-500/10 px-3 py-2 text-xs text-red-400">
+              <p className="rounded-lg bg-negative/10 px-3 py-2 text-xs text-negative">
                 {paymentError}
               </p>
             )}

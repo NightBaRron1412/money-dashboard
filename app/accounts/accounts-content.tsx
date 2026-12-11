@@ -550,7 +550,7 @@ export function AccountsContent() {
                 t.to_account_id === acct.id
             ).length;
             const fallbackClasses = acct.type === "investing"
-              ? { icon: "bg-emerald-500/10 text-emerald-400", bar: "bg-emerald-500" }
+              ? { icon: "bg-positive/10 text-positive", bar: "bg-positive" }
               : { icon: "bg-accent-blue/10 text-accent-blue", bar: "bg-accent-blue" };
             const colorClasses = cardColorClasses(acct.color, fallbackClasses);
             return (
@@ -591,7 +591,7 @@ export function AccountsContent() {
                     </button>
                     <button
                       onClick={() => handleDelete(acct.id, acct.name)}
-                      className="rounded-lg p-1 text-text-secondary hover:bg-red-500/10 hover:text-red-400"
+                      className="rounded-lg p-1 text-text-secondary hover:bg-negative/10 hover:text-negative"
                      aria-label="Delete" title="Delete">
                       <Trash2 className="h-4 w-4" />
                     </button>
@@ -653,9 +653,9 @@ export function AccountsContent() {
                       }, 0);
                     const afterCC = bal - pendingCC;
                     return showBalances && pendingCC > 0 ? (
-                      <div className="mt-1.5 flex items-center justify-between rounded-lg bg-yellow-500/5 px-2 py-1">
+                      <div className="mt-1.5 flex items-center justify-between rounded-lg bg-caution/5 px-2 py-1">
                         <span className="text-[10px] text-text-secondary">After CC payments</span>
-                        <span className="text-xs font-semibold text-yellow-400">
+                        <span className="text-xs font-semibold text-caution">
                           {formatMoney(afterCC, acct.currency)}
                         </span>
                       </div>
@@ -782,7 +782,7 @@ export function AccountsContent() {
                                 await deleteTransaction(tx.id);
                                 await refresh();
                               }}
-                              className="rounded-lg p-1 text-text-secondary hover:bg-red-500/10 hover:text-red-400"
+                              className="rounded-lg p-1 text-text-secondary hover:bg-negative/10 hover:text-negative"
                              aria-label="Delete" title="Delete">
                               <Trash2 className="h-3.5 w-3.5" />
                             </button>
@@ -864,11 +864,11 @@ export function AccountsContent() {
                               tx.category === "CC Payment"
                                 ? "bg-accent-purple/10 text-accent-purple"
                                 : tx.type === "income"
-                                  ? "bg-emerald-500/10 text-emerald-400"
+                                  ? "bg-positive/10 text-positive"
                                   : tx.type === "correction"
-                                    ? "bg-yellow-500/10 text-yellow-400"
+                                    ? "bg-caution/10 text-caution"
                                     : tx.type === "expense"
-                                      ? "bg-red-500/10 text-red-400"
+                                      ? "bg-negative/10 text-negative"
                                       : "bg-accent-blue/10 text-accent-blue"
                             }`}>
                               {tx.category === "CC Payment" ? "cc payment" : tx.type}
@@ -878,7 +878,7 @@ export function AccountsContent() {
                             <span className="block max-w-[200px] truncate" title={tx.merchant || tx.category || tx.notes || undefined}>{tx.merchant || tx.category || tx.notes || "—"}</span>
                           </td>
                           <td data-field="amount" className={`px-3 py-2.5 text-right font-medium sm:px-4 ${
-                            isPositive ? "text-emerald-400" : "text-red-400"
+                            isPositive ? "text-positive" : "text-negative"
                           }`}>
                             {showBalances ? (
                               <span>
@@ -982,7 +982,7 @@ export function AccountsContent() {
             </div>
           </div>
           {formError && (
-            <p className="rounded-lg bg-red-500/10 px-3 py-2 text-xs text-red-400">
+            <p className="rounded-lg bg-negative/10 px-3 py-2 text-xs text-negative">
               {formError}
             </p>
           )}
@@ -1101,7 +1101,7 @@ export function AccountsContent() {
             <span className="text-sm text-text-primary">Archive (sort to bottom)</span>
           </label>
           {editError && (
-            <p className="rounded-lg bg-red-500/10 px-3 py-2 text-xs text-red-400">
+            <p className="rounded-lg bg-negative/10 px-3 py-2 text-xs text-negative">
               {editError}
             </p>
           )}
@@ -1183,7 +1183,7 @@ export function AccountsContent() {
             <input type="text" value={transferNote} onChange={(e) => setTransferNote(e.target.value)} placeholder="e.g., Moving to savings" className="money-input" id="accounts-field-14" />
           </div>
           {transferError && (
-            <p className="rounded-lg bg-red-500/10 px-3 py-2 text-xs text-red-400">{transferError}</p>
+            <p className="rounded-lg bg-negative/10 px-3 py-2 text-xs text-negative">{transferError}</p>
           )}
           <div className="flex gap-3 pt-2">
             <button type="button" onClick={() => setShowTransfer(false)} className="money-secondary-action flex-1 min-h-11 rounded-[10px] px-4 text-sm font-medium">Cancel</button>
@@ -1216,7 +1216,7 @@ export function AccountsContent() {
                   <input type="number" step="0.01" value={correctionAmount} onChange={(e) => setCorrectionAmount(e.target.value)} placeholder={current.toFixed(2)} className="money-input" id="accounts-field-15" />
                 </div>
                 {correctionAmount && !isNaN(parseFloat(correctionAmount)) && parseFloat(correctionAmount) !== current && (
-                  <div className={`rounded-xl border px-3 py-2 text-xs ${parseFloat(correctionAmount) > current ? "border-emerald-500/30 bg-emerald-500/5 text-emerald-400" : "border-red-500/30 bg-red-500/5 text-red-400"}`}>
+                  <div className={`rounded-xl border px-3 py-2 text-xs ${parseFloat(correctionAmount) > current ? "border-positive/30 bg-positive/5 text-positive" : "border-negative/30 bg-negative/5 text-negative"}`}>
                     Adjustment: {parseFloat(correctionAmount) > current ? "+" : ""}{formatMoney(Math.round((parseFloat(correctionAmount) - current) * 100) / 100, acct.currency)}
                   </div>
                 )}
@@ -1224,7 +1224,7 @@ export function AccountsContent() {
             );
           })()}
           {correctionError && (
-            <p className="rounded-lg bg-red-500/10 px-3 py-2 text-xs text-red-400">{correctionError}</p>
+            <p className="rounded-lg bg-negative/10 px-3 py-2 text-xs text-negative">{correctionError}</p>
           )}
           <div className="flex gap-3 pt-2">
             <button type="button" onClick={() => setShowCorrection(false)} className="money-secondary-action flex-1 min-h-11 rounded-[10px] px-4 text-sm font-medium">Cancel</button>

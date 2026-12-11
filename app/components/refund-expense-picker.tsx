@@ -76,7 +76,7 @@ export function RefundExpensePicker({
           left after this refund. Spending is adjusted in the original purchase month; your balance
           changes on the refund date.
           {amount > remaining && (
-            <span role="alert" className="block text-red-500">
+            <span role="alert" className="block text-negative">
               Amount exceeds the remaining {formatMoney(remaining, currency)}.
             </span>
           )}

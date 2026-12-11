@@ -850,7 +850,7 @@ export function CreditCardsContent() {
                     </button>
                     <button
                       onClick={() => handleDeleteCard(card.id, card.name)}
-                      className="rounded-lg p-1 text-text-secondary hover:bg-red-500/10 hover:text-red-400"
+                      className="rounded-lg p-1 text-text-secondary hover:bg-negative/10 hover:text-negative"
                      aria-label="Delete" title="Delete">
                       <Trash2 className="h-4 w-4" />
                     </button>
@@ -875,7 +875,7 @@ export function CreditCardsContent() {
                       <div className="h-1.5 w-full rounded-full bg-bg-elevated">
                         <div
                           className={`h-1.5 rounded-full transition-colors ${
-                            isHighUtil ? "bg-red-500" : colorClasses.bar
+                            isHighUtil ? "bg-negative" : colorClasses.bar
                           }`}
                           style={{
                             width: `${Math.min(utilization, 100)}%`,
@@ -887,7 +887,7 @@ export function CreditCardsContent() {
                           {utilization.toFixed(0)}% utilized
                         </span>
                         {isHighUtil && (
-                          <span className="flex items-center gap-0.5 text-[10px] text-red-400">
+                          <span className="flex items-center gap-0.5 text-[10px] text-negative">
                             <AlertTriangle className="h-2.5 w-2.5" /> High
                           </span>
                         )}
@@ -922,7 +922,7 @@ export function CreditCardsContent() {
                   <button
                     onClick={() => openPayModal(card.id)}
                     disabled={bal <= 0}
-                    className="flex-1 rounded-xl bg-emerald-600 px-3 py-2 text-xs font-medium text-white transition hover:bg-emerald-500 disabled:opacity-40 disabled:cursor-not-allowed"
+                    className="flex-1 rounded-xl bg-positive-fill px-3 py-2 text-xs font-medium text-white transition hover:bg-positive-fill/90 disabled:opacity-40 disabled:cursor-not-allowed"
                   >
                     <DollarSign className="mr-1 inline h-3 w-3" />
                     Pay
@@ -932,7 +932,7 @@ export function CreditCardsContent() {
                       setChargeCardId(card.id);
                       setShowAddCharge(true);
                     }}
-                    className="flex-1 rounded-xl bg-accent-purple px-3 py-2 text-xs font-medium text-white transition hover:bg-accent-purple/80"
+                    className="flex-1 rounded-xl bg-accent-fill px-3 py-2 text-xs font-medium text-white transition hover:bg-accent-fill/80"
                   >
                     <ShoppingCart className="mr-1 inline h-3 w-3" />
                     Charge
@@ -1080,7 +1080,7 @@ export function CreditCardsContent() {
                             {charge.notes && <span className="block truncate text-[10px] text-text-secondary/70" title={charge.notes}>{charge.notes}</span>}
                             {linkedTransaction && (linkedTransaction.personal_share_percent ?? 100) < 100 && <span className="mt-1 block whitespace-normal text-xs text-accent-blue">Shared{linkedTransaction.shared_with ? ` with ${linkedTransaction.shared_with}` : ""} · {linkedTransaction.personal_share_percent}% yours</span>}
                             {(linkedTransaction?.refunded_amount ?? 0) > 0 && <span className="mt-1 block text-xs text-accent-blue">Refunded {formatMoney(linkedTransaction!.refunded_amount!, linkedTransaction!.currency)}</span>}
-                            {linkedTransaction?.exclude_from_monthly && <span className="inline-flex rounded bg-yellow-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-yellow-600 dark:text-yellow-400">Excluded</span>}
+                            {linkedTransaction?.exclude_from_monthly && <span className="inline-flex rounded bg-caution/20 px-1.5 py-0.5 text-[10px] font-semibold text-caution">Excluded</span>}
 
                           </span>
                         )}
@@ -1099,7 +1099,7 @@ export function CreditCardsContent() {
                           charge.category || "—"
                         )}
                       </td>
-                      <td className="px-4 py-3 text-right font-semibold text-red-400" data-field="amount">
+                      <td className="px-4 py-3 text-right font-semibold text-negative" data-field="amount">
                         {(
                           showBalances
                             ? formatMoney(charge.amount, card?.currency ?? baseCurrency)
@@ -1127,7 +1127,7 @@ export function CreditCardsContent() {
                             <button
                               aria-label="Delete charge"
                               onClick={() => handleDeleteCharge(charge.id)}
-                              className="rounded-lg p-1 text-text-secondary hover:bg-red-500/10 hover:text-red-400"
+                              className="rounded-lg p-1 text-text-secondary hover:bg-negative/10 hover:text-negative"
                             >
                               <Trash2 className="h-4 w-4" />
                             </button>
@@ -1148,7 +1148,7 @@ export function CreditCardsContent() {
       {creditCardPayments.length > 0 && (
         <section>
           <h2 className="mb-3 flex items-center gap-2 text-base font-semibold text-text-primary">
-            <DollarSign className="h-4 w-4 text-emerald-400" />
+            <DollarSign className="h-4 w-4 text-positive" />
             Payment history
           </h2>
           <div className="mb-3 flex flex-wrap items-center gap-3">
@@ -1254,14 +1254,14 @@ export function CreditCardsContent() {
                         ) : paymentSource === "credit" ? (
                           <span className="inline-flex rounded-lg bg-accent-blue/10 px-2 py-0.5 text-[11px] font-medium text-accent-blue">Credit / Refund</span>
                         ) : paymentSource === "cashback" ? (
-                          <span className="inline-flex rounded-lg bg-amber-500/10 px-2 py-0.5 text-[11px] font-medium text-amber-400">Cashback</span>
+                          <span className="inline-flex rounded-lg bg-caution/10 px-2 py-0.5 text-[11px] font-medium text-caution">Cashback</span>
                         ) : paymentSource === "correction" ? (
-                          <span className="inline-flex rounded-lg bg-violet-500/10 px-2 py-0.5 text-[11px] font-medium text-violet-400">Balance correction</span>
+                          <span className="inline-flex rounded-lg bg-accent/10 px-2 py-0.5 text-[11px] font-medium text-accent">Balance correction</span>
                         ) : (
                           <span className="inline-flex rounded-lg bg-bg-elevated px-2 py-0.5 text-[11px] font-medium text-text-secondary">Other adjustment</span>
                         )}
                       </td>
-                      <td className="px-4 py-3 text-right font-semibold text-emerald-400" data-field="amount">
+                      <td className="px-4 py-3 text-right font-semibold text-positive" data-field="amount">
                         {showBalances
                           ? formatMoney(payment.amount, card?.currency ?? baseCurrency)
                           : HIDDEN_BALANCE}
@@ -1279,7 +1279,7 @@ export function CreditCardsContent() {
                             <button aria-label="Edit payment" onClick={() => startEditPayment(payment)}
                               className="rounded-lg p-1 text-text-secondary hover:bg-accent-blue/10 hover:text-accent-blue"><Pencil className="h-4 w-4" /></button>
                             <button onClick={() => handleDeletePayment(payment.id)}
-                              className="rounded-lg p-1 text-text-secondary hover:bg-red-500/10 hover:text-red-400" aria-label="Delete" title="Delete"><Trash2 className="h-4 w-4" /></button>
+                              className="rounded-lg p-1 text-text-secondary hover:bg-negative/10 hover:text-negative" aria-label="Delete" title="Delete"><Trash2 className="h-4 w-4" /></button>
                           </div>
                         )}
                       </td>
@@ -1379,7 +1379,7 @@ export function CreditCardsContent() {
             </select>
           </div>
           {cardError && (
-            <p className="rounded-lg bg-red-500/10 px-3 py-2 text-xs text-red-400">
+            <p className="rounded-lg bg-negative/10 px-3 py-2 text-xs text-negative">
               {cardError}
             </p>
           )}
@@ -1509,7 +1509,7 @@ export function CreditCardsContent() {
             <span className="text-sm text-text-primary">Archive (sort to bottom)</span>
           </label>
           {editCardError && (
-            <p className="rounded-lg bg-red-500/10 px-3 py-2 text-xs text-red-400">
+            <p className="rounded-lg bg-negative/10 px-3 py-2 text-xs text-negative">
               {editCardError}
             </p>
           )}
@@ -1608,7 +1608,7 @@ export function CreditCardsContent() {
             <GoalOption value={chargeGoalId} onChange={setChargeGoalId} goals={goals} />
           </OptionGroup>
           {chargeError && (
-            <p className="rounded-lg bg-red-500/10 px-3 py-2 text-xs text-red-400">
+            <p className="rounded-lg bg-negative/10 px-3 py-2 text-xs text-negative">
               {chargeError}
             </p>
           )}
@@ -1799,7 +1799,7 @@ export function CreditCardsContent() {
             );
           })()}
           {payError && (
-            <p className="rounded-lg bg-red-500/10 px-3 py-2 text-xs text-red-400">
+            <p className="rounded-lg bg-negative/10 px-3 py-2 text-xs text-negative">
               {payError}
             </p>
           )}
@@ -1848,7 +1848,7 @@ export function CreditCardsContent() {
                 </div>
                 {ccCorrectionAmount && !isNaN(target) && diff !== 0 && (
                   <>
-                    <div className={`rounded-xl border px-3 py-2 text-xs ${diff > 0 ? "border-red-500/30 bg-red-500/5 text-red-400" : "border-emerald-500/30 bg-emerald-500/5 text-emerald-400"}`}>
+                    <div className={`rounded-xl border px-3 py-2 text-xs ${diff > 0 ? "border-negative/30 bg-negative/5 text-negative" : "border-positive/30 bg-positive/5 text-positive"}`}>
                       Adjustment: {diff > 0 ? "+" : ""}{formatMoney(diff, card.currency)} {diff > 0 ? "(adds charge)" : "(adds credit)"}
                     </div>
                     {diff > 0 && (

@@ -430,7 +430,7 @@ function DraftCard({ draft, data, onDone }: { draft: CaptureDraft; data: ReturnT
           <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-bg-elevated text-text-primary"><Icon className="h-4 w-4" aria-hidden /></span>
           <span className="truncate">
             {meta.label}{draft.source_label ? ` · ${draft.source_label}` : ""}{draft.card_hint ? ` · ${draft.card_hint}` : ""}
-            {draft.pending && <span className="ml-2 rounded-full bg-amber-500/10 px-2 py-0.5 font-medium text-amber-600">Pending</span>}
+            {draft.pending && <span className="ml-2 rounded-full bg-caution/10 px-2 py-0.5 font-medium text-caution">Pending</span>}
           </span>
         </div>
         <p className="shrink-0 text-xl font-semibold tabular-nums text-text-primary">
