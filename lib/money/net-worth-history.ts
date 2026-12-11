@@ -120,7 +120,16 @@ export function buildNetWorthHistory(input: NetWorthHistoryInput): NetWorthHisto
       if (date < start) opening += amount;
       else if (date <= end) deltas.set(date, (deltas.get(date) ?? 0) + amount);
     };
-    for (const tx of transactions) add(tx.date, ledgerDelta(tx, acct.id));
+    for (const tx of transactions) {
+      const delta = ledgerDelta(tx, acct.id);
+      // On a brokerage, income and expenses are mostly trades (cash for
+      // shares and back). Shares are held at today's count for every day, so
+      // a trade must not move the line: count it as if it always happened.
+      // Transfers and corrections still move it on their own day.
+      if (acct.type === "investing" && (tx.type === "income" || tx.type === "expense")) {
+        if (tx.date <= end) opening += delta;
+      } else add(tx.date, delta);
+    }
     for (const p of input.creditCardPayments) if (p.account_id === acct.id) add(p.date, -p.amount);
     let running = opening;
     ledger.set(acct.id, days.map((day) => (running += deltas.get(day) ?? 0)));
@@ -265,4 +274,53 @@ export function parseYahooChart(json: unknown): PriceHistory | null {
   });
   const sorted = [...byDate.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([date, close]) => ({ date, close }));
   return sorted.length ? { currency: result?.meta?.currency ?? "USD", closes: sorted } : null;
+}
+
+export interface DayDriver {
+  label: string;
+  amount: number;
+}
+
+/**
+ * What moved net worth between two days (after `from`, up to and including `to`):
+ * income, spending, card charges and balance corrections from the ledger, in
+ * base currency. Transfers between your own accounts cancel out and are left
+ * out. Whatever the ledger doesn't explain is returned as `other` (prices,
+ * and the line being pinned to saved snapshots).
+ */
+export function explainChange(input: {
+  from: string;
+  to: string;
+  change: number;
+  toBase: (amount: number, from: CurrencyCode) => number;
+  transactions: Transaction[];
+  creditCardCharges: CreditCardCharge[];
+  creditCards: CreditCard[];
+  /** Brokerage income and expenses are trades, which the history keeps neutral. */
+  investingAccountIds?: Set<string>;
+}): { drivers: DayDriver[]; other: number } {
+  const { from, to, toBase } = input;
+  const investing = input.investingAccountIds ?? new Set<string>();
+  const inWindow = (date: string) => date > from && date <= to;
+  const drivers: DayDriver[] = [];
+  for (const tx of input.transactions) {
+    if (!inWindow(tx.date)) continue;
+    if (tx.account_id && investing.has(tx.account_id) && (tx.type === "income" || tx.type === "expense")) continue;
+    const amount = toBase(tx.amount, tx.currency);
+    if (tx.type === "income" && tx.account_id) drivers.push({ label: tx.merchant || tx.category || "Income", amount });
+    else if (tx.type === "expense" && tx.account_id) drivers.push({ label: tx.merchant || tx.category || "Expense", amount: -amount });
+    else if (tx.type === "correction") {
+      const sign = tx.to_account_id ? 1 : tx.from_account_id ? -1 : 0;
+      if (sign) drivers.push({ label: "Balance correction", amount: sign * amount });
+    }
+  }
+  const currency = new Map(input.creditCards.map((c) => [c.id, c.currency as CurrencyCode]));
+  for (const c of input.creditCardCharges) {
+    const code = currency.get(c.card_id);
+    if (!code || !inWindow(c.date)) continue;
+    drivers.push({ label: c.merchant || c.category || "Card charge", amount: -toBase(c.amount, code) });
+  }
+  drivers.sort((a, b) => Math.abs(b.amount) - Math.abs(a.amount));
+  const explained = drivers.reduce((s, d) => s + d.amount, 0);
+  return { drivers, other: input.change - explained };
 }

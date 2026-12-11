@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildNetWorthHistory, eachDay, parseYahooChart, type NetWorthHistoryInput } from "@/lib/money/net-worth-history";
+import { buildNetWorthHistory, eachDay, explainChange, parseYahooChart, type NetWorthHistoryInput } from "@/lib/money/net-worth-history";
 import type { Account, CurrencyCode, Holding, NetWorthSnapshot, Transaction } from "@/lib/money/database.types";
 
 const uid = "u";
@@ -86,6 +86,18 @@ describe("buildNetWorthHistory", () => {
     expect(points.map((p) => p.value)).toEqual([1000, 1000, 1000, 1000, 1000]);
   });
 
+  it("keeps a share purchase recorded as a brokerage expense neutral", () => {
+    const inv = { ...account("inv", "investing", 10000), balance_details: { investment_cash_source: "ledger" as const } };
+    const { points } = buildNetWorthHistory(base({
+      current: 10000,
+      accounts: [inv],
+      transactions: [tx({ type: "expense", amount: 8000, date: "2026-01-03", account_id: "inv", merchant: "ABC buy" })],
+      holdings: [holding("ABC", 100)],
+      quotes: { ABC: { price: 80, currency: "CAD" } },
+    }));
+    expect(points.map((p) => p.value)).toEqual([10000, 10000, 10000, 10000, 10000]);
+  });
+
   it("holds a symbol without history at today's quote", () => {
     const { points, heldFlat } = buildNetWorthHistory(base({
       current: 140,
@@ -144,5 +156,25 @@ describe("parseYahooChart", () => {
 
   it("returns null for an error payload", () => {
     expect(parseYahooChart({ chart: { result: null, error: { code: "Not Found" } } })).toBeNull();
+  });
+});
+
+describe("explainChange", () => {
+  it("lists ledger movements and leaves the rest to prices", () => {
+    const { drivers, other } = explainChange({
+      from: "2026-11-28",
+      to: "2026-11-29",
+      change: -2300,
+      toBase: (a) => a,
+      transactions: [
+        tx({ type: "expense", amount: 2000, date: "2026-11-29", account_id: "chq", merchant: "Rent" }),
+        tx({ type: "transfer", amount: 500, date: "2026-11-29", from_account_id: "chq", to_account_id: "inv" }),
+        tx({ type: "expense", amount: 50, date: "2026-11-28", account_id: "chq", merchant: "Earlier" }),
+      ],
+      creditCardCharges: [{ card_id: "card", date: "2026-11-29", amount: 100, merchant: "Shop" } as never],
+      creditCards: [{ id: "card", currency: "CAD" } as never],
+    });
+    expect(drivers).toEqual([{ label: "Rent", amount: -2000 }, { label: "Shop", amount: -100 }]);
+    expect(other).toBe(-200);
   });
 });

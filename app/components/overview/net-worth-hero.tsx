@@ -18,7 +18,7 @@ import type {
   NetWorthSnapshot,
   Transaction,
 } from "@/lib/money/database.types";
-import { buildNetWorthHistory, type PriceHistory } from "@/lib/money/net-worth-history";
+import { buildNetWorthHistory, explainChange, type PriceHistory } from "@/lib/money/net-worth-history";
 import { isCashSymbol } from "@/lib/money/net-worth";
 import type { FxRates } from "@/lib/money/fx";
 
@@ -123,6 +123,27 @@ export function NetWorthHero({
   const hasHistory = ledger.accounts.length > 0 || snapshots.length > 0;
   const showRanges = !pending && hasHistory;
   const shown = hasChart && scrub != null ? points[scrub] : null;
+  const prev = shown && scrub != null && scrub > 0 ? points[scrub - 1] : null;
+  // While scrubbing, say what moved the line since the previous point.
+  const why = React.useMemo(() => {
+    if (!shown || !prev) return null;
+    const change = shown.value - prev.value;
+    const { drivers, other } = explainChange({
+      from: prev.label,
+      to: shown.label,
+      change,
+      toBase: (amount, from) => convertCurrency(amount, from, baseCurrency, fx),
+      transactions: ledger.transactions,
+      creditCardCharges: ledger.creditCardCharges,
+      creditCards: ledger.creditCards,
+      investingAccountIds: new Set(ledger.accounts.filter((a) => a.type === "investing").map((a) => a.id)),
+    });
+    const items = drivers.slice(0, 2);
+    const rest = drivers.slice(2).reduce((s, d) => s + d.amount, 0) + other;
+    const gap = (Date.parse(`${shown.label}T00:00:00Z`) - Date.parse(`${prev.label}T00:00:00Z`)) / 86_400_000;
+    const when = gap <= 1 ? "that day" : `since ${shortDate(prev.label).replace(/, \d{4}$/, "")}`;
+    return { change, items, rest, when };
+  }, [shown, prev, baseCurrency, fx, ledger]);
   const value = shown ? shown.value : netWorth;
   const first = hasChart ? points[0].value : 0;
   const change = hasChart ? value - first : 0;
@@ -156,6 +177,23 @@ export function NetWorthHero({
             {shown ? shortDate(shown.label) : hasChart ? RANGE_WORDS[range] : "Cash + investments − credit cards"}
           </span>
         </div>
+        {why && showBalances && Math.abs(why.change) >= 0.5 ? (
+          <p className="mt-1.5 flex flex-wrap gap-x-3 gap-y-0.5 text-footnote text-text-secondary" aria-live="polite">
+            <span className="font-medium text-text-primary">
+              {why.change >= 0 ? "Up" : "Down"} <Money value={Math.abs(why.change)} currency={baseCurrency} animate={false} /> {why.when}
+            </span>
+            {why.items.map((d, i) => (
+              <span key={i} className="max-w-[16rem] truncate">
+                {d.label} <Money value={d.amount} currency={baseCurrency} signed animate={false} />
+              </span>
+            ))}
+            {Math.abs(why.rest) >= 0.5 ? (
+              <span>
+                {why.items.length ? "Prices and other" : "Prices and snapshots"} <Money value={why.rest} currency={baseCurrency} signed animate={false} />
+              </span>
+            ) : null}
+          </p>
+        ) : null}
         {missingNote ? <p className="mt-2 text-footnote text-caution">{missingNote}</p> : null}
       </div>
 
