@@ -138,6 +138,22 @@ export function ReconcileContent() {
         )}
       </section>
 
+      {!result && (
+        <ol className="mt-6 grid gap-3 sm:grid-cols-3" aria-label="How reconciling works">
+          {[
+            ["Pick the account", "Use the posted balance from your statement or bank app, not the available one."],
+            ["See the difference", "The dashboard balance on that date is compared to the cent."],
+            ["Fix the cause", "Pending items, duplicates and inbox drafts are checked before you add an adjustment."],
+          ].map(([title, body], i) => (
+            <li key={title} className="rounded-tile bg-bg-secondary/60 p-4">
+              <span className="flex h-6 w-6 items-center justify-center rounded-full bg-accent/10 text-caption font-semibold text-accent" aria-hidden>{i + 1}</span>
+              <p className="mt-3 text-subhead font-medium text-text-primary">{title}</p>
+              <p className="mt-1 text-footnote text-text-secondary">{body}</p>
+            </li>
+          ))}
+        </ol>
+      )}
+
       {result && (
         <>
           <section className="money-surface mt-4 p-4 sm:p-5" aria-live="polite" aria-label="Difference">
