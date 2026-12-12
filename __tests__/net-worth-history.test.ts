@@ -195,6 +195,7 @@ describe("isBrokerageTrade", () => {
     expect(t({ type: "income", notes: "Sold 10 VFV" })).toBe(true);
     expect(t({ merchant: null, notes: null })).toBe(true);
     expect(t({ merchant: "Order fee" })).toBe(false);
+    expect(t({ merchant: "Buy ABC", notes: "Includes $5 commission" })).toBe(true);
     expect(t({ type: "income", merchant: "Cash interest" })).toBe(false);
     expect(t({ type: "income", notes: "VFV dividend" })).toBe(false);
     expect(t({ type: "transfer", category: "Investing" })).toBe(false);

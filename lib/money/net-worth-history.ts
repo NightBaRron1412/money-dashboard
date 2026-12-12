@@ -64,19 +64,24 @@ export interface NetWorthHistory {
  */
 export const SNAPSHOT_FORMULA_SINCE = "2026-11-29";
 
+const TRADE_WORDS = /\b(buy|bought|sell|sold|purchased?)\b/i;
 const COST_WORDS = /\b(fees?|commissions?|interest|tax(es)?|withholding|dividends?)\b/i;
 
 /**
  * Whether a brokerage income or expense is a trade (cash for shares and back)
  * rather than a real gain or loss. Almost everything a brokerage ledger holds
  * is a trade, and a missed trade would show as a fake cliff, so it counts as
- * one unless it plainly reads as a fee, commission, interest, tax or dividend.
+ * one unless it plainly reads as a fee, commission, interest, tax or dividend
+ * (and does not also name a buy or sell, which a trade with its commission does).
  * A transaction tagged "Investing" is always a trade.
  */
 export function isBrokerageTrade(tx: Transaction): boolean {
   if (tx.type !== "income" && tx.type !== "expense") return false;
   if ((tx.category ?? "").trim().toLowerCase() === "investing") return true;
-  return !COST_WORDS.test(`${tx.merchant ?? ""} ${tx.notes ?? ""} ${tx.category ?? ""}`);
+  const text = `${tx.merchant ?? ""} ${tx.notes ?? ""} ${tx.category ?? ""}`;
+  // "Buy ABC, includes $5 commission" is still a trade.
+  if (TRADE_WORDS.test(text)) return true;
+  return !COST_WORDS.test(text);
 }
 
 /** Card balance corrections are saved as a charge or payment with this note. */
