@@ -35,7 +35,7 @@ export function BrokerageSummary({
 
   return (
     <section aria-labelledby="brokerages-heading" className="mb-6">
-      <h2 id="brokerages-heading" className="mb-3 text-base font-semibold text-text-primary">Brokerages</h2>
+      <h2 id="brokerages-heading" className="mb-3 font-display text-title-2 text-text-primary">Brokerages</h2>
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         {brokers.map((acct) => {
           const native = acct.currency;
@@ -68,15 +68,15 @@ export function BrokerageSummary({
           const brokerDiff = d?.broker_value ? total - to(d.broker_value.amount, d.broker_value.currency) : 0;
 
           return (
-            <article key={acct.id} className="money-surface p-5" aria-label={`${acct.name} summary`}>
+            <article key={acct.id} className="money-surface p-5 sm:p-6" aria-label={`${acct.name} summary`}>
               <header className="flex items-baseline justify-between gap-3">
-                <h3 className="font-semibold text-text-primary">{acct.name}</h3>
-                <span className="text-xs font-medium text-text-secondary">{native}</span>
+                <h3 className="text-headline text-text-primary">{acct.name}</h3>
+                <span className="rounded-full bg-bg-elevated px-2 py-0.5 text-caption font-semibold tracking-wide text-text-secondary">{native}</span>
               </header>
-              <p className="mt-3 text-2xl font-semibold tracking-tight text-text-primary tabular-nums">
+              <p className={`mt-3 font-display font-semibold tracking-tight tabular-nums ${missing.length ? "text-title-2 text-text-tertiary" : "text-title-1 text-text-primary"}`}>
                 {missing.length ? "Awaiting prices" : m(total)}
               </p>
-              <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 text-xs">
+              <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-2 text-footnote">
                 <dt className="text-text-secondary">Market value</dt>
                 <dd className="text-right tabular-nums text-text-primary">{missing.length ? "—" : m(securities)}</dd>
                 <dt className="text-text-secondary">Uninvested cash</dt>
