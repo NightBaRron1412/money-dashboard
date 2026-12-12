@@ -54,6 +54,8 @@ export interface NetWorthHistory {
   heldFlat: string[];
   /** Today's official figure minus the rebuilt one, before pinning: how far the rebuild misses today. */
   gap: number;
+  /** Each priced holding's value per day (same days as `points`), in base currency. */
+  bySymbol: Record<string, number[]>;
 }
 
 /**
@@ -141,7 +143,7 @@ function median(values: number[]): number {
 export function buildNetWorthHistory(input: NetWorthHistoryInput): NetWorthHistory {
   const { start, end, toBase, accounts, transactions, holdings, quotes, priceHistory } = input;
   const days = eachDay(start, end);
-  if (days.length === 0) return { points: [], anchors: 0, heldFlat: [], gap: 0 };
+  if (days.length === 0) return { points: [], anchors: 0, heldFlat: [], gap: 0, bySymbol: {} };
 
   // 1. Ledger balance of every account at the end of each day, in its own currency.
   const ledger = new Map<string, number[]>();
@@ -234,6 +236,11 @@ export function buildNetWorthHistory(input: NetWorthHistoryInput): NetWorthHisto
   // 3. Securities: today's shares at each day's close.
   const heldFlat = new Set<string>();
   const securities = new Array<number>(days.length).fill(0);
+  const bySymbol: Record<string, number[]> = {};
+  const addHolding = (sym: string, i: number, value: number) => {
+    securities[i] += value;
+    (bySymbol[sym] ??= new Array<number>(days.length).fill(0))[i] += value;
+  };
   for (const h of holdings) {
     const sym = h.symbol.toUpperCase();
     if (isCashSymbol(sym) || !(h.shares > 0)) continue;
@@ -245,11 +252,11 @@ export function buildNetWorthHistory(input: NetWorthHistoryInput): NetWorthHisto
     const history = priceHistory[sym];
     if (history && history.closes.length > 0) {
       const currency = quoteCurrency(history.currency);
-      priceSeries(days, history).forEach((price, i) => (securities[i] += h.shares * toBase(price, currency)));
+      priceSeries(days, history).forEach((price, i) => addHolding(sym, i, h.shares * toBase(price, currency)));
     } else {
       heldFlat.add(sym);
       const value = h.shares * toBase(quote.price, quoteCurrency(quote.currency));
-      for (let i = 0; i < days.length; i++) securities[i] += value;
+      for (let i = 0; i < days.length; i++) addHolding(sym, i, value);
     }
   }
 
@@ -291,7 +298,7 @@ export function buildNetWorthHistory(input: NetWorthHistoryInput): NetWorthHisto
   });
   points[last] = { date: days[last], value: input.current };
 
-  return { points, anchors, heldFlat: [...heldFlat], gap: todayOffset };
+  return { points, anchors, heldFlat: [...heldFlat], gap: todayOffset, bySymbol };
 }
 
 /** Parse a Yahoo v8 chart response into daily closes. */
@@ -321,14 +328,17 @@ export function parseYahooChart(json: unknown): PriceHistory | null {
 export interface DayDriver {
   label: string;
   amount: number;
+  /** "price" for a holding's price move; otherwise a ledger entry. */
+  kind?: "price";
 }
 
 /**
  * What moved net worth between two days (after `from`, up to and including `to`):
  * income, spending and card charges from the ledger, in
  * base currency. Transfers between your own accounts cancel out and are left
- * out. Whatever the ledger doesn't explain is returned as `other` (prices,
- * and the line being pinned to saved snapshots).
+ * out. With `holdings`, each holding's price move is a driver too. Whatever
+ * is left is returned as `other` (prices, when `holdings` is not given, and the
+ * line being pinned to saved snapshots).
  */
 export function explainChange(input: {
   from: string;
@@ -340,6 +350,8 @@ export function explainChange(input: {
   creditCards: CreditCard[];
   /** Brokerage trades are kept neutral in the history, so they are left out here too. */
   investingAccountIds?: Set<string>;
+  /** Value per day of each holding, from buildNetWorthHistory's `bySymbol`, with its days. */
+  holdings?: { days: string[]; bySymbol: Record<string, number[]> };
 }): { drivers: DayDriver[]; other: number } {
   const { from, to, toBase } = input;
   const investing = input.investingAccountIds ?? new Set<string>();
@@ -359,6 +371,25 @@ export function explainChange(input: {
     const code = currency.get(c.card_id);
     if (!code || !inWindow(c.date) || isCorrectionNote(c.notes)) continue;
     drivers.push({ label: c.merchant || c.category || "Card charge", amount: -toBase(c.amount, code) });
+  }
+  // Price moves of each holding over the window, so a market day names the
+  // stock that moved instead of hiding it in "other".
+  if (input.holdings) {
+    const { days, bySymbol } = input.holdings;
+    const at = (date: string) => {
+      // Last day on or before `date`.
+      let i = -1;
+      for (let k = 0; k < days.length && days[k] <= date; k++) i = k;
+      return i;
+    };
+    const a = at(from);
+    const b = at(to);
+    if (a >= 0 && b > a) {
+      for (const [sym, series] of Object.entries(bySymbol)) {
+        const move = series[b] - series[a];
+        if (Math.abs(move) >= 0.5) drivers.push({ label: `${sym} shares`, amount: move, kind: "price" });
+      }
+    }
   }
   drivers.sort((a, b) => Math.abs(b.amount) - Math.abs(a.amount));
   const explained = drivers.reduce((s, d) => s + d.amount, 0);
