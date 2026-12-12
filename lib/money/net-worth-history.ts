@@ -85,6 +85,9 @@ export function isBrokerageTrade(tx: Transaction, symbols: Iterable<string> = []
   return false;
 }
 
+/** Card balance corrections are saved as a charge or payment with this note. */
+const isCorrectionNote = (notes?: string | null) => (notes ?? "").trim().toLowerCase() === "balance correction";
+
 const DAY_MS = 86_400_000;
 const toKey = (ms: number) => new Date(ms).toISOString().slice(0, 10);
 const toMs = (key: string) => Date.parse(`${key}T00:00:00Z`);
@@ -154,12 +157,15 @@ export function buildNetWorthHistory(input: NetWorthHistoryInput): NetWorthHisto
     };
     for (const tx of transactions) {
       const delta = ledgerDelta(tx, acct.id);
+      // A balance correction fixes a ledger that had drifted from the real
+      // balance: the gap built up over time, not on the day it was noticed.
+      // Restate the past with it (count it as if it always happened) so it
+      // never shows as a one-day loss or gain.
       // A brokerage trade swaps cash for shares (or back). Shares are held at
-      // today's count for every day, so a trade must not move the line: count
-      // it as if it always happened. Fees, interest, transfers and corrections
-      // are real changes and still move it on their own day.
-      if (acct.type === "investing" && delta && isBrokerageTrade(tx, symbols)) {
-        if (tx.date <= end) opening += delta;
+      // today's count for every day, so a trade must not move the line either.
+      // Fees, interest and transfers are real changes and move it on their day.
+      if (tx.type === "correction" || (acct.type === "investing" && isBrokerageTrade(tx, symbols))) {
+        if (delta && tx.date <= end) opening += delta;
       } else add(tx.date, delta);
     }
     for (const p of input.creditCardPayments) if (p.account_id === acct.id) add(p.date, -p.amount);
@@ -211,15 +217,16 @@ export function buildNetWorthHistory(input: NetWorthHistoryInput): NetWorthHisto
   const cardCurrency = new Map(input.creditCards.map((c) => [c.id, c.currency as CurrencyCode]));
   const debtDeltas = new Map<string, number>();
   let debtOpening = 0;
-  const addDebt = (cardId: string, date: string, amount: number) => {
+  const addDebt = (cardId: string, date: string, amount: number, notes?: string | null) => {
     const currency = cardCurrency.get(cardId);
     if (!currency || date > end) return;
     const base = toBase(amount, currency);
-    if (date < start) debtOpening += base;
+    // A card balance correction restates the past, like an account correction.
+    if (date < start || isCorrectionNote(notes)) debtOpening += base;
     else debtDeltas.set(date, (debtDeltas.get(date) ?? 0) + base);
   };
-  for (const c of input.creditCardCharges) addDebt(c.card_id, c.date, c.amount);
-  for (const p of input.creditCardPayments) addDebt(p.card_id, p.date, -p.amount);
+  for (const c of input.creditCardCharges) addDebt(c.card_id, c.date, c.amount, c.notes);
+  for (const p of input.creditCardPayments) addDebt(p.card_id, p.date, -p.amount, p.notes);
   addSeries(debtDeltas, debtOpening, -1);
 
   // 3. Securities: today's shares at each day's close.
@@ -316,7 +323,7 @@ export interface DayDriver {
 
 /**
  * What moved net worth between two days (after `from`, up to and including `to`):
- * income, spending, card charges and balance corrections from the ledger, in
+ * income, spending and card charges from the ledger, in
  * base currency. Transfers between your own accounts cancel out and are left
  * out. Whatever the ledger doesn't explain is returned as `other` (prices,
  * and the line being pinned to saved snapshots).
@@ -344,15 +351,13 @@ export function explainChange(input: {
     const amount = toBase(tx.amount, tx.currency);
     if (tx.type === "income" && tx.account_id) drivers.push({ label: tx.merchant || tx.category || "Income", amount });
     else if (tx.type === "expense" && tx.account_id) drivers.push({ label: tx.merchant || tx.category || "Expense", amount: -amount });
-    else if (tx.type === "correction") {
-      const sign = tx.to_account_id ? 1 : tx.from_account_id ? -1 : 0;
-      if (sign) drivers.push({ label: "Balance correction", amount: sign * amount });
-    }
+    // Corrections restate the whole history (see buildNetWorthHistory), so
+    // they never move a single day and are not drivers.
   }
   const currency = new Map(input.creditCards.map((c) => [c.id, c.currency as CurrencyCode]));
   for (const c of input.creditCardCharges) {
     const code = currency.get(c.card_id);
-    if (!code || !inWindow(c.date)) continue;
+    if (!code || !inWindow(c.date) || isCorrectionNote(c.notes)) continue;
     drivers.push({ label: c.merchant || c.category || "Card charge", amount: -toBase(c.amount, code) });
   }
   drivers.sort((a, b) => Math.abs(b.amount) - Math.abs(a.amount));

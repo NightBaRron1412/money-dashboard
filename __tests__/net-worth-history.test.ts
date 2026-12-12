@@ -148,6 +148,17 @@ describe("buildNetWorthHistory", () => {
     expect(points.map((p) => p.value)).toEqual([1000, 1000, 1000, 1000, 1000]);
   });
 
+  it("restates the past with a balance correction instead of dropping on its day", () => {
+    const { points } = buildNetWorthHistory(base({
+      current: 7000,
+      accounts: [account("chq", "checking", 10000)],
+      creditCards: [{ id: "card", currency: "CAD" } as never],
+      creditCardCharges: [{ card_id: "card", date: "2026-01-04", amount: 500, notes: "Balance correction" } as never],
+      transactions: [tx({ type: "correction", amount: 2500, date: "2026-01-03", from_account_id: "chq" })],
+    }));
+    expect(points.map((p) => p.value)).toEqual([7000, 7000, 7000, 7000, 7000]);
+  });
+
   it("still counts a brokerage fee on the day it was charged", () => {
     const inv = { ...account("inv", "investing", 10000), balance_details: { investment_cash_source: "ledger" as const } };
     const { points } = buildNetWorthHistory(base({
