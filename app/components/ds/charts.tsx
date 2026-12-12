@@ -62,12 +62,15 @@ export function TrendChart({
   color = "var(--accent)",
   onScrub,
   label,
+  formatValue,
   className,
 }: {
   data: TrendPoint[];
   height?: number;
   color?: string;
   onScrub?: (index: number | null) => void;
+  /** When given, the range's high and low are marked with faint guides and labels. */
+  formatValue?: (value: number) => string;
   /** Accessible summary, for example "Net worth, September to today, up 22%". */
   label: string;
   className?: string;
@@ -85,21 +88,27 @@ export function TrendChart({
     return () => observer.disconnect();
   }, []);
 
-  const points = React.useMemo(() => {
-    if (!width || data.length < 2) return [];
+  const scale = React.useMemo(() => {
+    if (!width || data.length < 2) return null;
     const values = data.map((d) => d.value);
     const min = Math.min(...values);
     const max = Math.max(...values);
     const pad = (max - min) * 0.12 || 1;
-    const top = 8;
-    const usable = height - top - 4;
+    const top = formatValue ? 22 : 8;
+    const usable = height - top - (formatValue ? 22 : 4);
+    const y = (v: number) => top + usable - ((v - (min - pad)) / (max + pad - (min - pad))) * usable;
+    return { min, max, y };
+  }, [data, width, height, formatValue]);
+
+  const points = React.useMemo(() => {
+    if (!scale) return [];
     // Inset the ends so the marker dot is never clipped by the edge.
     const inset = 7;
     return data.map((d, i) => ({
       x: inset + (i / (data.length - 1)) * (width - inset * 2),
-      y: top + usable - ((d.value - (min - pad)) / (max + pad - (min - pad))) * usable,
+      y: scale.y(d.value),
     }));
-  }, [data, width, height]);
+  }, [data, width, scale]);
 
   const path = React.useMemo(() => {
     if (!points.length) return "";
@@ -116,6 +125,39 @@ export function TrendChart({
   const set = (index: number | null) => {
     setActive(index);
     onScrub?.(index);
+  };
+
+  // A new series can be shorter than the old one: drop a selection that no
+  // longer exists so the marker never reads past the end.
+  const length0 = data.length;
+  React.useEffect(() => {
+    if (active != null && active >= length0) {
+      setActive(null);
+      onScrub?.(null);
+    }
+  }, [active, length0, onScrub]);
+
+  // A finger only scrubs once it moves sideways, so a vertical swipe that
+  // starts on the chart still scrolls the page without the number jumping.
+  const touch = React.useRef<{ x: number; y: number; on: boolean } | null>(null);
+  const onDown = (event: React.PointerEvent) => {
+    if (event.pointerType === "mouse") fromPointer(event);
+    else touch.current = { x: event.clientX, y: event.clientY, on: false };
+  };
+  const onMove = (event: React.PointerEvent) => {
+    const t = touch.current;
+    if (event.pointerType === "mouse" || !t) return fromPointer(event);
+    if (!t.on) {
+      const dx = Math.abs(event.clientX - t.x);
+      const dy = Math.abs(event.clientY - t.y);
+      if (dx < 6 || dx < dy) return;
+      t.on = true;
+    }
+    fromPointer(event);
+  };
+  const onEnd = () => {
+    touch.current = null;
+    set(null);
   };
 
   const fromPointer = (event: React.PointerEvent) => {
@@ -138,8 +180,7 @@ export function TrendChart({
     event.preventDefault();
   };
 
-  const marker = points[active ?? points.length - 1];
-  const length = Math.ceil(width * 2.2);
+  const marker = points[active != null && active < points.length ? active : points.length - 1];
 
   return (
     <div
@@ -148,10 +189,11 @@ export function TrendChart({
       aria-label={label}
       tabIndex={onScrub ? 0 : -1}
       onKeyDown={onScrub ? onKeyDown : undefined}
-      onPointerMove={onScrub ? fromPointer : undefined}
-      onPointerDown={onScrub ? fromPointer : undefined}
-      onPointerLeave={onScrub ? () => set(null) : undefined}
-      onPointerUp={onScrub ? (e) => e.pointerType !== "mouse" && set(null) : undefined}
+      onPointerMove={onScrub ? onMove : undefined}
+      onPointerDown={onScrub ? onDown : undefined}
+      onPointerLeave={onScrub ? (e) => e.pointerType === "mouse" && set(null) : undefined}
+      onPointerUp={onScrub ? (e) => e.pointerType !== "mouse" && onEnd() : undefined}
+      onPointerCancel={onScrub ? onEnd : undefined}
       onBlur={onScrub ? () => set(null) : undefined}
       className={cn("relative w-full select-none rounded-tile outline-offset-4", onScrub && "cursor-crosshair touch-pan-y", className)}
       style={{ height }}
@@ -164,10 +206,26 @@ export function TrendChart({
               <stop offset="1" stopColor={color} stopOpacity="0" />
             </linearGradient>
           </defs>
+          {formatValue && scale ? (
+            <g className="text-caption" fill="var(--text-tertiary)">
+              {[
+                { v: scale.max, y: scale.y(scale.max), dy: -6 },
+                { v: scale.min, y: scale.y(scale.min), dy: 15 },
+              ].map((g, i) => (
+                <g key={i}>
+                  <line x1={0} x2={width} y1={g.y} y2={g.y} stroke="var(--border-strong)" strokeWidth={1} strokeDasharray="2 4" />
+                  <text x={width - 8} y={g.y + g.dy} textAnchor="end" fontSize={11} className="tabular-nums">
+                    {i === 0 ? "High " : "Low "}
+                    {formatValue(g.v)}
+                  </text>
+                </g>
+              ))}
+            </g>
+          ) : null}
           <path className="ds-trend-area" d={`${path} L${points[points.length - 1].x},${height} L${points[0].x},${height} Z`} fill={`url(#${gradientId})`} />
           <path
             className="ds-trend-line"
-            style={{ ["--len" as string]: length }}
+            pathLength={1}
             d={path}
             fill="none"
             stroke={color}
