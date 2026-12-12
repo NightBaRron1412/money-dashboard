@@ -57,11 +57,10 @@ export interface NetWorthHistory {
 }
 
 /**
- * Snapshots saved before this day used an older net worth formula, which
- * counted brokerage cash and contributions on top of holdings (changed in
- * "count broker cash once in net worth", Nov 29 2026). They read thousands
- * higher than the same day under today's formula, so pinning the line to
- * them made a cliff on the day the formula changed. They are not used as pins.
+ * Snapshots saved before this day used an older net worth formula (changed in
+ * "count broker cash once in net worth", Nov 29 2026) and older account data
+ * (the EGP broker wallet and ESPP tracking were reconciled that day). They
+ * don't line up with today's figures, so they are not used as pins.
  */
 export const SNAPSHOT_FORMULA_SINCE = "2026-11-29";
 
@@ -158,7 +157,11 @@ export function buildNetWorthHistory(input: NetWorthHistoryInput): NetWorthHisto
       // A brokerage trade swaps cash for shares (or back). Shares are held at
       // today's count for every day, so a trade must not move the line either.
       // Fees, interest and transfers are real changes and move it on their day.
-      if (tx.type === "correction" || (acct.type === "investing" && isBrokerageTrade(tx))) {
+      // A transfer with only one side recorded moved money to or from a place
+      // the app doesn't track; it is still yours, so it restates the past too
+      // instead of showing as a dip (or jump) between the two dates.
+      const oneSided = tx.type === "transfer" && (!tx.from_account_id || !tx.to_account_id);
+      if (tx.type === "correction" || oneSided || (acct.type === "investing" && isBrokerageTrade(tx))) {
         if (delta && tx.date <= end) opening += delta;
       } else add(tx.date, delta);
     }

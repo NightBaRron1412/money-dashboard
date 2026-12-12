@@ -164,6 +164,18 @@ describe("buildNetWorthHistory", () => {
     expect(points.map((p) => p.value)).toEqual([7000, 7000, 7000, 7000, 7000]);
   });
 
+  it("keeps money moved to and from an untracked place from showing as a dip", () => {
+    const { points } = buildNetWorthHistory(base({
+      current: 5000,
+      accounts: [account("inv", "investing", 5000)].map((a) => ({ ...a, balance_details: { investment_cash_source: "ledger" as const } })),
+      transactions: [
+        tx({ type: "transfer", amount: 3000, date: "2026-01-02", from_account_id: "inv" }),
+        tx({ type: "transfer", amount: 3000, date: "2026-01-04", to_account_id: "inv" }),
+      ],
+    }));
+    expect(points.map((p) => p.value)).toEqual([5000, 5000, 5000, 5000, 5000]);
+  });
+
   it("still counts a brokerage fee on the day it was charged", () => {
     const inv = { ...account("inv", "investing", 10000), balance_details: { investment_cash_source: "ledger" as const } };
     const { points } = buildNetWorthHistory(base({
