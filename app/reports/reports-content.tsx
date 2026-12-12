@@ -321,7 +321,6 @@ export function ReportsContent() {
                 fill="url(#reports-rate-fill)"
                 dot={false}
                 activeDot={{ r: 4, strokeWidth: 2, stroke: "var(--bg-secondary)", fill: "var(--accent)" }}
-                connectNulls
               />
             </AreaChart>
           </ResponsiveContainer>
