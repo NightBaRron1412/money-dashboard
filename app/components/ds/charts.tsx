@@ -181,7 +181,6 @@ export function TrendChart({
   };
 
   const marker = points[active != null && active < points.length ? active : points.length - 1];
-  const length = Math.ceil(width * 2.2);
 
   return (
     <div
@@ -226,7 +225,7 @@ export function TrendChart({
           <path className="ds-trend-area" d={`${path} L${points[points.length - 1].x},${height} L${points[0].x},${height} Z`} fill={`url(#${gradientId})`} />
           <path
             className="ds-trend-line"
-            style={{ ["--len" as string]: length }}
+            pathLength={1}
             d={path}
             fill="none"
             stroke={color}
