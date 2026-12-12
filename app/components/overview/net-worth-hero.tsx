@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 import { Money, SegmentedControl, Skeleton, Surface, TrendChart, type TrendPoint } from "../ds";
 import { useBalanceVisibility } from "../../balance-visibility-provider";
 import { convertCurrency } from "@/lib/money/fx";
+import { formatMoneyCompact } from "@/lib/money/format";
 import type {
   Account,
   CreditCard,
@@ -29,6 +30,8 @@ const RANGE_WORDS: Record<Range, string> = { "1M": "the past month", "3M": "the 
 const shortDate = (key: string) =>
   new Date(`${key}T00:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 
+const axisDate = (key: string, range: Range) =>
+  new Date(`${key}T00:00:00Z`).toLocaleDateString("en-US", range === "1Y" ? { month: "short", year: "numeric", timeZone: "UTC" } : { month: "short", day: "numeric", timeZone: "UTC" });
 const FULL_DAYS = RANGE_DAYS["1Y"];
 
 /** Daily closes for the held symbols, a year back; empty until they load or if the provider fails. */
@@ -137,6 +140,7 @@ export function NetWorthHero({
       creditCardCharges: ledger.creditCardCharges,
       creditCards: ledger.creditCards,
       investingAccountIds: new Set(ledger.accounts.filter((a) => a.type === "investing").map((a) => a.id)),
+      tradeSymbols: ledger.holdings.map((h) => h.symbol),
     });
     const items = drivers.slice(0, 2);
     const rest = drivers.slice(2).reduce((s, d) => s + d.amount, 0) + other;
@@ -173,12 +177,15 @@ export function NetWorthHero({
               {pct != null ? <span>({up ? "+" : ""}{pct.toFixed(1)}%)</span> : null}
             </span>
           ) : null}
-          <span className="text-text-tertiary">
+          <span className="basis-full text-text-tertiary sm:basis-auto">
             {shown ? shortDate(shown.label) : hasChart ? RANGE_WORDS[range] : "Cash + investments − credit cards"}
           </span>
         </div>
-        {why && showBalances && Math.abs(why.change) >= 0.5 ? (
-          <p className="mt-1.5 flex flex-wrap gap-x-3 gap-y-0.5 text-footnote text-text-secondary" aria-live="polite">
+        {/* Fixed height, so the chart never moves under a finger while scrubbing. */}
+        {hasChart ? (
+          <div className="mt-1.5 h-10 overflow-hidden text-footnote text-text-secondary sm:h-5" aria-live="polite">
+            {why && showBalances && Math.abs(why.change) >= 0.5 ? (
+              <p className="flex flex-wrap gap-x-3 gap-y-0.5">
             <span className="font-medium text-text-primary">
               {why.change >= 0 ? "Up" : "Down"} <Money value={Math.abs(why.change)} currency={baseCurrency} animate={false} /> {why.when}
             </span>
@@ -192,7 +199,13 @@ export function NetWorthHero({
                 {why.items.length ? "Prices and other" : "Prices and snapshots"} <Money value={why.rest} currency={baseCurrency} signed animate={false} />
               </span>
             ) : null}
-          </p>
+              </p>
+            ) : (
+              <p className="text-text-tertiary">
+                {shown ? (prev ? "No change that day" : "Start of the range") : anchored ? "Snapshots, filled in from your ledger. Drag the chart to see each day." : "Estimated from your ledger and prices. Drag the chart to see each day."}
+              </p>
+            )}
+          </div>
         ) : null}
         {missingNote ? <p className="mt-2 text-footnote text-caution">{missingNote}</p> : null}
       </div>
@@ -204,9 +217,15 @@ export function NetWorthHero({
             height={200}
             onScrub={setScrub}
             label={chartLabel}
+            formatValue={showBalances ? (v) => formatMoneyCompact(v, baseCurrency) : undefined}
             color={up ? "var(--status-positive)" : "var(--status-negative)"}
             className="rounded-none"
           />
+          <div className="flex justify-between px-[7px] pb-1 pt-1.5 text-caption tabular-nums text-text-tertiary" aria-hidden>
+            <span>{axisDate(points[0].label, range)}</span>
+            <span>{axisDate(points[Math.floor((points.length - 1) / 2)].label, range)}</span>
+            <span>Today</span>
+          </div>
         </div>
       ) : showRanges ? (
         <div className="mt-auto flex h-[200px] items-center justify-center pt-5 text-subhead text-text-tertiary">
@@ -229,11 +248,6 @@ export function NetWorthHero({
           <span className="text-footnote text-text-tertiary">Cash + investments − credit cards</span>
         )}
         <div className="flex items-center gap-3">
-          {hasChart ? (
-            <span className="hidden text-footnote text-text-tertiary sm:inline">
-              {anchored ? "Snapshots, filled in from your ledger" : "Estimated from your ledger and prices"}
-            </span>
-          ) : null}
           <Link href={reportsHref as never} className="text-footnote font-semibold text-accent hover:underline">
             View reports
           </Link>

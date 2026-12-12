@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildNetWorthHistory, eachDay, explainChange, parseYahooChart, type NetWorthHistoryInput } from "@/lib/money/net-worth-history";
+import { buildNetWorthHistory, eachDay, explainChange, isBrokerageTrade, parseYahooChart, type NetWorthHistoryInput } from "@/lib/money/net-worth-history";
 import type { Account, CurrencyCode, Holding, NetWorthSnapshot, Transaction } from "@/lib/money/database.types";
 
 const uid = "u";
@@ -122,15 +122,51 @@ describe("buildNetWorthHistory", () => {
 
   it("passes through snapshots and skips an outlier", () => {
     const { points, anchors } = buildNetWorthHistory(base({
+      start: "2026-12-01",
+      end: "2026-12-05",
       current: 1000,
       accounts: [account("chq", "checking", 1000)],
-      snapshots: [snapshot("2026-01-02", 1100), snapshot("2026-01-03", 5)],
+      snapshots: [snapshot("2026-12-02", 1100), snapshot("2026-12-03", 5)],
     }));
     expect(anchors).toBe(1);
     expect(points[0].value).toBe(1100); // before the first pin, its offset holds
     expect(points[1].value).toBe(1100);
     expect(points[2].value).toBeCloseTo(1100 - 100 / 3);
     expect(points[4].value).toBe(1000);
+  });
+
+  it("ignores snapshots saved under the old formula, so there is no cliff on Nov 29", () => {
+    const { points, anchors } = buildNetWorthHistory(base({
+      start: "2026-11-26",
+      end: "2026-11-30",
+      current: 1000,
+      accounts: [account("chq", "checking", 1000)],
+      // Before Nov 29 brokerage cash was counted on top of holdings: 3,000 too high.
+      snapshots: [snapshot("2026-11-27", 4000), snapshot("2026-11-28", 4000), snapshot("2026-11-29", 1000)],
+    }));
+    expect(anchors).toBe(1);
+    expect(points.map((p) => p.value)).toEqual([1000, 1000, 1000, 1000, 1000]);
+  });
+
+  it("still counts a brokerage fee on the day it was charged", () => {
+    const inv = { ...account("inv", "investing", 10000), balance_details: { investment_cash_source: "ledger" as const } };
+    const { points } = buildNetWorthHistory(base({
+      current: 9975,
+      accounts: [inv],
+      transactions: [tx({ type: "expense", amount: 25, date: "2026-01-03", account_id: "inv", merchant: "Account fee" })],
+    }));
+    expect(points.map((p) => p.value)).toEqual([10000, 10000, 9975, 9975, 9975]);
+  });
+});
+
+describe("isBrokerageTrade", () => {
+  it("tells trades from fees and interest", () => {
+    expect(isBrokerageTrade(tx({ type: "expense", amount: 1, date: "2026-01-01", category: "Investing" }))).toBe(true);
+    expect(isBrokerageTrade(tx({ type: "expense", amount: 1, date: "2026-01-01", merchant: "COMI.CA" }), ["COMI.CA"])).toBe(true);
+    expect(isBrokerageTrade(tx({ type: "income", amount: 1, date: "2026-01-01", notes: "Sold 10 VFV" }))).toBe(true);
+    expect(isBrokerageTrade(tx({ type: "expense", amount: 1, date: "2026-01-01", merchant: "Order fee" }))).toBe(false);
+    expect(isBrokerageTrade(tx({ type: "income", amount: 1, date: "2026-01-01", merchant: "Cash interest" }))).toBe(false);
+    expect(isBrokerageTrade(tx({ type: "transfer", amount: 1, date: "2026-01-01", category: "Investing" }))).toBe(false);
   });
 });
 
@@ -176,5 +212,23 @@ describe("explainChange", () => {
     });
     expect(drivers).toEqual([{ label: "Rent", amount: -2000 }, { label: "Shop", amount: -100 }]);
     expect(other).toBe(-200);
+  });
+
+  it("keeps brokerage fees as drivers but leaves trades out", () => {
+    const { drivers } = explainChange({
+      from: "2026-11-28",
+      to: "2026-11-29",
+      change: -25,
+      toBase: (a) => a,
+      transactions: [
+        tx({ type: "expense", amount: 8000, date: "2026-11-29", account_id: "inv", merchant: "ABC buy" }),
+        tx({ type: "expense", amount: 25, date: "2026-11-29", account_id: "inv", merchant: "Account fee" }),
+      ],
+      creditCardCharges: [],
+      creditCards: [],
+      investingAccountIds: new Set(["inv"]),
+      tradeSymbols: ["ABC"],
+    });
+    expect(drivers).toEqual([{ label: "Account fee", amount: -25 }]);
   });
 });

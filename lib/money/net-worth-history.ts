@@ -54,6 +54,37 @@ export interface NetWorthHistory {
   heldFlat: string[];
 }
 
+/**
+ * Snapshots saved before this day used an older net worth formula, which
+ * counted brokerage cash and contributions on top of holdings (changed in
+ * "count broker cash once in net worth", Nov 29 2026). They read thousands
+ * higher than the same day under today's formula, so pinning the line to
+ * them made a cliff on the day the formula changed. They are not used as pins.
+ */
+export const SNAPSHOT_FORMULA_SINCE = "2026-11-29";
+
+const COST_WORDS = /\b(fees?|commissions?|interest|tax|withholding)\b/i;
+const TRADE_WORDS = /\b(buy|bought|sell|sold|order|trade|shares?)\b/i;
+
+/**
+ * Whether a brokerage income or expense is a trade (cash for shares and back)
+ * rather than a real gain or loss such as a fee, interest or a withdrawal fee.
+ * Trades are tagged "Investing", or name the order or a held symbol.
+ */
+export function isBrokerageTrade(tx: Transaction, symbols: Iterable<string> = []): boolean {
+  if (tx.type !== "income" && tx.type !== "expense") return false;
+  if ((tx.category ?? "").trim().toLowerCase() === "investing") return true;
+  const text = `${tx.merchant ?? ""} ${tx.notes ?? ""}`;
+  if (COST_WORDS.test(text)) return false;
+  if (TRADE_WORDS.test(text)) return true;
+  const words = new Set(text.toUpperCase().split(/[^A-Z0-9.=-]+/).filter(Boolean));
+  for (const sym of symbols) {
+    const key = sym.toUpperCase();
+    if (key && !isCashSymbol(key) && words.has(key)) return true;
+  }
+  return false;
+}
+
 const DAY_MS = 86_400_000;
 const toKey = (ms: number) => new Date(ms).toISOString().slice(0, 10);
 const toMs = (key: string) => Date.parse(`${key}T00:00:00Z`);
@@ -109,6 +140,7 @@ export function buildNetWorthHistory(input: NetWorthHistoryInput): NetWorthHisto
   const { start, end, toBase, accounts, transactions, holdings, quotes, priceHistory } = input;
   const days = eachDay(start, end);
   if (days.length === 0) return { points: [], anchors: 0, heldFlat: [] };
+  const symbols = holdings.map((h) => h.symbol.toUpperCase());
 
   // 1. Ledger balance of every account at the end of each day, in its own currency.
   const ledger = new Map<string, number[]>();
@@ -122,11 +154,11 @@ export function buildNetWorthHistory(input: NetWorthHistoryInput): NetWorthHisto
     };
     for (const tx of transactions) {
       const delta = ledgerDelta(tx, acct.id);
-      // On a brokerage, income and expenses are mostly trades (cash for
-      // shares and back). Shares are held at today's count for every day, so
-      // a trade must not move the line: count it as if it always happened.
-      // Transfers and corrections still move it on their own day.
-      if (acct.type === "investing" && (tx.type === "income" || tx.type === "expense")) {
+      // A brokerage trade swaps cash for shares (or back). Shares are held at
+      // today's count for every day, so a trade must not move the line: count
+      // it as if it always happened. Fees, interest, transfers and corrections
+      // are real changes and still move it on their own day.
+      if (acct.type === "investing" && delta && isBrokerageTrade(tx, symbols)) {
         if (tx.date <= end) opening += delta;
       } else add(tx.date, delta);
     }
@@ -219,6 +251,7 @@ export function buildNetWorthHistory(input: NetWorthHistoryInput): NetWorthHisto
   const index = new Map(days.map((d, i) => [d, i]));
   const pins: { i: number; offset: number }[] = [];
   for (const s of input.snapshots) {
+    if (s.date < SNAPSHOT_FORMULA_SINCE) continue;
     const i = index.get(s.date);
     if (i == null || i === days.length - 1) continue;
     pins.push({ i, offset: convertSnapshot(s.total_base, s.base_currency) - raw[i] });
@@ -296,8 +329,10 @@ export function explainChange(input: {
   transactions: Transaction[];
   creditCardCharges: CreditCardCharge[];
   creditCards: CreditCard[];
-  /** Brokerage income and expenses are trades, which the history keeps neutral. */
+  /** Brokerage trades are kept neutral in the history, so they are left out here too. */
   investingAccountIds?: Set<string>;
+  /** Held symbols, used to recognize a trade by name. */
+  tradeSymbols?: string[];
 }): { drivers: DayDriver[]; other: number } {
   const { from, to, toBase } = input;
   const investing = input.investingAccountIds ?? new Set<string>();
@@ -305,7 +340,7 @@ export function explainChange(input: {
   const drivers: DayDriver[] = [];
   for (const tx of input.transactions) {
     if (!inWindow(tx.date)) continue;
-    if (tx.account_id && investing.has(tx.account_id) && (tx.type === "income" || tx.type === "expense")) continue;
+    if (tx.account_id && investing.has(tx.account_id) && isBrokerageTrade(tx, input.tradeSymbols)) continue;
     const amount = toBase(tx.amount, tx.currency);
     if (tx.type === "income" && tx.account_id) drivers.push({ label: tx.merchant || tx.category || "Income", amount });
     else if (tx.type === "expense" && tx.account_id) drivers.push({ label: tx.merchant || tx.category || "Expense", amount: -amount });
