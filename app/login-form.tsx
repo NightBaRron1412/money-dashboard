@@ -2,7 +2,7 @@
 
 import { useState, useCallback, useEffect } from "react";
 import { useAuth } from "./auth-provider";
-import { Lock, KeyRound, Delete, Loader2, CircleDollarSign, ShieldCheck } from "lucide-react";
+import { Lock, Delete, Loader2 } from "lucide-react";
 
 const PIN_LENGTH = 6;
 
@@ -117,112 +117,74 @@ export function LoginForm() {
       ? "Confirm your PIN"
       : "Choose a 6-digit PIN"
     : "Enter your PIN";
-  const Icon = isSetupMode ? KeyRound : Lock;
+  const keyClass =
+    "flex h-[72px] w-[72px] items-center justify-center rounded-full bg-bg-secondary shadow-e1 dark:bg-bg-elevated dark:shadow-none font-display text-[28px] font-normal text-text-primary transition-[background-color,transform] duration-press ease-out hover:bg-text-primary/[0.09] active:scale-[0.94] active:bg-text-primary/[0.14] disabled:opacity-40 sm:h-[76px] sm:w-[76px]";
 
   // Still checking if PIN exists
   if (pinExists === null) {
     return (
-      <div className="flex h-screen items-center justify-center overflow-hidden bg-bg-main">
-        <Loader2 className="h-8 w-8 animate-spin text-accent-purple" />
+      <div className="flex h-dvh items-center justify-center overflow-hidden bg-bg-main" role="status" aria-label="Loading">
+        <Loader2 className="h-7 w-7 animate-spin text-text-tertiary" />
       </div>
     );
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-bg-main p-4 sm:p-8">
-      <div className="money-surface grid w-full max-w-4xl overflow-hidden lg:grid-cols-[1.05fr_0.95fr]">
-        <div className="relative hidden min-h-[640px] flex-col justify-between overflow-hidden bg-text-primary p-10 text-bg-main lg:flex">
-          <div className="relative z-10 flex items-center gap-3">
-            <span className="flex h-11 w-11 items-center justify-center rounded-full bg-bg-main text-text-primary">
-              <CircleDollarSign className="h-5 w-5" />
-            </span>
-            <div>
-              <p className="text-base font-semibold">Money</p>
-              <p className="text-[10px] font-semibold opacity-55">Personal finance</p>
-            </div>
-          </div>
-          <div className="relative z-10">
-            <p className="max-w-sm text-4xl font-semibold leading-[1.05] tracking-[-0.06em]">A clearer view of your money.</p>
-            <p className="mt-5 max-w-sm text-sm leading-6 opacity-60">Accounts, spending, investments, and goals—organized around the decisions that matter.</p>
-          </div>
-          <div className="relative z-10 flex items-center gap-2 text-xs font-medium opacity-65">
-            <ShieldCheck className="h-4 w-4" /> Your financial dashboard is PIN protected
-          </div>
-          <div className="pointer-events-none absolute -bottom-40 -right-32 h-96 w-96 rounded-full border-[70px] border-bg-main/5" />
+    <main className="flex min-h-dvh flex-col items-center justify-center bg-bg-main px-6 py-10">
+      <div className="flex w-full max-w-[300px] flex-col items-center text-center">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/icon.svg" alt="" width={64} height={64} className="mb-6 h-16 w-16 rounded-[18px] shadow-e2" />
+        <h1 className="font-display text-title-1 text-text-primary">{title}</h1>
+        <p className="mt-1.5 text-subhead text-text-secondary" aria-live="polite">{subtitle}</p>
+
+        <div
+          className={`my-8 flex items-center gap-4 ${shake ? "animate-shake" : ""}`}
+          role="img"
+          aria-label={`${currentPin.length} of ${PIN_LENGTH} PIN digits entered`}
+        >
+          {Array.from({ length: PIN_LENGTH }).map((_, i) => (
+            <span
+              key={i}
+              className={`h-3.5 w-3.5 rounded-full border-[1.5px] transition-[background-color,border-color,transform] duration-pop ease-out ${
+                i < currentPin.length ? "scale-105 border-text-primary bg-text-primary" : "border-text-tertiary bg-transparent"
+              }`}
+            />
+          ))}
         </div>
 
-        <div className="flex min-h-[600px] items-center p-7 sm:p-12">
-          <div className="mx-auto w-full max-w-xs">
-            <div className="mb-8">
-              <div className="mb-5 flex h-12 w-12 items-center justify-center rounded-full bg-bg-elevated text-accent-purple lg:hidden">
-                <CircleDollarSign className="h-6 w-6" />
-              </div>
-              <div className="mb-5 hidden h-11 w-11 items-center justify-center rounded-full bg-bg-elevated text-accent-purple lg:flex">
-                <Icon className="h-5 w-5" />
-              </div>
-              <h1 className="text-3xl font-semibold tracking-[-0.05em] text-text-primary">{title}</h1>
-              <p className="mt-2 text-sm text-text-secondary">{subtitle}</p>
-            </div>
-
-            <div
-              className={`mb-8 flex items-center gap-3 ${shake ? "animate-shake" : ""}`}
-              aria-label={`${currentPin.length} of ${PIN_LENGTH} PIN digits entered`}
-            >
-              {Array.from({ length: PIN_LENGTH }).map((_, i) => (
-                <div
-                  key={i}
-                  className={`h-3 w-3 rounded-full border transition-colors duration-200 ${
-                    i < currentPin.length
-                      ? "scale-110 border-accent-purple bg-accent-purple"
-                      : "border-border-subtle bg-bg-elevated"
-                  }`}
-                />
-              ))}
-            </div>
-
-            {error && (
-              <p className="mb-4 rounded-xl bg-negative/10 px-3 py-2 text-xs font-medium text-negative">{error}</p>
-            )}
-
-            {loading && (
-              <div className="mb-4 flex items-center gap-2 text-xs font-medium text-text-secondary">
-                <Loader2 className="h-4 w-4 animate-spin text-accent-purple" /> Checking PIN…
-              </div>
-            )}
-
-            <div className="grid grid-cols-3 gap-2.5">
-              {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => (
-                <button
-                  key={n}
-                  onClick={() => handleDigit(String(n))}
-                  disabled={loading}
-                  aria-label={`Enter ${n}`}
-                  className="flex h-14 items-center justify-center rounded-2xl border border-border-subtle bg-[var(--card-bg)] text-lg font-semibold text-text-primary transition hover:bg-bg-elevated active:scale-95 disabled:opacity-50"
-                >
-                  {n}
-                </button>
-              ))}
-              <div />
-              <button
-                onClick={() => handleDigit("0")}
-                disabled={loading}
-                aria-label="Enter 0"
-                className="flex h-14 items-center justify-center rounded-2xl border border-border-subtle bg-[var(--card-bg)] text-lg font-semibold text-text-primary transition hover:bg-bg-elevated active:scale-95 disabled:opacity-50"
-              >
-                0
-              </button>
-              <button
-                onClick={handleDelete}
-                disabled={loading}
-                aria-label="Delete last digit"
-                className="flex h-14 items-center justify-center rounded-2xl border border-border-subtle bg-[var(--card-bg)] text-text-secondary transition hover:bg-bg-elevated hover:text-text-primary active:scale-95 disabled:opacity-50"
-              >
-                <Delete className="h-5 w-5" />
-              </button>
-            </div>
-          </div>
+        <div className="mb-5 flex min-h-6 items-center justify-center text-footnote" aria-live="assertive">
+          {error ? (
+            <p className="font-medium text-negative">{error}</p>
+          ) : loading ? (
+            <p className="flex items-center gap-2 text-text-secondary"><Loader2 className="h-4 w-4 animate-spin" aria-hidden /> Checking PIN…</p>
+          ) : null}
         </div>
+
+        <div className="grid grid-cols-3 gap-x-6 gap-y-4">
+          {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => (
+            <button key={n} type="button" onClick={() => handleDigit(String(n))} disabled={loading} aria-label={`Enter ${n}`} className={keyClass}>
+              {n}
+            </button>
+          ))}
+          <div />
+          <button type="button" onClick={() => handleDigit("0")} disabled={loading} aria-label="Enter 0" className={keyClass}>
+            0
+          </button>
+          <button
+            type="button"
+            onClick={handleDelete}
+            disabled={loading || currentPin.length === 0}
+            aria-label="Delete last digit"
+            className="flex h-[72px] w-[72px] items-center justify-center rounded-full text-text-secondary transition-[color,transform,opacity] duration-press ease-out hover:text-text-primary active:scale-[0.94] disabled:opacity-0 sm:h-[76px] sm:w-[76px]"
+          >
+            <Delete className="h-6 w-6" />
+          </button>
+        </div>
+
+        <p className="mt-10 flex items-center gap-1.5 text-caption text-text-tertiary">
+          <Lock className="h-3.5 w-3.5" aria-hidden /> {isSetupMode ? "Your PIN protects this dashboard on every device" : "Money is locked with your PIN"}
+        </p>
       </div>
-    </div>
+    </main>
   );
 }

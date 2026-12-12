@@ -8,7 +8,6 @@ import { useMoneyData } from "../hooks/use-money-data";
 import { useMoneyFx } from "../hooks/use-money-fx";
 import {
   PageHeader,
-  StatCard,
   formatMoney,
   formatMoneyCompact,
   HIDDEN_BALANCE,
@@ -16,14 +15,7 @@ import {
   nowEST,
   PageSkeleton,
 } from "../components/money-ui";
-import {
-  BarChart3,
-  TrendingUp,
-  PiggyBank,
-  Loader2,
-  Calendar,
-  DollarSign,
-} from "lucide-react";
+import { BarChart3, ChevronRight } from "lucide-react";
 import { useBalanceVisibility } from "../balance-visibility-provider";
 import {
   ResponsiveContainer,
@@ -33,24 +25,15 @@ import {
   YAxis,
   Tooltip,
   CartesianGrid,
-  LineChart,
-  Line,
-  Legend,
+  AreaChart,
+  Area,
 } from "recharts";
+import { ChartTooltip, Meter, Money, SegmentedControl, Select, StatTile, Stagger, Surface, chartAxis, chartCursor, chartGrid } from "../components/ds";
+import { cn } from "@/lib/utils";
 import type { CurrencyCode } from "@/lib/money/database.types";
 import { convertCurrency } from "@/lib/money/fx";
 import { isIncludedInMonthlyTotals, monthlyAmount } from "@/lib/money/transaction-filters";
 
-const CHART_TOOLTIP_STYLE = {
-  background: "var(--bg-secondary)",
-  border: "1px solid var(--border-subtle)",
-  borderRadius: 12,
-  fontSize: 12,
-  color: "var(--text-primary)",
-};
-const CHART_AXIS_COLOR = "var(--text-secondary)";
-const CHART_GRID_COLOR = "color-mix(in srgb, var(--text-secondary) 28%, transparent)";
-const CHART_CURSOR = "var(--bg-elevated)";
 const HIDDEN = "••••••";
 
 const MONTH_NAMES = [
@@ -229,276 +212,188 @@ export function ReportsContent() {
     );
   }
 
+  const tooltipFormat = (v: number) => (showBalances ? formatMoney(v, baseCurrency) : HIDDEN);
+  const picker =
+    view === "month" ? (
+      <Select aria-label="Month" value={selectedMonth} onChange={(e) => setSelectedMonth(e.target.value)} className="h-9 w-auto min-w-[7.5rem] text-footnote">
+        {months.map((mo) => {
+          const [yr, mm] = mo.split("-");
+          return (
+            <option key={mo} value={mo}>
+              {MONTH_NAMES[parseInt(mm, 10) - 1]} {yr}
+            </option>
+          );
+        })}
+      </Select>
+    ) : view === "year" ? (
+      <Select aria-label="Year" value={selectedYear} onChange={(e) => setSelectedYear(e.target.value)} className="h-9 w-auto min-w-[5.5rem] text-footnote">
+        {years.map((y) => (
+          <option key={y} value={y}>
+            {y}
+          </option>
+        ))}
+      </Select>
+    ) : null;
+
   return (
     <>
       <div data-tour="reports-header">
-      <PageHeader
-        title="Reports"
-        description="How income, spending and savings changed. Tap a category to see its expenses."
-        action={
-          <div className="flex items-center gap-2">
-            {/* View toggle */}
-            <div className="flex rounded-xl border border-border-subtle bg-bg-elevated p-0.5">
-              {(["month", "year", "all"] as View[]).map((v) => (
-                <button
-                  key={v}
-                  onClick={() => setView(v)}
-                  className={`rounded-lg px-3 py-1.5 text-xs font-medium transition ${
-                    view === v
-                      ? "bg-accent-fill text-white"
-                      : "text-text-secondary hover:text-text-primary"
-                  }`}
-                >
-                  {v === "month" ? "Monthly" : v === "year" ? "Yearly" : "All time"}
-                </button>
-              ))}
+        <PageHeader
+          title="Reports"
+          description="How income, spending and savings changed. Tap a category to see its expenses."
+          action={
+            <div className="flex flex-wrap items-center gap-2">
+              <SegmentedControl
+                label="Report period"
+                size="sm"
+                value={view}
+                onChange={setView}
+                options={[
+                  { value: "month", label: "Monthly" },
+                  { value: "year", label: "Yearly" },
+                  { value: "all", label: "All time" },
+                ]}
+              />
+              {picker}
             </div>
-
-            {/* Month picker */}
-            {view === "month" && (
-              <select
-                value={selectedMonth}
-                onChange={(e) => setSelectedMonth(e.target.value)}
-                className="rounded-xl border border-border-subtle bg-bg-elevated px-3 py-2 text-xs text-text-primary outline-none focus:border-accent-purple"
-              >
-                {months.map((m) => {
-                  const [yr, mo] = m.split("-");
-                  return (
-                    <option key={m} value={m}>
-                      {MONTH_NAMES[parseInt(mo, 10) - 1]} {yr}
-                    </option>
-                  );
-                })}
-              </select>
-            )}
-
-            {/* Year picker */}
-            {view === "year" && (
-              <select
-                value={selectedYear}
-                onChange={(e) => setSelectedYear(e.target.value)}
-                className="rounded-xl border border-border-subtle bg-bg-elevated px-3 py-2 text-xs text-text-primary outline-none focus:border-accent-purple"
-              >
-                {years.map((y) => (
-                  <option key={y} value={y}>
-                    {y}
-                  </option>
-                ))}
-              </select>
-            )}
-          </div>
-        }
-      />
-      </div>
-
-      {/* Summary cards */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <StatCard
-          title={`Income (${periodLabel})`}
-          value={m(totalIncome)}
-          icon={<DollarSign className="h-5 w-5" />}
-        />
-        <StatCard
-          title={`Expenses (${periodLabel})`}
-          value={m(totalExpenses)}
-          icon={<Calendar className="h-5 w-5" />}
-        />
-        <StatCard
-          title="Net savings"
-          value={m(totalSavings)}
-          icon={<PiggyBank className="h-5 w-5" />}
-        />
-        <StatCard
-          title="Savings rate"
-          value={showBalances ? `${avgSavingsRate}%` : HIDDEN_BALANCE}
-          icon={<TrendingUp className="h-5 w-5" />}
+          }
         />
       </div>
 
-      {/* Income vs Expenses chart */}
+      <Stagger className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+        <StatTile label={`Income, ${periodLabel}`} value={<Money value={totalIncome} currency={baseCurrency} />} />
+        <StatTile label={`Spending, ${periodLabel}`} value={<Money value={totalExpenses} currency={baseCurrency} />} />
+        <StatTile
+          label="Net savings"
+          value={<Money value={totalSavings} currency={baseCurrency} />}
+          tone={totalSavings < 0 ? "negative" : undefined}
+        />
+        <StatTile label="Savings rate" value={showBalances ? `${avgSavingsRate}%` : HIDDEN_BALANCE} detail={totalIncome > 0 ? "of income kept" : "No income yet"} />
+      </Stagger>
+
       {chartData.length > 0 && (
-        <div className="mt-6 rounded-2xl border border-border-subtle bg-bg-secondary p-5">
-          <h3 className="mb-4 text-sm font-semibold text-text-primary">
-            Income vs expenses
-          </h3>
-          <ResponsiveContainer width="100%" height={300}>
-            <BarChart data={chartData}>
-              <CartesianGrid
-                strokeDasharray="3 3"
-                stroke={CHART_GRID_COLOR}
-              />
-              <XAxis
-                dataKey="period"
-                tick={{ fontSize: 11, fill: CHART_AXIS_COLOR }}
-              />
+        <Surface className="mt-4 sm:mt-6">
+          <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+            <h2 className="font-display text-headline text-text-primary">Income and spending</h2>
+            <div className="flex items-center gap-4 text-footnote text-text-secondary">
+              <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-positive" aria-hidden />Income</span>
+              <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-text-primary/25" aria-hidden />Spending</span>
+            </div>
+          </div>
+          <ResponsiveContainer width="100%" height={280}>
+            <BarChart data={chartData} barGap={4} barCategoryGap="28%" margin={{ left: 0, right: 0, top: 4, bottom: 0 }}>
+              <CartesianGrid {...chartGrid} />
+              <XAxis dataKey="period" {...chartAxis} />
               <YAxis
-                tick={{ fontSize: 11, fill: CHART_AXIS_COLOR }}
-                tickFormatter={(v) =>
-                  showBalances
-                    ? formatMoneyCompact(Number(v ?? 0), baseCurrency)
-                    : HIDDEN
-                }
+                {...chartAxis}
+                width={76}
+                tickFormatter={(v) => (showBalances ? formatMoneyCompact(Number(v ?? 0), baseCurrency) : HIDDEN)}
               />
-              <Tooltip
-                contentStyle={CHART_TOOLTIP_STYLE}
-                itemStyle={{ color: "var(--text-primary)" }}
-                labelStyle={{ color: "var(--text-secondary)" }}
-                cursor={{ fill: CHART_CURSOR }}
-                formatter={(value) =>
-                  showBalances
-                    ? formatMoney(Number(value ?? 0), baseCurrency)
-                    : HIDDEN
-                }
-              />
-              <Legend wrapperStyle={{ fontSize: 12, color: CHART_AXIS_COLOR }} />
-              <Bar
-                dataKey="income"
-                fill="var(--status-positive)"
-                radius={[4, 4, 0, 0]}
-                name="Income"
-              />
-              <Bar
-                dataKey="expenses"
-                fill="var(--status-negative)"
-                radius={[4, 4, 0, 0]}
-                name="Expenses"
-              />
+              <Tooltip cursor={{ fill: "var(--bg-elevated)", radius: 8 } as never} content={<ChartTooltip format={tooltipFormat} />} />
+              <Bar dataKey="income" name="Income" fill="var(--status-positive)" radius={[6, 6, 6, 6]} maxBarSize={36} />
+              <Bar dataKey="expenses" name="Spending" fill="color-mix(in srgb, var(--text-primary) 25%, transparent)" radius={[6, 6, 6, 6]} maxBarSize={36} />
             </BarChart>
           </ResponsiveContainer>
-        </div>
+        </Surface>
       )}
 
-      {/* Savings rate over time (skip for single-month view) */}
       {chartData.length > 1 && view !== "month" && (
-        <div className="mt-6 rounded-2xl border border-border-subtle bg-bg-secondary p-5">
-          <h3 className="mb-4 text-sm font-semibold text-text-primary">
-            Savings rate over time
-          </h3>
-          <ResponsiveContainer width="100%" height={280}>
-            <LineChart data={chartData}>
-              <CartesianGrid
-                strokeDasharray="3 3"
-                stroke={CHART_GRID_COLOR}
-              />
-              <XAxis
-                dataKey="period"
-                tick={{ fontSize: 11, fill: CHART_AXIS_COLOR }}
-              />
-              <YAxis
-                tick={{ fontSize: 11, fill: CHART_AXIS_COLOR }}
-                tickFormatter={(v) => (showBalances ? `${v}%` : HIDDEN)}
-                domain={[0, 100]}
-              />
-              <Tooltip
-                contentStyle={CHART_TOOLTIP_STYLE}
-                itemStyle={{ color: "var(--text-primary)" }}
-                labelStyle={{ color: "var(--text-secondary)" }}
-                cursor={{ fill: CHART_CURSOR }}
-                formatter={(value) =>
-                  showBalances ? `${Number(value ?? 0)}%` : HIDDEN
-                }
-              />
-              <Line
+        <Surface className="mt-4 sm:mt-6">
+          <h2 className="mb-4 font-display text-headline text-text-primary">Savings rate</h2>
+          <ResponsiveContainer width="100%" height={220}>
+            <AreaChart data={chartData} margin={{ left: 0, right: 8, top: 4, bottom: 0 }}>
+              <defs>
+                <linearGradient id="reports-rate-fill" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="var(--accent)" stopOpacity={0.18} />
+                  <stop offset="100%" stopColor="var(--accent)" stopOpacity={0} />
+                </linearGradient>
+              </defs>
+              <CartesianGrid {...chartGrid} />
+              <XAxis dataKey="period" {...chartAxis} />
+              <YAxis {...chartAxis} width={52} domain={[0, 100]} ticks={[0, 50, 100]} tickFormatter={(v) => (showBalances ? `${v}%` : HIDDEN)} />
+              <Tooltip cursor={chartCursor} content={<ChartTooltip format={(v) => (showBalances ? `${v}%` : HIDDEN)} />} />
+              <Area
                 type="monotone"
                 dataKey="savingsRate"
-                stroke="var(--accent-purple)"
-                strokeWidth={2}
-                dot={{ fill: "var(--accent-purple)", r: 3 }}
                 name="Savings rate"
+                stroke="var(--accent)"
+                strokeWidth={2.25}
+                fill="url(#reports-rate-fill)"
+                dot={false}
+                activeDot={{ r: 4, strokeWidth: 2, stroke: "var(--bg-secondary)", fill: "var(--accent)" }}
+                connectNulls
               />
-            </LineChart>
+            </AreaChart>
           </ResponsiveContainer>
-        </div>
+        </Surface>
       )}
 
-      {/* Top spending categories */}
-      <div className="mt-6 rounded-2xl border border-border-subtle bg-bg-secondary p-5">
-        <h3 className="mb-4 text-sm font-semibold text-text-primary">
-          Top spending categories
-        </h3>
+      <Surface className="mt-4 sm:mt-6" padding="none">
+        <div className="px-5 pt-5 sm:px-6 sm:pt-6">
+          <h2 className="font-display text-headline text-text-primary">Where it went</h2>
+          <p className="mt-0.5 text-footnote text-text-secondary">Top categories, {periodLabel}</p>
+        </div>
         {topCategories.length === 0 ? (
-          <p className="text-sm text-text-secondary">No expenses in this period.</p>
+          <p className="px-5 pb-5 pt-3 text-subhead text-text-secondary sm:px-6">No spending in this period.</p>
         ) : (
-          <div className="space-y-3">
+          <ul className="px-2 pb-2 pt-2 sm:px-3 sm:pb-3">
             {topCategories.map(({ name, amount }) => {
               const maxAmt = topCategories[0]?.amount || 1;
-              const pct = (amount / maxAmt) * 100;
+              const share = totalExpenses > 0 ? Math.round((amount / totalExpenses) * 100) : 0;
               return (
-                <Link
-                  key={name}
-                  href={`${base}/expenses?${new URLSearchParams({ category: name, month: view === "month" ? selectedMonth : "" })}` as never}
-                  className="-mx-2 block rounded-xl px-2 py-1.5 transition hover:bg-bg-elevated"
-                  aria-label={`See ${name} expenses for ${periodLabel}`}
-                >
-                  <div className="flex items-center justify-between text-xs mb-1">
-                    <span className="text-text-primary font-medium">{name}</span>
-                    <span className="text-text-secondary tabular-nums">{m(amount)} ›</span>
-                  </div>
-                  <div className="h-2 overflow-hidden rounded-full bg-bg-elevated">
-                    <div
-                      className="h-full rounded-full bg-accent-purple transition-colors duration-500"
-                      style={{ width: `${pct}%` }}
-                    />
-                  </div>
-                </Link>
+                <li key={name}>
+                  <Link
+                    href={`${base}/expenses?${new URLSearchParams({ category: name, month: view === "month" ? selectedMonth : "" })}` as never}
+                    className="group flex items-center gap-3 rounded-tile px-3 py-2.5 transition-colors duration-pop hover:bg-bg-elevated focus-visible:bg-bg-elevated"
+                    aria-label={`See ${name} expenses for ${periodLabel}`}
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="mb-1.5 flex items-baseline justify-between gap-3">
+                        <span className="truncate text-subhead font-medium text-text-primary">{name}</span>
+                        <span className="shrink-0 text-subhead tabular-nums text-text-primary">
+                          <Money value={amount} currency={baseCurrency} animate={false} />
+                          <span className="ml-2 text-footnote text-text-tertiary">{showBalances ? `${share}%` : ""}</span>
+                        </span>
+                      </div>
+                      <Meter value={amount / maxAmt} label={`${name}, ${share}% of spending`} />
+                    </div>
+                    <ChevronRight className="h-4 w-4 shrink-0 text-text-tertiary transition-transform duration-pop group-hover:translate-x-0.5" aria-hidden />
+                  </Link>
+                </li>
               );
             })}
-          </div>
+          </ul>
         )}
-      </div>
+      </Surface>
 
-      {/* Breakdown table */}
-      <div className="mt-6 overflow-x-auto rounded-2xl border border-border-subtle">
-        <table className="w-full min-w-[500px] text-sm [&_th]:whitespace-nowrap [&_td]:whitespace-nowrap">
-          <thead>
-            <tr className="border-b border-border-subtle bg-bg-secondary">
-              <th className="px-4 py-3 text-left text-xs font-medium text-text-secondary">
-                Period
-              </th>
-              <th className="px-4 py-3 text-right text-xs font-medium text-text-secondary">
-                Income
-              </th>
-              <th className="px-4 py-3 text-right text-xs font-medium text-text-secondary">
-                Expenses
-              </th>
-              <th className="px-4 py-3 text-right text-xs font-medium text-text-secondary">
-                Savings
-              </th>
-              <th className="px-4 py-3 text-right text-xs font-medium text-text-secondary">
-                Rate
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {chartData.map((row) => (
-              <tr
-                key={row.period}
-                className="border-b border-border-subtle last:border-0 hover:bg-bg-elevated/50"
-              >
-                <td className="px-4 py-3 font-medium text-text-primary">
-                  {row.period}
-                </td>
-                <td className="px-4 py-3 text-right text-positive">
-                  {m(row.income)}
-                </td>
-                <td className="px-4 py-3 text-right text-negative">
-                  {m(row.expenses)}
-                </td>
-                <td
-                  className={`px-4 py-3 text-right font-semibold ${
-                    row.savings >= 0 ? "text-positive" : "text-negative"
-                  }`}
-                >
-                  {m(row.savings)}
-                </td>
-                <td className="px-4 py-3 text-right text-text-secondary">
-                  {row.savingsRate === null ? "—" : showBalances ? `${row.savingsRate}%` : HIDDEN_BALANCE}
-                </td>
+      <Surface className="mt-4 overflow-hidden sm:mt-6" padding="none">
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[520px] text-subhead [&_td]:whitespace-nowrap [&_th]:whitespace-nowrap">
+            <thead>
+              <tr className="border-b border-border-subtle">
+                <th scope="col" className="px-5 py-3 text-left text-footnote font-medium text-text-secondary">Period</th>
+                <th scope="col" className="px-4 py-3 text-right text-footnote font-medium text-text-secondary">Income</th>
+                <th scope="col" className="px-4 py-3 text-right text-footnote font-medium text-text-secondary">Spending</th>
+                <th scope="col" className="px-4 py-3 text-right text-footnote font-medium text-text-secondary">Saved</th>
+                <th scope="col" className="px-5 py-3 text-right text-footnote font-medium text-text-secondary">Rate</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+            </thead>
+            <tbody>
+              {chartData.map((row) => (
+                <tr key={row.period} className="border-b border-border-subtle last:border-0">
+                  <td className="px-5 py-3 font-medium text-text-primary">{row.period}</td>
+                  <td className="px-4 py-3 text-right tabular-nums text-text-primary">{m(row.income)}</td>
+                  <td className="px-4 py-3 text-right tabular-nums text-text-secondary">{m(row.expenses)}</td>
+                  <td className={cn("px-4 py-3 text-right font-semibold tabular-nums", row.savings >= 0 ? "text-positive" : "text-negative")}>{m(row.savings)}</td>
+                  <td className="px-5 py-3 text-right tabular-nums text-text-secondary">
+                    {row.savingsRate === null ? "None" : showBalances ? `${row.savingsRate}%` : HIDDEN_BALANCE}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </Surface>
     </>
   );
 }
