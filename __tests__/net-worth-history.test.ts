@@ -148,6 +148,11 @@ describe("buildNetWorthHistory", () => {
     expect(points.map((p) => p.value)).toEqual([1000, 1000, 1000, 1000, 1000]);
   });
 
+  it("reports how far the rebuild misses today's figure", () => {
+    const { gap } = buildNetWorthHistory(base({ current: 1050, accounts: [account("chq", "checking", 1000)] }));
+    expect(gap).toBe(50);
+  });
+
   it("restates the past with a balance correction instead of dropping on its day", () => {
     const { points } = buildNetWorthHistory(base({
       current: 7000,
@@ -171,13 +176,16 @@ describe("buildNetWorthHistory", () => {
 });
 
 describe("isBrokerageTrade", () => {
-  it("tells trades from fees and interest", () => {
-    expect(isBrokerageTrade(tx({ type: "expense", amount: 1, date: "2026-01-01", category: "Investing" }))).toBe(true);
-    expect(isBrokerageTrade(tx({ type: "expense", amount: 1, date: "2026-01-01", merchant: "COMI.CA" }), ["COMI.CA"])).toBe(true);
-    expect(isBrokerageTrade(tx({ type: "income", amount: 1, date: "2026-01-01", notes: "Sold 10 VFV" }))).toBe(true);
-    expect(isBrokerageTrade(tx({ type: "expense", amount: 1, date: "2026-01-01", merchant: "Order fee" }))).toBe(false);
-    expect(isBrokerageTrade(tx({ type: "income", amount: 1, date: "2026-01-01", merchant: "Cash interest" }))).toBe(false);
-    expect(isBrokerageTrade(tx({ type: "transfer", amount: 1, date: "2026-01-01", category: "Investing" }))).toBe(false);
+  it("treats brokerage cash flows as trades unless they read as a cost or income", () => {
+    const t = (o: Partial<Transaction>) => isBrokerageTrade(tx({ type: "expense", amount: 1, date: "2026-01-01", ...o }));
+    expect(t({ category: "Investing" })).toBe(true);
+    expect(t({ merchant: "COMI.CA" })).toBe(true);
+    expect(t({ type: "income", notes: "Sold 10 VFV" })).toBe(true);
+    expect(t({ merchant: null, notes: null })).toBe(true);
+    expect(t({ merchant: "Order fee" })).toBe(false);
+    expect(t({ type: "income", merchant: "Cash interest" })).toBe(false);
+    expect(t({ type: "income", notes: "VFV dividend" })).toBe(false);
+    expect(t({ type: "transfer", category: "Investing" })).toBe(false);
   });
 });
 
@@ -238,7 +246,6 @@ describe("explainChange", () => {
       creditCardCharges: [],
       creditCards: [],
       investingAccountIds: new Set(["inv"]),
-      tradeSymbols: ["ABC"],
     });
     expect(drivers).toEqual([{ label: "Account fee", amount: -25 }]);
   });

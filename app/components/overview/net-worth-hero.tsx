@@ -140,7 +140,6 @@ export function NetWorthHero({
       creditCardCharges: ledger.creditCardCharges,
       creditCards: ledger.creditCards,
       investingAccountIds: new Set(ledger.accounts.filter((a) => a.type === "investing").map((a) => a.id)),
-      tradeSymbols: ledger.holdings.map((h) => h.symbol),
     });
     const items = drivers.slice(0, 2);
     const rest = drivers.slice(2).reduce((s, d) => s + d.amount, 0) + other;
