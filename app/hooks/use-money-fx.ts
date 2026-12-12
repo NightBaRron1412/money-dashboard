@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import type { FxRates } from "@/lib/money/fx";
-import { DEFAULT_FX } from "@/lib/money/fx";
+import { DEFAULT_FX, plausibleFx } from "@/lib/money/fx";
 
 const CACHE_KEY = "money:fx-rates";
 
@@ -13,7 +13,7 @@ function loadCachedRates(): { rates: FxRates; ageMs: number } | null {
     const raw = localStorage.getItem(CACHE_KEY);
     if (raw) {
       const { rates, ts } = JSON.parse(raw);
-      if (rates?.USDCAD > 0 && rates?.USDEGP > 0) return { rates, ageMs: Date.now() - ts };
+      if (plausibleFx(rates)) return { rates, ageMs: Date.now() - ts };
     }
   } catch {}
   return null;
@@ -37,8 +37,8 @@ export function useMoneyFx() {
       const data = await res.json();
       const USDCAD = data?.results?.["USDCAD=X"]?.price;
       const USDEGP = data?.results?.["USDEGP=X"]?.price;
-      if (Number.isFinite(USDCAD) && USDCAD > 0 && Number.isFinite(USDEGP) && USDEGP > 0) {
-        const rates = { USDCAD, USDEGP };
+      const rates = { USDCAD, USDEGP };
+      if (plausibleFx(rates)) {
         setFx(rates);
         saveCachedRates(rates);
       }

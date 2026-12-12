@@ -301,6 +301,11 @@ export function DashboardContent({
     }
   }, [loading, error, settings?.rent_day, settings?.rent_reminder_days, settings?.bill_reminder_days, subscriptions]);
 
+  const netWorthLedger = useMemo(
+    () => ({ accounts, transactions, holdings, dividends, creditCards, creditCardCharges, creditCardPayments, quotes: stockQuotes }),
+    [accounts, transactions, holdings, dividends, creditCards, creditCardCharges, creditCardPayments, stockQuotes]
+  );
+
   const investments = computeInvestmentsBase({
     accounts,
     balances,
@@ -671,7 +676,7 @@ export function DashboardContent({
             pending={pricesPending}
             missingNote={!pricesPending && portfolioPricesMissing ? `Excludes ${investments.missingSymbols.join(", ")} until a price is available.` : undefined}
             snapshots={netWorthSnapshots}
-            transactions={transactions}
+            ledger={netWorthLedger}
             fx={fx}
             today={balanceDate}
             reportsHref={`${appBase}/reports`}

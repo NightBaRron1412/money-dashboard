@@ -9,6 +9,16 @@ export type FxRates = {
 
 export const DEFAULT_FX: FxRates = { USDCAD: 1, USDEGP: 1 };
 
+/** True when both rates are in a believable band, so a failed or garbled lookup is never used. */
+export function plausibleFx(rates: Partial<FxRates> | null | undefined): rates is FxRates {
+  const cad = rates?.USDCAD;
+  const egp = rates?.USDEGP;
+  return (
+    typeof cad === "number" && Number.isFinite(cad) && cad > 0.9 && cad < 2 &&
+    typeof egp === "number" && Number.isFinite(egp) && egp > 5 && egp < 500
+  );
+}
+
 function safeRate(n: number): number {
   return Number.isFinite(n) && n > 0 ? n : 1;
 }

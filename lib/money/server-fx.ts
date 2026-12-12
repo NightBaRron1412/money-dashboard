@@ -1,28 +1,45 @@
 import type { CurrencyCode } from "./database.types";
 import { fetchYahooQuotes, type QuoteResult } from "./yahoo-finance";
+import { plausibleFx } from "./fx";
 
 export type FxRates = { USDCAD: number; USDEGP: number };
 export type { QuoteResult as StockQuote };
 
-let cachedFx: { rates: FxRates; expiresAt: number } | null = null;
+let cachedFx: { rates: FxRates; fetchedAt: number } | null = null;
 let cachedStocks: { quotes: Record<string, QuoteResult>; expiresAt: number } | null = null;
 
-export async function getServerFxRates(): Promise<FxRates> {
-  if (cachedFx && Date.now() < cachedFx.expiresAt) return cachedFx.rates;
+const FX_FRESH_MS = 30 * 60 * 1000;
+/** A last good rate is still better than none for this long. */
+const FX_STALE_OK_MS = 24 * 60 * 60 * 1000;
 
+/**
+ * Live USD/CAD and USD/EGP, or the last good pair from the past day, or null.
+ * Never a made-up 1:1 rate: that once priced EGP like USD and USD like CAD,
+ * which is what made saved net worth swing by tens of thousands a day.
+ */
+export async function fetchServerFxRates(): Promise<FxRates | null> {
+  if (cachedFx && Date.now() - cachedFx.fetchedAt < FX_FRESH_MS) return cachedFx.rates;
   try {
     const data = await fetchYahooQuotes(["USDCAD=X", "USDEGP=X"]);
-    const rates: FxRates = {
-      USDCAD: data["USDCAD=X"]?.price || 1,
-      USDEGP: data["USDEGP=X"]?.price || 1,
-    };
-    cachedFx = { rates, expiresAt: Date.now() + 30 * 60 * 1000 };
-    return rates;
+    const rates = { USDCAD: data["USDCAD=X"]?.price, USDEGP: data["USDEGP=X"]?.price };
+    if (plausibleFx(rates)) {
+      cachedFx = { rates, fetchedAt: Date.now() };
+      return rates;
+    }
+    console.error("Implausible or missing FX rates from Yahoo:", rates);
   } catch (err) {
     console.error("Failed to fetch FX rates from Yahoo:", err);
   }
+  if (cachedFx && Date.now() - cachedFx.fetchedAt < FX_STALE_OK_MS) return cachedFx.rates;
+  return null;
+}
 
-  return { USDCAD: 1, USDEGP: 1 };
+/**
+ * Rates for text answers (AI routes) that must not fail outright. Prefer
+ * fetchServerFxRates wherever a wrong rate would be saved or shown as fact.
+ */
+export async function getServerFxRates(): Promise<FxRates> {
+  return (await fetchServerFxRates()) ?? { USDCAD: 1, USDEGP: 1 };
 }
 
 export async function getStockQuotes(symbols: string[]): Promise<Record<string, QuoteResult>> {
@@ -35,7 +52,10 @@ export async function getStockQuotes(symbols: string[]): Promise<Record<string, 
 
   try {
     const quotes = await fetchYahooQuotes(symbols);
-    cachedStocks = { quotes, expiresAt: Date.now() + 15 * 60 * 1000 };
+    // Only cache a complete answer; a failed symbol comes back priced at 0.
+    if (Object.values(quotes).every((q) => q.price > 0)) {
+      cachedStocks = { quotes, expiresAt: Date.now() + 15 * 60 * 1000 };
+    }
     return quotes;
   } catch (err) {
     console.error("Failed to fetch stock quotes from Yahoo:", err);
