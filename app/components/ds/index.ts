@@ -14,3 +14,4 @@ export { Dialog, Sheet, AdaptiveDialog, Menu, type MenuItem } from "./overlays";
 export { Toaster } from "./toaster";
 export { TrendChart, ChartTooltip, chartColor, chartAxis, chartGrid, chartCursor, type TrendPoint } from "./charts";
 export { Stagger } from "./reveal";
+export { ProgressRing, Meter } from "./progress";

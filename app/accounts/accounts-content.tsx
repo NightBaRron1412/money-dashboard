@@ -32,6 +32,7 @@ import {
   ArrowUp,
   ArrowDown,
   BookOpen,
+  RefreshCw,
 } from "lucide-react";
 import {
   createAccount,
@@ -63,6 +64,8 @@ import { BalanceDetailsDialog } from "./balance-details-dialog";
 import { buildLedger } from "@/lib/money/ledger";
 import { AmountField, DateField } from "../components/form-fields";
 import { CARD_COLORS, cardColorClasses } from "../components/card-colors";
+import { Badge, Button, IconButton } from "../components/ds";
+import { cn } from "@/lib/utils";
 
 export function AccountsContent() {
   const pathname = usePathname();
@@ -536,7 +539,7 @@ export function AccountsContent() {
       ) : (
         <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
           <SortableContext items={orderedAccounts.map((a) => a.id)} strategy={rectSortingStrategy}>
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {orderedAccounts.map((acct) => {
             const bal = balances[acct.id] || 0;
             const cash = investmentCashByAccount.get(acct.id);
@@ -558,57 +561,46 @@ export function AccountsContent() {
                 {({ Handle }) => (
               <div
                 id={`account-card-${acct.id}`}
-                className={`rounded-2xl border bg-bg-secondary p-5 transition-colors hover:border-accent-blue/30 ${ledgerAccountId === acct.id ? "border-accent-blue ring-1 ring-accent-blue" : "border-border-subtle"} ${acct.archived ? "opacity-60" : ""}`}
+                className={cn(
+                  "flex h-full flex-col rounded-card bg-bg-secondary p-5 shadow-e1 transition-shadow duration-pop ease-out sm:p-6",
+                  ledgerAccountId === acct.id && "ring-2 ring-accent",
+                  acct.archived && "opacity-60"
+                )}
               >
-                <div className="flex items-start justify-between">
-                  <div className="flex items-center gap-3">
-                    <div className={`flex h-10 w-10 items-center justify-center rounded-xl ${colorClasses.icon}`}>
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex min-w-0 flex-1 items-center gap-3">
+                    <div className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-tile ${colorClasses.icon}`}>
                       {acct.type === "investing" ? (
                         <TrendingUp className="h-5 w-5" />
                       ) : (
                         <Wallet className="h-5 w-5" />
                       )}
                     </div>
-                    <div>
-                      <h3 className="text-sm font-semibold text-text-primary">
-                        {acct.name}
-                        {acct.archived && (
-                          <span className="ml-2 rounded bg-bg-elevated px-1.5 py-0.5 text-[10px] font-medium text-text-secondary">Archived</span>
-                        )}
+                    <div className="min-w-0">
+                      <h3 className="flex items-center gap-2 text-headline text-text-primary">
+                        <span className="truncate">{acct.name}</span>
+                        {acct.archived && <Badge>Archived</Badge>}
                       </h3>
-                      <p className="text-xs text-text-secondary capitalize">
-                        {acct.type} • {acct.currency}
+                      <p className="text-footnote text-text-secondary">
+                        {acct.type === "investing" ? "Investing" : "Checking"} · {acct.currency}
                       </p>
                     </div>
                   </div>
-                  <div className="flex items-center gap-1">
+                  <div className="-mr-2 -mt-2 flex shrink-0 items-center">
                     <Handle />
-                    <button
-                      onClick={() => openEdit(acct)}
-                      className="rounded-lg p-1 text-text-secondary hover:bg-accent-blue/10 hover:text-accent-blue"
-                     aria-label="Edit" title="Edit">
-                      <Pencil className="h-4 w-4" />
-                    </button>
-                    <button
-                      onClick={() => handleDelete(acct.id, acct.name)}
-                      className="rounded-lg p-1 text-text-secondary hover:bg-negative/10 hover:text-negative"
-                     aria-label="Delete" title="Delete">
-                      <Trash2 className="h-4 w-4" />
-                    </button>
+                    <IconButton size="sm" label={`Edit ${acct.name}`} onClick={() => openEdit(acct)}>
+                      <Pencil />
+                    </IconButton>
+                    <IconButton size="sm" label={`Delete ${acct.name}`} onClick={() => handleDelete(acct.id, acct.name)} className="hover:text-negative">
+                      <Trash2 />
+                    </IconButton>
                   </div>
                 </div>
-                <div className="mt-4">
-                  <button
-                    type="button"
-                    onClick={() => setBalanceAccount(acct)}
-                    className="float-right -mt-1 min-h-9 rounded-lg px-2 text-xs font-medium text-accent-blue hover:bg-accent-blue/10"
-                    aria-label={`Update balances for ${acct.name}`}>
-                    Update balances
-                  </button>
+                <div className="mt-5 flex flex-1 flex-col">
                   {cash ? (
                     <>
-                      <p className="text-xs text-text-secondary">Uninvested cash</p>
-                      <p className="text-lg font-semibold text-text-primary">
+                      <p className="text-footnote text-text-secondary">Uninvested cash</p>
+                      <p className="mt-0.5 font-display text-title-2 font-semibold tracking-tight text-text-primary">
                         {cash.length
                           ? showBalances ? cash.map(([currency, amount]) => (
                             formatMoney(amount, currency as CurrencyCode)
@@ -616,27 +608,27 @@ export function AccountsContent() {
                           : "Not tracked"}
                       </p>
                       {contributions && (
-                        <p className="mt-1 text-xs text-text-secondary">
+                        <p className="mt-1 text-footnote text-text-secondary">
                           Contributions as of {contributions.date}{" "}
                           <span className="font-semibold text-text-primary">
                             {showBalances ? formatMoney(contributions.amount, contributions.currency) : HIDDEN_BALANCE}
                           </span>
                         </p>
                       )}
-                      <Link href={stocksHref} className="mt-1 inline-block text-xs text-accent-blue">
-                        View market value in Stocks
+                      <Link href={stocksHref} className="mt-1 inline-block text-footnote font-medium text-accent hover:underline">
+                        View market value in Investments
                       </Link>
                     </>
                   ) : (
                     <>
-                      <p className="text-xs text-text-secondary">
+                      <p className="text-footnote text-text-secondary">
                         {currentAvailable !== null ? "Available balance" : "Posted balance"}
                       </p>
-                      <p className="text-2xl font-semibold text-text-primary">
+                      <p className="mt-0.5 font-display text-title-1 font-semibold tracking-tight text-text-primary">
                         {showBalances ? formatMoney(currentAvailable ?? bal, acct.currency) : HIDDEN_BALANCE}
                       </p>
                       {available && (
-                        <p className="mt-1 text-xs text-text-secondary">
+                        <p className="mt-1 text-footnote text-text-secondary">
                           {currentAvailable !== null ? "Posted balance" : `Available as of ${available.date}`}{" "}
                           {showBalances ? formatMoney(currentAvailable !== null ? bal : available.amount, acct.currency) : HIDDEN_BALANCE}
                         </p>
@@ -653,39 +645,41 @@ export function AccountsContent() {
                       }, 0);
                     const afterCC = bal - pendingCC;
                     return showBalances && pendingCC > 0 ? (
-                      <div className="mt-1.5 flex items-center justify-between rounded-lg bg-caution/5 px-2 py-1">
-                        <span className="text-[10px] text-text-secondary">After CC payments</span>
-                        <span className="text-xs font-semibold text-caution">
+                      <div className="mt-3 flex items-center justify-between rounded-tile bg-bg-elevated px-3.5 py-2.5 text-footnote">
+                        <span className="text-text-secondary">After card payments</span>
+                        <span className="font-semibold tabular-nums text-text-primary">
                           {formatMoney(afterCC, acct.currency)}
                         </span>
                       </div>
                     ) : null;
                   })()}
-                  <div className="mt-1 flex items-center justify-between">
-                    <p className="text-xs text-text-secondary">
+                  <div className="mt-auto flex items-center justify-between pt-3 text-footnote text-text-tertiary">
+                    <p>
                       {txCount} transaction{txCount !== 1 ? "s" : ""}
                     </p>
                     {acct.type === "checking" && (acct.starting_balance ?? 0) > 0 && (
-                      <p className="text-xs text-text-secondary">
+                      <p>
                         Starting: {showBalances ? formatMoney(acct.starting_balance ?? 0, acct.currency) : HIDDEN_BALANCE}
                       </p>
                     )}
                   </div>
-                  <div className="mt-2 flex gap-2">
-                    <button
+                  <div className="mt-4 flex gap-2">
+                    <Button
+                      size="sm"
+                      variant={ledgerAccountId === acct.id ? "primary" : "secondary"}
+                      className="flex-1"
                       onClick={() => loadLedger(acct.id)}
                       aria-pressed={ledgerAccountId === acct.id}
                       aria-controls="account-ledger"
-                      className={`flex flex-1 items-center justify-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs transition-colors ${ledgerAccountId === acct.id ? "border-transparent bg-text-primary text-bg-main" : "border-border-subtle text-text-secondary hover:border-accent-blue hover:text-accent-blue"}`}
                     >
-                      <BookOpen className="h-3 w-3" /> {ledgerAccountId === acct.id ? "Viewing ledger ↓" : "Ledger"}
-                    </button>
-                    <button
-                      onClick={() => openCorrection(acct.id)}
-                      className="flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-border-subtle px-3 py-1.5 text-xs text-text-secondary transition hover:border-accent-purple hover:text-accent-purple"
-                    >
-                      <Check className="h-3 w-3" /> Correct
-                    </button>
+                      <BookOpen /> {ledgerAccountId === acct.id ? "Viewing ledger" : "Ledger"}
+                    </Button>
+                    <Button size="sm" variant="secondary" className="flex-1" onClick={() => setBalanceAccount(acct)} aria-label={`Update balances for ${acct.name}`}>
+                      <RefreshCw /> Update
+                    </Button>
+                    <IconButton size="sm" variant="ghost" label={`Correct ${acct.name} balance`} onClick={() => openCorrection(acct.id)}>
+                      <Check />
+                    </IconButton>
                   </div>
                 </div>
               </div>

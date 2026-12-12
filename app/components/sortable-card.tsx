@@ -44,7 +44,7 @@ export function SortableCard({ id, children }: SortableCardProps) {
   );
 
   return (
-    <div ref={setNodeRef} style={style}>
+    <div ref={setNodeRef} style={style} className="min-w-0">
       {children({ listeners, Handle })}
     </div>
   );

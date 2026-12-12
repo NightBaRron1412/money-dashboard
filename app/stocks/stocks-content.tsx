@@ -19,6 +19,7 @@ import {
   todayEST,
   PageSkeleton,
 } from "../components/money-ui";
+import { Button, IconButton, Notice, SegmentedControl, chartColor } from "../components/ds";
 import {
   TrendingUp,
   TrendingDown,
@@ -71,10 +72,7 @@ interface Quote {
   source?: string;
 }
 
-const COLORS = [
-  "#4f6edb", "#6581c3", "#4f8f7e", "#d4875f", "#c45f5f",
-  "#bc7297", "#6879ad", "#478596", "#b66f7f", "#568ba1",
-];
+const COLORS = Array.from({ length: 8 }, (_, i) => chartColor(i));
 const MAX_ALLOCATION_SLICES = 7;
 const OTHER_HOLDINGS_COLOR = "var(--text-secondary)";
 
@@ -641,56 +639,35 @@ export function StocksContent() {
         description="Each brokerage in its own currency; totals in the currency you pick"
         action={
           <div className="flex items-center gap-2">
-            <div className="inline-flex rounded-xl border border-border-subtle overflow-hidden text-xs font-medium">
-              {(["USD", "CAD", "EGP"] as const).map((code) => (
-                <button
-                  key={code}
-                  type="button"
-                  aria-pressed={currency === code}
-                  onClick={() => setCurrency(code)}
-                  className={`px-3 py-2 transition ${
-                    currency === code
-                      ? "bg-accent-fill text-white"
-                      : "bg-bg-secondary text-text-secondary hover:text-text-primary"
-                  }`}
-                >
-                  {code}
-                </button>
-              ))}
-            </div>
-            <button
-              onClick={fetchQuotes}
-              disabled={quotesLoading}
-              className="inline-flex items-center gap-2 rounded-xl border border-border-subtle bg-bg-secondary px-3 py-2 text-sm font-medium text-text-primary transition hover:border-accent-blue/40 disabled:opacity-50"
-              title="Refresh prices"
-            >
-              <RefreshCw
-                className={`h-4 w-4 ${quotesLoading ? "animate-spin" : ""}`}
-              />
-            </button>
-            <button
-              onClick={openAdd}
-              disabled={investingAccounts.length === 0}
-              className="inline-flex items-center gap-2 rounded-xl bg-accent-purple px-4 py-2 text-sm font-medium text-white shadow-glow transition disabled:opacity-50"
-            >
-              <Plus className="h-4 w-4" /> Add holding
-            </button>
+            <SegmentedControl<"USD" | "CAD" | "EGP">
+              label="Total currency"
+              size="sm"
+              value={currency}
+              onChange={setCurrency}
+              options={(["USD", "CAD", "EGP"] as const).map((code) => ({ value: code, label: code }))}
+            />
+            <IconButton label="Refresh prices" variant="secondary" onClick={fetchQuotes} disabled={quotesLoading}>
+              <RefreshCw className={quotesLoading ? "animate-spin" : undefined} />
+            </IconButton>
+            <Button onClick={openAdd} disabled={investingAccounts.length === 0}>
+              <Plus /> Add holding
+            </Button>
           </div>
         }
       />
       </div>
 
       {investingAccounts.length === 0 && (
-        <div className="mb-6 rounded-xl border border-caution/20 bg-caution/5 px-4 py-3 text-xs text-caution">
+        <Notice tone="caution" className="mb-6">
           Create an investing account first in the Accounts page.
-        </div>
+        </Notice>
       )}
 
-      {missingPrices && <p role="status" className="mb-4 rounded-xl border border-border-subtle bg-bg-elevated px-4 py-3 text-sm text-text-secondary">{quotesLoading ? "Loading market prices…" : "Some market prices are unavailable. Portfolio totals will appear when all prices are available."}</p>}
+      {missingPrices && <Notice className="mb-4">{quotesLoading ? "Loading market prices…" : "Some market prices are unavailable. Portfolio totals will appear when all prices are available."}</Notice>}
       {quotesError && (
-        <div className="mb-4 rounded-xl border border-negative/20 bg-negative/5 px-4 py-3 text-xs text-negative">
+        <Notice tone="negative" className="mb-4">
           {quotesError}
-        </div>
+        </Notice>
       )}
 
       <BrokerageSummary
@@ -764,16 +741,16 @@ export function StocksContent() {
           {/* Charts */}
           <div className="mb-6 grid gap-6 lg:grid-cols-2">
             {/* Allocation pie */}
-              <section aria-labelledby="portfolio-allocation-heading" className="min-w-0 rounded-2xl border border-border-subtle bg-bg-secondary p-5">
+              <section aria-labelledby="portfolio-allocation-heading" className="min-w-0 rounded-card bg-bg-secondary p-5 shadow-e1 sm:p-6">
                 <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-                  <h3 id="portfolio-allocation-heading" className="text-sm font-semibold text-text-primary">
+                  <h3 id="portfolio-allocation-heading" className="font-display text-headline text-text-primary">
                     Portfolio allocation
                   </h3>
                   <select
                     aria-label="Portfolio allocation account"
                     value={pieAccountFilter}
                     onChange={(e) => setPieAccountFilter(e.target.value)}
-                    className="rounded-lg border border-border-subtle bg-bg-elevated px-2 py-1 text-xs text-text-primary outline-none focus:border-accent-purple"
+                    className="h-9 rounded-full bg-bg-elevated px-3.5 text-footnote font-medium text-text-primary outline-none focus-visible:ring-4 focus-visible:ring-accent/20"
                   >
                     <option value="">All accounts</option>
                     {investingAccounts.map((a) => (
@@ -866,13 +843,13 @@ export function StocksContent() {
             {perfData.length > 0 && (
               <div className="rounded-2xl border border-border-subtle bg-bg-secondary p-5">
                 <div className="mb-4 flex items-center justify-between gap-2">
-                  <h3 className="text-sm font-semibold text-text-primary">
+                  <h3 className="font-display text-headline text-text-primary">
                     Performance by holding
                   </h3>
                   <select
                     value={perfAccountFilter}
                     onChange={(e) => setPerfAccountFilter(e.target.value)}
-                    className="rounded-lg border border-border-subtle bg-bg-elevated px-2 py-1 text-xs text-text-primary outline-none focus:border-accent-purple"
+                    className="h-9 rounded-full bg-bg-elevated px-3.5 text-footnote font-medium text-text-primary outline-none focus-visible:ring-4 focus-visible:ring-accent/20"
                   >
                     <option value="">All accounts</option>
                     {investingAccounts.map((a) => (
@@ -1132,33 +1109,29 @@ export function StocksContent() {
       {/* Dividends Section */}
       <div className="mt-8">
         <div className="mb-4 flex items-center justify-between">
-          <h2 className="text-lg font-semibold text-text-primary">
-            Dividend tracker
+          <h2 className="font-display text-title-2 text-text-primary">
+            Dividends
           </h2>
-          <button
-            onClick={() => openDividendModal()}
-            disabled={holdings.length === 0}
-            className="inline-flex items-center gap-2 rounded-xl bg-accent-purple/10 border border-accent-purple/20 px-3 py-2 text-sm font-medium text-accent-purple transition hover:bg-accent-purple/20 disabled:opacity-50"
-          >
-            <DollarSign className="h-4 w-4" /> Log dividend
-          </button>
+          <Button variant="secondary" size="sm" onClick={() => openDividendModal()} disabled={holdings.length === 0}>
+            <DollarSign /> Log dividend
+          </Button>
         </div>
 
         {/* Dividend summary cards */}
         <div className="mb-4 grid gap-4 sm:grid-cols-3">
-          <div className="rounded-2xl border border-border-subtle bg-bg-secondary p-4">
+          <div className="rounded-card bg-bg-secondary p-5 shadow-e1">
             <p className="text-xs text-text-secondary">Total dividends</p>
             <p className="mt-1 text-lg font-semibold text-text-primary">
               {m(totalDividends)}
             </p>
           </div>
-          <div className="rounded-2xl border border-border-subtle bg-bg-secondary p-4">
+          <div className="rounded-card bg-bg-secondary p-5 shadow-e1">
             <p className="text-xs text-text-secondary">YTD Dividends</p>
             <p className="mt-1 text-lg font-semibold text-text-primary">
               {m(ytdDividends)}
             </p>
           </div>
-          <div className="rounded-2xl border border-border-subtle bg-bg-secondary p-4">
+          <div className="rounded-card bg-bg-secondary p-5 shadow-e1">
             <p className="text-xs text-text-secondary">Yield on cost</p>
             <p className="mt-1 text-lg font-semibold text-text-primary">
               {!missingPrices && showBalances && totalCostBasis > 0

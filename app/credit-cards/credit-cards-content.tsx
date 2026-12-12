@@ -70,7 +70,9 @@ import {
 } from "@dnd-kit/core";
 import { SortableContext, arrayMove, rectSortingStrategy } from "@dnd-kit/sortable";
 import { SortableCard } from "../components/sortable-card";
-import { CARD_COLORS, cardColorClasses } from "../components/card-colors";
+import { CARD_COLORS, cardColorHex } from "../components/card-colors";
+import { Button, IconButton, Meter, Money, Surface } from "../components/ds";
+import { cn } from "@/lib/utils";
 import { getCreditCardPaymentSource } from "@/lib/money/credit-card-payment-source";
 
 const DEFAULT_CATEGORIES = [
@@ -801,7 +803,7 @@ export function CreditCardsContent() {
       ) : (
         <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
           <SortableContext items={orderedCards.map((c) => c.id)} strategy={rectSortingStrategy}>
-        <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="mt-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {orderedCards.map((card) => {
             const bal = cardBalances[card.id] || 0;
             const linkedAcct = accounts.find(
@@ -810,88 +812,66 @@ export function CreditCardsContent() {
             const utilization =
               card.credit_limit > 0 ? (bal / card.credit_limit) * 100 : 0;
             const isHighUtil = utilization > 75;
-            const colorClasses = cardColorClasses(card.color, {
-              icon: "bg-accent-purple/10 text-accent-purple",
-              bar: "bg-accent-purple",
-            });
+            const faceColor = cardColorHex(card.color) ?? "#3a3a3c";
             return (
               <SortableCard key={card.id} id={card.id}>
                 {({ Handle }) => (
-              <div
-                className={`rounded-2xl border border-border-subtle bg-bg-secondary p-5 transition hover:border-accent-blue/30 ${card.archived ? "opacity-60" : ""}`}
-              >
-                <div className="flex items-start justify-between">
-                  <div className="flex items-center gap-3">
-                    <div className={`flex h-10 w-10 items-center justify-center rounded-xl ${colorClasses.icon}`}>
-                      <CreditCardIcon className="h-5 w-5" />
-                    </div>
-                    <div>
-                      <h3 className="text-sm font-semibold text-text-primary">
+              <Surface padding="sm" className={cn("flex h-full flex-col", card.archived && "opacity-60")}>
+                <div
+                  className="relative flex aspect-[1.75] max-h-[200px] w-full flex-col justify-between overflow-hidden rounded-[16px] p-4 text-white shadow-e2"
+                  style={{
+                    backgroundColor: faceColor,
+                    backgroundImage: `radial-gradient(120% 140% at 100% 0%, rgba(255,255,255,0.28), transparent 55%), linear-gradient(135deg, ${faceColor}, color-mix(in srgb, ${faceColor} 62%, black))`,
+                  }}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <h3 className="truncate text-headline font-semibold">
                         {card.name}
-                        {card.archived && (
-                          <span className="ml-2 rounded bg-bg-elevated px-1.5 py-0.5 text-[10px] font-medium text-text-secondary">Archived</span>
-                        )}
                       </h3>
-                      <p className="text-xs text-text-secondary">
-                        {card.currency}
-                        {linkedAcct
-                          ? ` • Linked: ${linkedAcct.name}`
-                          : " • No linked account"}
+                      <p className="truncate text-caption text-white/75">
+                        {linkedAcct ? `Pays from ${linkedAcct.name}` : "No linked account"}
                       </p>
                     </div>
+                    <div className="-mr-1.5 -mt-1.5 flex shrink-0 items-center text-white/80 [&_button]:text-white/80 [&_button:hover]:bg-white/15 [&_button:hover]:text-white">
+                      <Handle />
+                      <IconButton size="sm" label={`Edit ${card.name}`} onClick={() => openEditCard(card)}>
+                        <Pencil />
+                      </IconButton>
+                      <IconButton size="sm" label={`Delete ${card.name}`} onClick={() => handleDeleteCard(card.id, card.name)}>
+                        <Trash2 />
+                      </IconButton>
+                    </div>
                   </div>
-                  <div className="flex items-center gap-1">
-                    <Handle />
-                    <button
-                      onClick={() => openEditCard(card)}
-                      className="rounded-lg p-1 text-text-secondary hover:bg-accent-blue/10 hover:text-accent-blue"
-                     aria-label={`Edit ${card.name}`} title="Edit">
-                      <Pencil className="h-4 w-4" />
-                    </button>
-                    <button
-                      onClick={() => handleDeleteCard(card.id, card.name)}
-                      className="rounded-lg p-1 text-text-secondary hover:bg-negative/10 hover:text-negative"
-                     aria-label="Delete" title="Delete">
-                      <Trash2 className="h-4 w-4" />
-                    </button>
+                  <div className="flex items-end justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="text-caption font-medium uppercase tracking-[0.08em] text-white/70">Balance</p>
+                      <p className="truncate font-display text-title-1 font-semibold tracking-tight">
+                        <Money value={bal} currency={card.currency} />
+                      </p>
+                    </div>
+                    <div className="flex shrink-0 flex-col items-end gap-1">
+                      {card.archived ? <span className="rounded-full bg-white/20 px-2 py-0.5 text-caption font-medium">Archived</span> : null}
+                      <span className="text-caption font-semibold tracking-[0.08em] text-white/80">{card.currency}</span>
+                    </div>
                   </div>
                 </div>
 
-                <div className="mt-4">
-                  <div className="flex items-baseline justify-between">
-                    <p className="text-2xl font-semibold text-text-primary">
-                      {showBalances
-                        ? formatMoney(bal, card.currency)
-                        : HIDDEN_BALANCE}
-                    </p>
-                    {card.credit_limit > 0 && (
-                      <span className="text-xs text-text-secondary">
-                        / {showBalances ? formatMoney(card.credit_limit, card.currency) : HIDDEN_BALANCE}
-                      </span>
-                    )}
-                  </div>
+                <div className="mt-4 flex-1 px-1">
                   {card.credit_limit > 0 && (
-                    <div className="mt-2">
-                      <div className="h-1.5 w-full rounded-full bg-bg-elevated">
-                        <div
-                          className={`h-1.5 rounded-full transition-colors ${
-                            isHighUtil ? "bg-negative" : colorClasses.bar
-                          }`}
-                          style={{
-                            width: `${Math.min(utilization, 100)}%`,
-                          }}
-                        />
-                      </div>
-                      <div className="mt-1 flex items-center justify-between">
-                        <span className="text-[10px] text-text-secondary">
-                          {utilization.toFixed(0)}% utilized
+                    <div>
+                      <div className="mb-1.5 flex items-center justify-between text-footnote">
+                        <span className="text-text-secondary">
+                          {utilization.toFixed(0)}% of{" "}
+                          {showBalances ? formatMoney(card.credit_limit, card.currency) : HIDDEN_BALANCE} limit
                         </span>
                         {isHighUtil && (
-                          <span className="flex items-center gap-0.5 text-[10px] text-negative">
-                            <AlertTriangle className="h-2.5 w-2.5" /> High
+                          <span className="inline-flex items-center gap-1 font-medium text-negative">
+                            <AlertTriangle className="h-3.5 w-3.5" aria-hidden /> High
                           </span>
                         )}
                       </div>
+                      <Meter value={utilization / 100} tone={isHighUtil ? "negative" : utilization > 30 ? "caution" : "accent"} label={`${utilization.toFixed(0)}% of limit used`} />
                     </div>
                   )}
                   {card.statement_day && card.due_day ? (() => {
@@ -899,7 +879,7 @@ export function CreditCardsContent() {
                     const fmt = (d: string) => new Date(d + "T00:00:00").toLocaleDateString(undefined, { month: "short", day: "numeric" });
                     const overdue = st.remainingDue > 0 && st.dueOn < todayEST();
                     return (
-                      <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-1 rounded-xl bg-bg-elevated px-3 py-2.5 text-[11px]">
+                      <dl className="mt-3 grid grid-cols-[1fr_auto] gap-x-3 gap-y-1.5 rounded-tile bg-bg-elevated px-3.5 py-3 text-footnote">
                         <dt className="text-text-secondary">{st.remainingDue > 0 ? `Due ${fmt(st.dueOn)}` : "Statement paid"}</dt>
                         <dd className={`text-right font-semibold tabular-nums ${overdue ? "money-status-negative" : "text-text-primary"}`}>
                           {st.remainingDue > 0 ? (showBalances ? formatMoney(st.remainingDue, card.currency) : HIDDEN_BALANCE) : "✓"}
@@ -912,45 +892,42 @@ export function CreditCardsContent() {
                       </dl>
                     );
                   })() : (
-                    <button type="button" onClick={() => openEditCard(card)} className="mt-3 text-[11px] font-medium text-accent-blue">
+                    <Button variant="link" size="sm" onClick={() => openEditCard(card)} className="mt-3">
                       Add statement and due dates
-                    </button>
+                    </Button>
                   )}
                 </div>
 
-                <div className="mt-4 flex gap-2">
-                  <button
-                    onClick={() => openPayModal(card.id)}
-                    disabled={bal <= 0}
-                    className="flex-1 rounded-xl bg-positive-fill px-3 py-2 text-xs font-medium text-white transition hover:bg-positive-fill/90 disabled:opacity-40 disabled:cursor-not-allowed"
-                  >
-                    <DollarSign className="mr-1 inline h-3 w-3" />
-                    Pay
-                  </button>
-                  <button
+                <div className="mt-4 flex gap-2 px-1 pb-1">
+                  <Button variant="accent" size="sm" className="flex-1" onClick={() => openPayModal(card.id)} disabled={bal <= 0}>
+                    <DollarSign /> Pay
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    className="flex-1"
                     onClick={() => {
                       setChargeCardId(card.id);
                       setShowAddCharge(true);
                     }}
-                    className="flex-1 rounded-xl bg-accent-fill px-3 py-2 text-xs font-medium text-white transition hover:bg-accent-fill/80"
                   >
-                    <ShoppingCart className="mr-1 inline h-3 w-3" />
-                    Charge
-                  </button>
-                  <button
+                    <ShoppingCart /> Charge
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="text-text-secondary"
                     onClick={() => {
                       setCcCorrectionCardId(card.id);
                       setCcCorrectionAmount(bal.toFixed(2));
                       setCcCorrectionShowInExpenses(false);
                       setShowCCCorrection(true);
                     }}
-                    className="rounded-xl border border-border-subtle px-3 py-2 text-xs font-medium text-text-secondary transition hover:bg-bg-elevated hover:text-text-primary"
                   >
-                    <Scale className="mr-1 inline h-3 w-3" />
-                    Correct
-                  </button>
+                    <Scale /> Correct
+                  </Button>
                 </div>
-              </div>
+              </Surface>
                 )}
               </SortableCard>
             );
