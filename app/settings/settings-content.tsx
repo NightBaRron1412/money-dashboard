@@ -30,6 +30,8 @@ import type {
 import { Plus, Pencil, Trash2, X } from "lucide-react";
 import { useBalanceVisibility } from "../balance-visibility-provider";
 import { BackgroundNotificationSettings } from "../components/background-notification-settings";
+import { Button } from "../components/ds";
+import { AppearanceSection } from "./appearance-section";
 
 const DEFAULT_EXPENSE_CATEGORIES = [
   "Bills",
@@ -199,25 +201,17 @@ export function SettingsContent() {
         title="Settings"
         description="Currency, categories, reminders, budget and notifications"
         action={
-          <button
-            onClick={handleSave}
-            disabled={saving}
-            className="inline-flex items-center gap-2 rounded-xl bg-accent-purple px-4 py-2 text-sm font-medium text-white shadow-glow transition disabled:opacity-60"
-           aria-label="Save" title="Save">
-            {saving ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : saved ? (
-              <Check className="h-4 w-4" />
-            ) : (
-              <Save className="h-4 w-4" />
-            )}
+          <Button onClick={handleSave} loading={saving} variant="primary">
+            {saved ? <Check aria-hidden /> : <Save aria-hidden />}
             {saved ? "Saved" : "Save changes"}
-          </button>
+          </Button>
         }
       />
 
-      <nav aria-label="Settings sections" className="money-settings-nav"><a href="#settings-currency" onClick={() => { const target = document.getElementById("settings-currency"); if (target instanceof HTMLDetailsElement) target.open = true; }}>Currency</a><a href="#settings-personalization" onClick={() => { const target = document.getElementById("settings-personalization"); if (target instanceof HTMLDetailsElement) target.open = true; }}>AI greeting preferences</a><a href="#settings-expense-categories" onClick={() => { const target = document.getElementById("settings-expense-categories"); if (target instanceof HTMLDetailsElement) target.open = true; }}>Expense categories</a><a href="#settings-reminders" onClick={() => { const target = document.getElementById("settings-reminders"); if (target instanceof HTMLDetailsElement) target.open = true; }}>Reminder timing</a><a href="#settings-budget" onClick={() => { const target = document.getElementById("settings-budget"); if (target instanceof HTMLDetailsElement) target.open = true; }}>Budget & paycheck</a></nav>
+      <nav aria-label="Settings sections" className="money-settings-nav"><a href="#settings-appearance" onClick={() => { const target = document.getElementById("settings-appearance"); if (target instanceof HTMLDetailsElement) target.open = true; }}>Appearance</a><a href="#settings-currency" onClick={() => { const target = document.getElementById("settings-currency"); if (target instanceof HTMLDetailsElement) target.open = true; }}>Currency</a><a href="#settings-personalization" onClick={() => { const target = document.getElementById("settings-personalization"); if (target instanceof HTMLDetailsElement) target.open = true; }}>AI greeting preferences</a><a href="#settings-expense-categories" onClick={() => { const target = document.getElementById("settings-expense-categories"); if (target instanceof HTMLDetailsElement) target.open = true; }}>Expense categories</a><a href="#settings-reminders" onClick={() => { const target = document.getElementById("settings-reminders"); if (target instanceof HTMLDetailsElement) target.open = true; }}>Reminder timing</a><a href="#settings-budget" onClick={() => { const target = document.getElementById("settings-budget"); if (target instanceof HTMLDetailsElement) target.open = true; }}>Budget & paycheck</a></nav>
       <div className="space-y-8">
+        <AppearanceSection />
+
         {/* Currency */}
         <details id="settings-currency" className="money-settings-group rounded-2xl border border-border-subtle bg-bg-secondary p-6" open><summary><h2 className="text-base font-semibold text-text-primary">Currency</h2></summary>
           <div className="grid gap-4 sm:grid-cols-2">
@@ -921,7 +915,7 @@ export function SettingsContent() {
           </button>
         </details>
       </div>
-      <div className="mt-6 flex items-center justify-between gap-4 rounded-2xl border border-border-subtle bg-bg-secondary p-4"><p className="text-xs text-text-secondary" aria-live="polite">{saved ? "Your settings are saved." : "Save your changes before leaving Settings."}</p><button onClick={handleSave} disabled={saving} className="shrink-0 rounded-full bg-text-primary px-5 py-3 text-sm font-medium text-bg-main">{saving ? "Saving…" : "Save settings"}</button></div>
+      <div className="mt-6 flex items-center justify-between gap-4 rounded-2xl border border-border-subtle bg-bg-secondary p-4"><p className="text-xs text-text-secondary" aria-live="polite">{saved ? "Your settings are saved." : "Save your changes before leaving Settings."}</p><Button onClick={handleSave} loading={saving} className="shrink-0">{saving ? "Saving…" : "Save settings"}</Button></div>
     </>
   );
 }

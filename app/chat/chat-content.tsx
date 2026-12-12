@@ -2,7 +2,8 @@
 
 import { useState, useRef, useEffect } from "react";
 import { PageHeader } from "../components/money-ui";
-import { Send, Loader2, MessageSquare, Sparkles } from "lucide-react";
+import { ArrowUp, Sparkles } from "lucide-react";
+import { motion } from "motion/react";
 
 interface ChatMessage {
   role: "user" | "assistant";
@@ -14,13 +15,13 @@ const DEMO_MESSAGES: ChatMessage[] = [
   { role: "user", text: "How much did I spend on food this month?", ts: Date.now() - 60000 },
   {
     role: "assistant",
-    text: "You've spent about $134 on Food this month — $92 at Metro for groceries and $42 via Uber Eats on your Visa. That's fairly typical compared to your 3-month average of $120/month in this category.",
+    text: "You've spent about $134 on Food this month: $92 at Metro for groceries and $42 via Uber Eats on your Visa. That's fairly typical compared to your 3-month average of $120/month in this category.",
     ts: Date.now() - 55000,
   },
   { role: "user", text: "Am I on track with my savings goals?", ts: Date.now() - 30000 },
   {
     role: "assistant",
-    text: "Your Emergency Fund is at $9,200 of $20,000 — about 46% there. At your current savings rate (~$1,850/month after expenses), you should hit the target in roughly 6 months, which puts you ahead of your goal date. Your Condo Down Payment ($3,000 of $80,000) will take longer at current rates — roughly 3.5 years. Consider increasing your investing allocation if you want to accelerate it.",
+    text: "Your Emergency Fund is at $9,200 of $20,000, about 46% there. At your current savings rate (~$1,850/month after expenses), you should hit the target in roughly 6 months, which puts you ahead of your goal date. Your Condo Down Payment ($3,000 of $80,000) will take longer at current rates, roughly 3.5 years. Consider increasing your investing allocation if you want to accelerate it.",
     ts: Date.now() - 25000,
   },
 ];
@@ -101,21 +102,19 @@ export function ChatContent({
         description="Ask about your balances, spending, goals or investments. Answers use your live data."
       />
 
-      <div data-tour="chat-panel" className="money-chat-panel flex flex-col rounded-2xl border border-border-subtle bg-bg-secondary">
+      <div data-tour="chat-panel" className="money-chat-panel flex flex-col overflow-hidden rounded-card bg-bg-secondary shadow-e1">
         {/* Messages */}
         <div className="min-h-0 flex-1 overflow-y-auto p-4 space-y-4">
           {messages.length === 0 && (
-            <div className="flex flex-col items-center justify-center h-full text-center">
-              <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-accent-purple/10 mb-4">
-                <Sparkles className="h-8 w-8 text-accent-purple" />
+            <div className="flex h-full flex-col items-center justify-center text-center">
+              <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-[18px] bg-accent/10">
+                <Sparkles className="h-7 w-7 text-accent" aria-hidden />
               </div>
-              <h3 className="text-lg font-semibold text-text-primary mb-2">
-                Ask me anything about your finances
-              </h3>
-              <p className="text-sm text-text-secondary max-w-md mb-6">
-                I can analyze your spending, predict goals, compare months, and more.
+              <h2 className="mb-1.5 font-display text-title-2 text-text-primary">Ask about your money</h2>
+              <p className="mb-6 max-w-md text-subhead text-text-secondary">
+                Spending, savings, goals and investments, answered from your own data.
               </p>
-              <div className="flex flex-wrap justify-center gap-2">
+              <div className="flex max-w-xl flex-wrap justify-center gap-2">
                 {[
                   "How much did I spend this month?",
                   "What's my savings rate trend?",
@@ -124,10 +123,9 @@ export function ChatContent({
                 ].map((q) => (
                   <button
                     key={q}
-                    onClick={() => {
-                      setInput(q);
-                    }}
-                    className="rounded-xl border border-border-subtle bg-bg-elevated px-3 py-2 text-xs text-text-secondary transition hover:border-accent-purple/40 hover:text-text-primary"
+                    type="button"
+                    onClick={() => setInput(q)}
+                    className="rounded-full bg-bg-elevated px-3.5 py-2 text-footnote font-medium text-text-primary transition-[background-color,transform] duration-press ease-out hover:bg-text-primary/[0.09] active:scale-[0.97]"
                   >
                     {q}
                   </button>
@@ -137,32 +135,32 @@ export function ChatContent({
           )}
 
           {messages.map((msg, i) => (
-            <div
+            <motion.div
               key={`${msg.ts}-${i}`}
+              initial={{ opacity: 0, y: 8, scale: 0.98 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              transition={{ type: "spring", duration: 0.35, bounce: 0.15 }}
               className={`flex ${msg.role === "user" ? "justify-end" : "justify-start"}`}
             >
               <div
-                className={`max-w-[80%] rounded-2xl px-4 py-3 text-sm leading-relaxed ${
+                className={`max-w-[85%] px-4 py-2.5 text-body leading-relaxed sm:max-w-[75%] ${
                   msg.role === "user"
-                    ? "bg-accent-fill text-white"
-                    : "bg-bg-elevated text-text-primary border border-border-subtle"
+                    ? "rounded-[20px] rounded-br-[6px] bg-accent-fill text-white"
+                    : "rounded-[20px] rounded-bl-[6px] bg-bg-elevated text-text-primary"
                 }`}
               >
-                {msg.role === "assistant" && (
-                  <div className="mb-1 flex items-center gap-1.5">
-                    <MessageSquare className="h-3 w-3 text-accent-purple" />
-                    <span className="text-[10px] font-medium text-accent-purple">AI</span>
-                  </div>
-                )}
+                {msg.role === "assistant" && <span className="sr-only">Assistant: </span>}
                 <p className="whitespace-pre-line">{msg.text}</p>
               </div>
-            </div>
+            </motion.div>
           ))}
 
           {loading && (
-            <div className="flex justify-start">
-              <div className="rounded-2xl bg-bg-elevated border border-border-subtle px-4 py-3">
-                <Loader2 className="h-4 w-4 animate-spin text-accent-purple" />
+            <div className="flex justify-start" role="status" aria-label="Assistant is typing">
+              <div className="flex items-center gap-1 rounded-[20px] rounded-bl-[6px] bg-bg-elevated px-4 py-3.5">
+                {[0, 1, 2].map((d) => (
+                  <span key={d} className="ds-typing-dot h-2 w-2 rounded-full bg-text-tertiary" style={{ animationDelay: `${d * 160}ms` }} />
+                ))}
               </div>
             </div>
           )}
@@ -171,8 +169,8 @@ export function ChatContent({
         </div>
 
         {/* Input */}
-        <div className="border-t border-border-subtle p-4">
-          <div className="flex items-end gap-2">
+        <div className="border-t border-border-subtle p-3 sm:p-4">
+          <div className="flex items-end gap-2 rounded-[24px] bg-bg-elevated p-1.5 pl-4 transition-shadow focus-within:shadow-[0_0_0_3px_color-mix(in_srgb,var(--accent)_25%,transparent)]">
             <textarea
               aria-label="Message"
               value={input}
@@ -180,16 +178,17 @@ export function ChatContent({
               onKeyDown={handleKeyDown}
               placeholder="Ask about your finances…"
               rows={1}
-              className="flex-1 resize-none rounded-xl border border-border-subtle bg-bg-elevated px-4 py-3 text-sm text-text-primary outline-none focus:border-accent-purple placeholder:text-text-secondary"
+              className="min-h-9 flex-1 resize-none bg-transparent py-2 text-body text-text-primary outline-none placeholder:text-text-tertiary"
               style={{ maxHeight: 120 }}
             />
             <button
+              type="button"
               aria-label="Send message"
               onClick={sendMessage}
               disabled={loading || !input.trim()}
-              className="flex h-[46px] w-[46px] items-center justify-center rounded-xl bg-accent-fill text-white transition hover:bg-accent-fill/80 disabled:opacity-40"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-accent-fill text-white transition-[opacity,transform] duration-press ease-out active:scale-[0.92] disabled:opacity-30"
             >
-              <Send className="h-4 w-4" />
+              <ArrowUp className="h-[18px] w-[18px]" strokeWidth={2.5} />
             </button>
           </div>
         </div>
