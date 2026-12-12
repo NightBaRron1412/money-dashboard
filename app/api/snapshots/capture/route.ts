@@ -6,7 +6,7 @@ import {
 } from "@/lib/supabase-server";
 import { OWNER_ID } from "@/lib/money/constants";
 import { computeAccountBalance } from "@/lib/money/queries";
-import { getServerFxRates, convertToBase, getStockQuotes } from "@/lib/money/server-fx";
+import { fetchServerFxRates, convertToBase, getStockQuotes } from "@/lib/money/server-fx";
 import type { CurrencyCode } from "@/lib/money/database.types";
 import { computeInvestmentsBase, computeNetWorthBase } from "@/lib/money/net-worth";
 
@@ -37,10 +37,16 @@ async function capture(req: Request) {
       supabase.from("money_dividends").select("*").eq("user_id", OWNER_ID),
       supabase.from("money_credit_card_payments").select("*").eq("user_id", OWNER_ID),
       supabase.from("money_settings").select("base_currency").eq("user_id", OWNER_ID).single(),
-      getServerFxRates(),
+      fetchServerFxRates(),
       supabase.from("money_credit_cards").select("*").eq("user_id", OWNER_ID),
       supabase.from("money_credit_card_charges").select("*").eq("user_id", OWNER_ID),
     ]);
+
+    // Without real exchange rates every USD and EGP amount would be wrong;
+    // skip rather than save a bad day. The next cron run or dashboard load retries.
+    if (!fx) {
+      return NextResponse.json({ ok: false, skipped: true, reason: "missing_fx" }, { status: 200 });
+    }
 
     const accounts = accountsRes.data ?? [];
     const allTxs = txsRes.data ?? [];
