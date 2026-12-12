@@ -262,4 +262,25 @@ describe("explainChange", () => {
     });
     expect(drivers).toEqual([{ label: "Account fee", amount: -25 }]);
   });
+
+  it("names the holdings whose price moved", () => {
+    const { drivers, other } = explainChange({
+      from: "2026-11-12",
+      to: "2026-11-13",
+      change: -900,
+      toBase: (a) => a,
+      transactions: [],
+      creditCardCharges: [],
+      creditCards: [],
+      holdings: {
+        days: ["2026-11-11", "2026-11-12", "2026-11-13"],
+        bySymbol: { AMD: [5000, 5200, 4500], VOO: [1000, 1000, 1000.2], MU: [300, 310, 290] },
+      },
+    });
+    expect(drivers).toEqual([
+      { label: "AMD shares", amount: -700, kind: "price" },
+      { label: "MU shares", amount: -20, kind: "price" },
+    ]);
+    expect(other).toBeCloseTo(-180);
+  });
 });

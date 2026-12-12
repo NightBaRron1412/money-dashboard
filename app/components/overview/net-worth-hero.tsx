@@ -121,6 +121,7 @@ export function NetWorthHero({
     return thinned.map((p) => ({ label: p.date, value: p.value }));
   }, [full, range]);
   const anchored = (full?.anchors ?? 0) > 0;
+  const fullDays = React.useMemo(() => (full ? full.points.map((p) => p.date) : []), [full]);
 
   const hasChart = !pending && points.length >= 2;
   const hasHistory = ledger.accounts.length > 0 || snapshots.length > 0;
@@ -140,13 +141,15 @@ export function NetWorthHero({
       creditCardCharges: ledger.creditCardCharges,
       creditCards: ledger.creditCards,
       investingAccountIds: new Set(ledger.accounts.filter((a) => a.type === "investing").map((a) => a.id)),
+      holdings: full ? { days: fullDays, bySymbol: full.bySymbol } : undefined,
     });
     const items = drivers.slice(0, 2);
     const rest = drivers.slice(2).reduce((s, d) => s + d.amount, 0) + other;
     const gap = (Date.parse(`${shown.label}T00:00:00Z`) - Date.parse(`${prev.label}T00:00:00Z`)) / 86_400_000;
     const when = gap <= 1 ? "that day" : `since ${shortDate(prev.label).replace(/, \d{4}$/, "")}`;
-    return { change, items, rest, when };
-  }, [shown, prev, baseCurrency, fx, ledger]);
+    const priced = drivers.some((d) => d.kind === "price");
+    return { change, items, rest, when, priced };
+  }, [shown, prev, baseCurrency, fx, ledger, full, fullDays]);
   const value = shown ? shown.value : netWorth;
   const first = hasChart ? points[0].value : 0;
   const change = hasChart ? value - first : 0;
@@ -195,7 +198,7 @@ export function NetWorthHero({
             ))}
             {Math.abs(why.rest) >= 0.5 ? (
               <span>
-                {why.items.length ? "Prices and other" : "Prices and snapshots"} <Money value={why.rest} currency={baseCurrency} signed animate={false} />
+                {why.priced ? "Other" : why.items.length ? "Prices and other" : "Prices and snapshots"} <Money value={why.rest} currency={baseCurrency} signed animate={false} />
               </span>
             ) : null}
               </p>
