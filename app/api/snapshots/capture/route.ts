@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { allRows } from "@/lib/money/all-rows";
 import {
   getServerSupabase,
   isCronAuthorized,
@@ -32,14 +33,14 @@ async function capture(req: Request) {
 
     const [accountsRes, txsRes, holdingsRes, dividendsRes, paymentsRes, settingsRes, fx, cardsRes, chargesRes] = await Promise.all([
       supabase.from("money_accounts").select("*").eq("user_id", OWNER_ID),
-      supabase.from("money_transactions").select("*").eq("user_id", OWNER_ID),
+      allRows((from, to) => supabase.from("money_transactions").select("*").eq("user_id", OWNER_ID).order("id").range(from, to)),
       supabase.from("money_holdings").select("*").eq("user_id", OWNER_ID),
       supabase.from("money_dividends").select("*").eq("user_id", OWNER_ID),
-      supabase.from("money_credit_card_payments").select("*").eq("user_id", OWNER_ID),
+      allRows((from, to) => supabase.from("money_credit_card_payments").select("*").eq("user_id", OWNER_ID).order("id").range(from, to)),
       supabase.from("money_settings").select("base_currency").eq("user_id", OWNER_ID).single(),
       fetchServerFxRates(),
       supabase.from("money_credit_cards").select("*").eq("user_id", OWNER_ID),
-      supabase.from("money_credit_card_charges").select("*").eq("user_id", OWNER_ID),
+      allRows((from, to) => supabase.from("money_credit_card_charges").select("*").eq("user_id", OWNER_ID).order("id").range(from, to)),
     ]);
 
     // Without real exchange rates every USD and EGP amount would be wrong;

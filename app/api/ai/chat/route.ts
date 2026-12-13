@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { allRows } from "@/lib/money/all-rows";
 import { getServerSupabase, requireAuth } from "@/lib/supabase-server";
 import { OWNER_ID } from "@/lib/money/constants";
 import { isGeminiConfigured, generateText } from "@/lib/money/ai";
@@ -50,12 +51,12 @@ export async function POST(request: NextRequest) {
       supabase.from("money_goals").select("*").eq("user_id", OWNER_ID),
       supabase.from("money_goal_accounts").select("*").eq("user_id", OWNER_ID),
       supabase.from("money_credit_cards").select("*").eq("user_id", OWNER_ID),
-      supabase.from("money_credit_card_charges").select("*").eq("user_id", OWNER_ID),
-      supabase.from("money_credit_card_payments").select("*").eq("user_id", OWNER_ID),
+      allRows((from, to) => supabase.from("money_credit_card_charges").select("*").eq("user_id", OWNER_ID).order("id").range(from, to)),
+      allRows((from, to) => supabase.from("money_credit_card_payments").select("*").eq("user_id", OWNER_ID).order("id").range(from, to)),
       supabase.from("money_dividends").select("*").eq("user_id", OWNER_ID).gte("date", sixMonthCutoff).order("date", { ascending: false }),
       getServerFxRates(),
-      supabase.from("money_transactions").select("*").eq("user_id", OWNER_ID),
-      supabase.from("money_credit_card_payments").select("*").eq("user_id", OWNER_ID),
+      allRows((from, to) => supabase.from("money_transactions").select("*").eq("user_id", OWNER_ID).order("id").range(from, to)),
+      allRows((from, to) => supabase.from("money_credit_card_payments").select("*").eq("user_id", OWNER_ID).order("id").range(from, to)),
     ]);
 
     const txs = txRes.data ?? [];

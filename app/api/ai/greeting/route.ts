@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { allRows } from "@/lib/money/all-rows";
 import { getServerSupabase, requireAuth } from "@/lib/supabase-server";
 import { OWNER_ID } from "@/lib/money/constants";
 import { isGeminiConfigured, generateText } from "@/lib/money/ai";
@@ -29,16 +30,16 @@ export async function GET() {
 
     const [txRes, allTxRes, subRes, settingsRes, accountRes, holdingRes, goalRes, goalAcctRes, allPayRes, ccRes, ccChargeRes, dividendRes, fx] = await Promise.all([
       supabase.from("money_transactions").select("*").eq("user_id", OWNER_ID).gte("date", prevFrom).lte("date", to),
-      supabase.from("money_transactions").select("*").eq("user_id", OWNER_ID),
+      allRows((from, to) => supabase.from("money_transactions").select("*").eq("user_id", OWNER_ID).order("id").range(from, to)),
       supabase.from("money_subscriptions").select("*").eq("user_id", OWNER_ID).eq("is_active", true),
       supabase.from("money_settings").select("base_currency, display_name, greeting_tone, expense_categories, subscription_categories, rent_amount, rent_day, monthly_essentials_budget, paycheck_amount, paycheck_frequency").eq("user_id", OWNER_ID).single(),
       supabase.from("money_accounts").select("*").eq("user_id", OWNER_ID),
       supabase.from("money_holdings").select("*").eq("user_id", OWNER_ID),
       supabase.from("money_goals").select("*").eq("user_id", OWNER_ID),
       supabase.from("money_goal_accounts").select("*").eq("user_id", OWNER_ID),
-      supabase.from("money_credit_card_payments").select("*").eq("user_id", OWNER_ID),
+      allRows((from, to) => supabase.from("money_credit_card_payments").select("*").eq("user_id", OWNER_ID).order("id").range(from, to)),
       supabase.from("money_credit_cards").select("*").eq("user_id", OWNER_ID),
-      supabase.from("money_credit_card_charges").select("*").eq("user_id", OWNER_ID),
+      allRows((from, to) => supabase.from("money_credit_card_charges").select("*").eq("user_id", OWNER_ID).order("id").range(from, to)),
       supabase.from("money_dividends").select("*").eq("user_id", OWNER_ID),
       getServerFxRates(),
     ]);
