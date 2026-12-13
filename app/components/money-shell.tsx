@@ -7,9 +7,8 @@ import { BalanceVisibilityProvider } from "../balance-visibility-provider";
 import { MoneyToolbar } from "./money-toolbar";
 import { MoneySidebar } from "./money-sidebar";
 import { MoneyTabBar } from "./shell/tab-bar";
-import { RouteTransition } from "./shell/route-transition";
 import { VoiceTransaction } from "./voice-transaction";
-import { useMoneyData } from "../hooks/use-money-data";
+import { MoneyDataProvider, useMoneyData } from "../hooks/use-money-data";
 import { cn } from "@/lib/utils";
 import { Loader2 } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -35,7 +34,7 @@ function NotConfigured() {
 }
 
 function VoiceTransactionOverlay({ demoMode }: { demoMode: boolean }) {
-  const { accounts, creditCards, settings, refresh } = useMoneyData({ demoMode });
+  const { accounts, creditCards, settings, refresh } = useMoneyData({ demoMode, scope: "voice" });
   return (
     <VoiceTransaction
       accounts={accounts}
@@ -87,6 +86,7 @@ function AuthGateInner({
   }
 
   return (
+    <MoneyDataProvider>
     <div className="min-h-screen bg-bg-main">
       <a href="#main-content" className="money-skip-link">Skip to content</a>
       <MoneySidebar
@@ -106,10 +106,11 @@ function AuthGateInner({
       >
         <MoneyToolbar routeBase={routeBase} demoMode={demoMode}><VoiceTransactionOverlay demoMode={demoMode} /></MoneyToolbar>
         <div id="main-content" tabIndex={-1} className="money-content mx-auto max-w-[1400px] px-4 pt-3 pb-32 outline-none sm:px-8 lg:px-10 lg:pt-5 xl:px-12 md:pb-12">
-          <RouteTransition>{children}</RouteTransition>
+          {children}
         </div>
       </main>
     </div>
+    </MoneyDataProvider>
   );
 }
 

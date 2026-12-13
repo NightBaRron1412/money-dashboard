@@ -44,7 +44,7 @@ const MONTH_NAMES = [
 type View = "month" | "year" | "all";
 
 export function ReportsContent() {
-  const { transactions, settings, loading } = useMoneyData();
+  const { transactions, settings, loading } = useMoneyData({ scope: "reports" });
   const { fx, ready: fxReady } = useMoneyFx();
   const { showBalances } = useBalanceVisibility();
   const baseCurrency: CurrencyCode = settings?.base_currency ?? "CAD";

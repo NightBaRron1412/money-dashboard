@@ -19,7 +19,7 @@ const REASONS = ["Bank fee", "Interest earned", "Unrecorded cash", "FX or roundi
 export function ReconcileContent() {
   const pathname = usePathname();
   const base = pathname.startsWith("/demo") ? "/demo" : "";
-  const { accounts, transactions, creditCardPayments, balances, loading, refresh } = useMoneyData();
+  const { accounts, transactions, creditCardPayments, balances, loading, refresh } = useMoneyData({ scope: "reconcile" });
   const { showBalances } = useBalanceVisibility();
   const today = todayEST();
 

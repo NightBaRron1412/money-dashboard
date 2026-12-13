@@ -112,7 +112,7 @@ export function CreditCardsContent() {
     balances,
     loading,
     refresh,
-  } = useMoneyData();
+  } = useMoneyData({ scope: "cards" });
   const merchantHistory = useMemo(() => {
     const linkedChargeIds = new Set(transactions.map(t => t.linked_charge_id).filter(Boolean));
     const transactionIds = new Set(transactions.map(t => t.id));

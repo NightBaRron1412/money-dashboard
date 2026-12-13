@@ -93,7 +93,7 @@ const CHART_CURSOR = "var(--bg-elevated)";
 /*  Component                                                         */
 /* ------------------------------------------------------------------ */
 export function StocksContent() {
-  const { accounts, balances, holdings, dividends, loading, refresh } = useMoneyData();
+  const { accounts, balances, holdings, dividends, loading, refresh } = useMoneyData({ scope: "stocks" });
   const { fx, ready: fxReady } = useMoneyFx();
   const { showBalances } = useBalanceVisibility();
 

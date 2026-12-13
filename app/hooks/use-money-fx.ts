@@ -25,6 +25,26 @@ function saveCachedRates(rates: FxRates) {
   } catch {}
 }
 
+let pendingRates: Promise<FxRates | null> | null = null;
+
+function requestRates() {
+  if (!pendingRates) {
+    pendingRates = fetch("/api/stocks?symbols=USDCAD=X,USDEGP=X")
+      .then(response => response.json())
+      .then(data => {
+        const rates = {
+          USDCAD: data?.results?.["USDCAD=X"]?.price,
+          USDEGP: data?.results?.["USDEGP=X"]?.price,
+        };
+        if (!plausibleFx(rates)) return null;
+        saveCachedRates(rates);
+        return rates;
+      })
+      .finally(() => { pendingRates = null; });
+  }
+  return pendingRates;
+}
+
 export function useMoneyFx() {
   const [fx, setFx] = useState<FxRates>(DEFAULT_FX);
   const [ready, setReady] = useState(false);
@@ -33,15 +53,8 @@ export function useMoneyFx() {
   const refresh = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await fetch("/api/stocks?symbols=USDCAD=X,USDEGP=X");
-      const data = await res.json();
-      const USDCAD = data?.results?.["USDCAD=X"]?.price;
-      const USDEGP = data?.results?.["USDEGP=X"]?.price;
-      const rates = { USDCAD, USDEGP };
-      if (plausibleFx(rates)) {
-        setFx(rates);
-        saveCachedRates(rates);
-      }
+      const rates = await requestRates();
+      if (rates) setFx(rates);
     } catch {
       // keep current rates
     } finally {
@@ -60,7 +73,10 @@ export function useMoneyFx() {
       setReady(true);
       first = setTimeout(refresh, FRESH_MS - cached.ageMs);
     } else {
-      if (cached) setFx(cached.rates); // fallback if the live fetch fails
+      if (cached) {
+        setFx(cached.rates);
+        setReady(true);
+      }
       refresh();
     }
     const id = setInterval(refresh, FRESH_MS);

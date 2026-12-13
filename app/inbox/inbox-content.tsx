@@ -75,10 +75,12 @@ function rememberSource(draft: CaptureDraft, value: string) {
 export function InboxContent() {
   const pathname = usePathname();
   const demo = pathname.startsWith("/demo");
-  const data = useMoneyData();
+  const data = useMoneyData({ scope: "inbox" });
   const { loading, refresh } = data;
   const [drafts, setDrafts] = useState<CaptureDraft[] | null>(null);
   const [error, setError] = useState("");
+  const [interactive, setInteractive] = useState(false);
+  useEffect(() => setInteractive(true), []);
   const [paste, setPaste] = useState("");
   const [pasteSource, setPasteSource] = useState<CaptureDraft["source"]>("sms");
   const [capturing, setCapturing] = useState(false);
@@ -120,6 +122,7 @@ export function InboxContent() {
       <form onSubmit={submitPaste} className="money-surface mb-6 p-4 sm:p-5" aria-label="Capture from text">
         <label htmlFor="capture-paste" className="money-label">Paste a bank alert, SMS or receipt</label>
         <textarea
+          disabled={!interactive}
           id="capture-paste"
           value={paste}
           onChange={(e) => setPaste(e.target.value)}

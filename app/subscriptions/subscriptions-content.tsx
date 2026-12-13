@@ -99,7 +99,7 @@ const DEMO_DETECTED_SUBS: DetectedSubscription[] = [
 export function SubscriptionsContent() {
   const pathname = usePathname();
   const isDemoMode = pathname.startsWith("/demo");
-  const { subscriptions, accounts, creditCards, transactions, creditCardCharges, settings, loading, refresh } = useMoneyData();
+  const { subscriptions, accounts, creditCards, transactions, creditCardCharges, settings, loading, refresh } = useMoneyData({ scope: "subscriptions" });
   const { fx, ready: fxReady } = useMoneyFx();
   const { showBalances } = useBalanceVisibility();
   const baseCurrency: CurrencyCode = settings?.base_currency ?? "CAD";
