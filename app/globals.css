@@ -710,7 +710,8 @@ input[type="date"]::-webkit-calendar-picker-indicator {
 /* Shared form controls for new surfaces (inbox, balance details). */
 .money-label { display: block; margin-bottom: 6px; font-size: 12px; font-weight: 500; color: var(--text-secondary); }
 .money-input { display: block; min-height: 44px; border: 1px solid transparent; border-radius: 12px; background: var(--bg-elevated); color: var(--text-primary); padding: 10px 13px; font-size: 15px; outline: none; }
-.money-input:not(.w-auto) { width: 100%; }
+/* Zero specificity, so a width utility on the input (w-28, w-auto) wins. */
+:where(.money-input) { width: 100%; }
 .money-input:focus { border-color: var(--accent); background: var(--bg-secondary); }
 .money-input[inputmode=decimal], .money-content dd { font-variant-numeric: tabular-nums; }
 @media (max-width: 639px) { .money-input { font-size: 16px; } }

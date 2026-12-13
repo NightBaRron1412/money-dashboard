@@ -893,7 +893,8 @@ export function IncomeContent() {
                           }))
                         }
                         placeholder="0"
-                        className="money-input w-28 py-1.5 text-right tabular-nums"
+                        aria-label={`Amount to ${acct.name}`}
+                        className="money-input w-28 shrink-0 py-1.5 text-right tabular-nums"
                       />
                     </div>
                   ))}
