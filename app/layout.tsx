@@ -7,6 +7,7 @@ import { SpeedInsights } from "@vercel/speed-insights/next";
 import { isAnalyticsEnabled, isSpeedInsightsEnabled } from "@/lib/analytics";
 import { Providers } from "./providers";
 import { SwRegister } from "./sw-register";
+import { PullToRefresh } from "./pull-to-refresh";
 
 // Apple devices render the system font (SF Pro). Inter, with its optical size axis,
 // is the fallback everywhere else. The variable sits on <html> so the :root font tokens can read it.
@@ -58,6 +59,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       <body className="antialiased text-sm sm:text-base" suppressHydrationWarning>
         <Providers>{children}</Providers>
         <SwRegister />
+        <PullToRefresh />
         {isAnalyticsEnabled ? <Analytics /> : null}
         {isSpeedInsightsEnabled ? <SpeedInsights /> : null}
       </body>
