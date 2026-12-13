@@ -126,28 +126,44 @@ export async function deleteAccount(id: string) {
 /*  Transactions                                                      */
 /* ================================================================== */
 
-export async function getTransactions(filters?: {
+type TransactionFilters = {
   type?: Transaction["type"];
   accountId?: string;
   from?: string;
   to?: string;
   category?: string;
-}) {
-  const { data } = await allRows<Transaction>((from, to) => {
-    let q = supabase
-      .from("money_transactions")
-      .select("*")
-      .order("date", { ascending: false })
-      .order("created_at", { ascending: false })
-      .order("id");
+};
 
-    if (filters?.type) q = q.eq("type", filters.type);
-    if (filters?.accountId) q = q.eq("account_id", filters.accountId);
-    if (filters?.from) q = q.gte("date", filters.from);
-    if (filters?.to) q = q.lte("date", filters.to);
-    if (filters?.category) q = q.eq("category", filters.category);
-    return q.range(from, to);
-  });
+function transactionQuery(filters?: TransactionFilters) {
+  let q = supabase
+    .from("money_transactions")
+    .select("*")
+    .order("date", { ascending: false })
+    .order("created_at", { ascending: false })
+    .order("id");
+
+  if (filters?.type) q = q.eq("type", filters.type);
+  if (filters?.accountId) q = q.eq("account_id", filters.accountId);
+  if (filters?.from) q = q.gte("date", filters.from);
+  if (filters?.to) q = q.lte("date", filters.to);
+  if (filters?.category) q = q.eq("category", filters.category);
+  return q;
+}
+
+export async function getRecentExpenses() {
+  const { data, error } = await supabase.from("money_transactions")
+    .select("id, merchant, category, date, amount, currency")
+    .eq("type", "expense")
+    .order("date", { ascending: false })
+    .order("created_at", { ascending: false })
+    .order("id")
+    .limit(40);
+  if (error) throw error;
+  return (data ?? []) as Pick<Transaction, "id" | "merchant" | "category" | "date" | "amount" | "currency">[];
+}
+
+export async function getTransactions(filters?: TransactionFilters) {
+  const { data } = await allRows<Transaction>((from, to) => transactionQuery(filters).range(from, to));
   return data;
 }
 

@@ -72,7 +72,7 @@ const normalizeCategories = (raw: string[]) => {
 };
 
 export function SettingsContent() {
-  const { settings, plans, accounts, goals, loading, refresh } = useMoneyData();
+  const { settings, plans, accounts, goals, loading, refresh } = useMoneyData({ scope: "settings" });
   const { showBalances } = useBalanceVisibility();
   const baseCurrency: CurrencyCode = settings?.base_currency ?? "CAD";
   const m = (v: number) => showBalances ? formatMoney(v, baseCurrency) : HIDDEN_BALANCE;

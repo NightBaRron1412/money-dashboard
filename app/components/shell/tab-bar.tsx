@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link, { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
 import { motion } from "motion/react";
 import { useEffect, useState } from "react";
@@ -59,6 +59,11 @@ export function MoneyTabBar({ demoMode = false, routeBase = "" }: { demoMode?: b
   );
 }
 
+function PendingTab() {
+  const { pending } = useLinkStatus();
+  return pending ? <span aria-hidden className="money-tab-pending" /> : null;
+}
+
 function TabCell({
   active,
   label,
@@ -95,7 +100,7 @@ function TabCell({
     </>
   );
   if (href) {
-    return <Link href={href as never} aria-current={active ? "page" : undefined} className={className}>{content}</Link>;
+    return <Link href={href as never} aria-current={active ? "page" : undefined} className={className}>{content}<PendingTab /></Link>;
   }
   return (
     <button type="button" onClick={onClick} aria-label={ariaLabel} aria-haspopup="dialog" aria-expanded={expanded} className={className}>
@@ -180,6 +185,6 @@ function SheetRow({ icon, label, onClick, href, destructive }: { icon: React.Rea
       {!destructive && href ? <ChevronRight className="h-4 w-4 text-text-tertiary" /> : null}
     </>
   );
-  if (href) return <Link href={href as never} onClick={onClick} className={className}>{content}</Link>;
+  if (href) return <Link href={href as never} onClick={onClick} className={className}>{content}<PendingTab /></Link>;
   return <button type="button" onClick={onClick} className={className}>{content}</button>;
 }

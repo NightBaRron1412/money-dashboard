@@ -72,10 +72,12 @@ export function DashboardContent({
   demoMode?: boolean;
   routeBase?: string;
 }) {
-  const { accounts, transactions, goals, goalAccounts, holdings, dividends, subscriptions, creditCards, creditCardCharges, creditCardPayments, balances, settings, netWorthSnapshots, loading, error, refresh } =
+  const { accounts, transactions, goals, goalAccounts, holdings, dividends, subscriptions, creditCards, creditCardCharges, creditCardPayments, balances, settings, loading, error, refresh } =
     useMoneyData({ demoMode });
+  const { netWorthSnapshots, loading: historyPending } = useMoneyData({ demoMode, scope: "history" });
   const { fx, ready: fxReady } = useMoneyFx();
   const { showBalances } = useBalanceVisibility();
+  const [chartsOpen, setChartsOpen] = useState(false);
   const [saving, setSaving] = useState(false);
 
   // AI insights state (start loading so card + skeleton show immediately, not empty)
@@ -642,25 +644,9 @@ export function DashboardContent({
     <>
       <PageHeader
         title="Overview"
-        description="What you can spend, how your money is changing, and what needs you"
+        description={todayLabel}
         action={demoMode ? <TakeTourButton /> : undefined}
       />
-
-      {/* The day and a one-line read on it. The AI note keeps the personal tone. */}
-      <section data-tour="greeting" className="mb-6 max-w-3xl">
-        <div className="flex flex-wrap items-center gap-2">
-          <p className="font-display text-headline text-text-primary">{todayLabel}</p>
-          <Badge tone={statusTone} dot>{statusLabel}</Badge>
-          {isRentDueSoon && <Badge tone="caution">{`Rent ${formatRelativeDay(daysUntilRent)}`}</Badge>}
-        </div>
-        <p className="mt-1.5 text-body text-text-secondary">
-          {aiGreetingLoading ? (
-            <span className="inline-flex items-center gap-2 text-text-tertiary"><Spinner className="h-3.5 w-3.5" /> Thinking…</span>
-          ) : (
-            aiGreeting ?? fallbackToneLine()
-          )}
-        </p>
-      </section>
 
       <Stagger className="grid gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(280px,1fr)]" itemClassName="min-w-0">
         <div data-tour="summary-stats" className="h-full">
@@ -669,6 +655,7 @@ export function DashboardContent({
             baseCurrency={baseCurrency}
             approximate={portfolioPricesMissing}
             pending={pricesPending}
+            historyPending={historyPending}
             missingNote={!pricesPending && portfolioPricesMissing ? `Excludes ${investments.missingSymbols.join(", ")} until a price is available.` : undefined}
             snapshots={netWorthSnapshots}
             ledger={netWorthLedger}
@@ -721,6 +708,21 @@ export function DashboardContent({
           </Surface>
         </div>
       </Stagger>
+
+      {/* The day and a one-line read on it. The AI note keeps the personal tone. */}
+      <section data-tour="greeting" className="money-surface my-4 px-5 py-4">
+        <div className="flex flex-wrap items-center gap-2">
+          <Badge tone={statusTone} dot>{statusLabel}</Badge>
+          {isRentDueSoon && <Badge tone="caution">{`Rent ${formatRelativeDay(daysUntilRent)}`}</Badge>}
+        </div>
+        <p className="mt-1.5 text-body text-text-secondary">
+          {aiGreetingLoading ? (
+            <span className="inline-flex items-center gap-2 text-text-tertiary"><Spinner className="h-3.5 w-3.5" /> Thinking…</span>
+          ) : (
+            aiGreeting ?? fallbackToneLine()
+          )}
+        </p>
+      </section>
 
       <nav aria-label="Needs attention" className="mt-4 flex flex-wrap gap-2">
         {inboxCount > 0 && (
@@ -1131,7 +1133,7 @@ export function DashboardContent({
         </details>
       )}
 
-      <details className="money-disclosure" data-tour="charts">
+      <details className="money-disclosure" data-tour="charts" onToggle={event => setChartsOpen(event.currentTarget.open)}>
         <summary>
           Charts and trends
           <span className="ml-auto text-footnote font-normal text-text-secondary">Your money over time</span>
@@ -1139,7 +1141,7 @@ export function DashboardContent({
         <div className="mb-4 flex justify-end">
           <Link href={`${appBase}/reports` as any} className="text-subhead font-medium text-accent hover:underline">Open reports</Link>
         </div>
-        <div className="grid gap-6 lg:grid-cols-2">
+        {chartsOpen && <div className="grid gap-6 lg:grid-cols-2">
           <NetWorthChart baseCurrency={baseCurrency} netWorthSnapshots={netWorthSnapshots} />
           <ExpensesByCategoryChart transactions={transactions} baseCurrency={baseCurrency} fx={fx} />
           <IncomeVsExpensesChart transactions={monthlyTransactions} baseCurrency={baseCurrency} fx={fx} />
@@ -1151,7 +1153,7 @@ export function DashboardContent({
             }))}
             baseCurrency={baseCurrency}
           />
-        </div>
+        </div>}
       </details>
     </>
   );

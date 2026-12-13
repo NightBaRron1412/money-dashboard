@@ -49,7 +49,7 @@ import { valueBalances } from "@/lib/money/net-worth";
 
 export function GoalsContent() {
   const { accounts, goals, goalAccounts, plans, balances, holdings, transactions, settings, loading, refresh } =
-    useMoneyData();
+    useMoneyData({ scope: "goals" });
   const { fx, ready: fxReady } = useMoneyFx();
   const { showBalances } = useBalanceVisibility();
   const baseCurrency: CurrencyCode = settings?.base_currency ?? "CAD";

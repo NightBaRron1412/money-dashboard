@@ -32,6 +32,7 @@ const shortDate = (key: string) =>
 
 const axisDate = (key: string, range: Range) =>
   new Date(`${key}T00:00:00Z`).toLocaleDateString("en-US", range === "1Y" ? { month: "short", year: "numeric", timeZone: "UTC" } : { month: "short", day: "numeric", timeZone: "UTC" });
+const EMPTY_HISTORY: Record<string, PriceHistory> = {};
 const FULL_DAYS = RANGE_DAYS["1Y"];
 
 /** Daily closes for the held symbols, a year back; empty until they load or if the provider fails. */
@@ -52,7 +53,7 @@ function usePriceHistory(holdings: Holding[], enabled: boolean) {
       .catch(() => { /* hold prices flat */ });
     return () => { cancelled = true; };
   }, [symbols, enabled]);
-  return history.for === symbols ? history.data : {};
+  return history.for === symbols ? history.data : EMPTY_HISTORY;
 }
 
 export type NetWorthLedger = {
@@ -71,6 +72,7 @@ export function NetWorthHero({
   baseCurrency,
   approximate,
   pending,
+  historyPending,
   missingNote,
   snapshots,
   ledger,
@@ -82,6 +84,7 @@ export function NetWorthHero({
   baseCurrency: CurrencyCode;
   approximate: boolean;
   pending: boolean;
+  historyPending: boolean;
   missingNote?: string;
   snapshots: NetWorthSnapshot[];
   ledger: NetWorthLedger;
@@ -96,7 +99,7 @@ export function NetWorthHero({
 
   // One year of back-calculated daily values; each range is a slice of it.
   const full = React.useMemo(() => {
-    if (pending) return null;
+    if (pending || historyPending) return null;
     const end = today;
     const startMs = Date.parse(`${today}T00:00:00Z`) - FULL_DAYS * 86_400_000;
     return buildNetWorthHistory({
@@ -110,7 +113,7 @@ export function NetWorthHero({
       priceHistory,
       ...ledger,
     });
-  }, [pending, today, netWorth, baseCurrency, fx, snapshots, priceHistory, ledger]);
+  }, [pending, historyPending, today, netWorth, baseCurrency, fx, snapshots, priceHistory, ledger]);
 
   const points = React.useMemo<TrendPoint[]>(() => {
     if (!full) return [];
@@ -161,7 +164,7 @@ export function NetWorthHero({
     : "Net worth";
 
   return (
-    <Surface padding="none" className="flex h-full flex-col overflow-hidden">
+    <Surface padding="none" className="money-worth-surface flex h-full flex-col overflow-hidden">
       <div className="px-5 pt-5 sm:px-7 sm:pt-7">
         <p className="text-subhead font-medium text-text-secondary">Total net worth</p>
         <div className="mt-1.5 font-display text-[clamp(2.5rem,6vw,4rem)] font-semibold leading-[1.05] tracking-[-0.035em] text-text-primary">

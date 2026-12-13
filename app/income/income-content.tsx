@@ -134,7 +134,7 @@ const normalizePlanAllocations = (
 
 export function IncomeContent() {
   const { accounts, transactions, creditCardPayments, plans, settings, loading, refresh } =
-    useMoneyData();
+    useMoneyData({ scope: "income" });
   const { fx, ready: fxReady } = useMoneyFx();
   const { showBalances } = useBalanceVisibility();
   const baseCurrency: CurrencyCode = settings?.base_currency ?? "CAD";

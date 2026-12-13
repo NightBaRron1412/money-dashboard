@@ -11,7 +11,7 @@ import { ExpenseShare } from "../components/expense-share";
 import { GoalOption, OptionGroup, RecurringOption } from "../components/option-rows";
 import { AmountField, DateField, FormFooter } from "../components/form-fields";
 import { MerchantInput } from "../components/merchant-input";
-import { useMoneyData } from "../hooks/use-money-data";
+import { useMoneyData, useWorkspaceScroll, useWorkspaceState } from "../hooks/use-money-data";
 import { useMoneyFx } from "../hooks/use-money-fx";
 import {
   PageHeader,
@@ -75,8 +75,28 @@ const createdAtMs = (value: string) => {
   return Number.isFinite(timestamp) ? timestamp : 0;
 };
 
+function ExpensePreview() {
+  const { recentExpenses } = useMoneyData({ scope: "preview" });
+  const { showBalances } = useBalanceVisibility();
+  if (!recentExpenses.length) return <PageSkeleton />;
+  return (
+    <>
+      <PageHeader title="Expenses" />
+      <p className="mb-3 text-subhead text-text-secondary" role="status">Recent expenses · Loading totals and filters…</p>
+      <ul className="money-surface divide-y divide-border-subtle">
+        {recentExpenses.map(tx => (
+          <li key={tx.id} className="flex min-h-[60px] items-center justify-between gap-4 px-4 py-3">
+            <div><p className="font-medium">{tx.merchant || tx.category || "Expense"}</p><p className="text-footnote text-text-secondary">{tx.date}</p></div>
+            <strong className="tabular-nums">{showBalances ? formatMoney(tx.amount, tx.currency) : HIDDEN_BALANCE}</strong>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
 export function ExpensesContent() {
-  const { accounts, creditCards, creditCardCharges, transactions, settings, goals, loading, refresh } = useMoneyData();
+  const { accounts, creditCards, creditCardCharges, expenseHistory: transactions, settings, goals, loading, error, refresh } = useMoneyData({ scope: "expenses" });
   const merchantHistory = useMemo(() => {
     const linkedChargeIds = new Set(transactions.map(t => t.linked_charge_id).filter(Boolean));
     const transactionIds = new Set(transactions.map(t => t.id));
@@ -102,14 +122,14 @@ export function ExpensesContent() {
     } catch { /* nothing remembered */ }
   }, [showAdd]);
   const [saving, setSaving] = useState(false);
-  const [filterCategory, setFilterCategory] = useState<string>("");
+  const [filterCategory, setFilterCategory] = useWorkspaceState("expenses.filterCategory", "");
   useEffect(() => {
     const category = new URLSearchParams(window.location.search).get("category");
     if (category) setFilterCategory(category);
-  }, []);
+  }, [setFilterCategory]);
   const [filterMonth, setFilterMonth] = useSharedMonth();
-  const [search, setSearch] = useState("");
-  const [filterBankId, setFilterBankId] = useState<string>("");
+  const [search, setSearch] = useWorkspaceState("expenses.search", "");
+  const [filterBankId, setFilterBankId] = useWorkspaceState("expenses.filterBankId", "");
 
   // Inline edit state
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -207,6 +227,9 @@ export function ExpensesContent() {
     }
   }, [categories, category, editCategory]);
 
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [rowLimit, setRowLimit] = useWorkspaceState("expenses.rows", 40);
+  useWorkspaceScroll("expenses.scroll", !loading && fxReady && !error);
   const sortedExpenses = useMemo(() => {
     const sorted = [...expenseTransactions];
     sorted.sort((a, b) => {
@@ -333,7 +356,7 @@ export function ExpensesContent() {
         });
       }
       try { localStorage.setItem("money-last-expense", JSON.stringify({ accountId, category })); } catch { /* not remembered */ }
-      await refresh();
+      void refresh(["transactions", "expenseHistory", "recentExpenses", "creditCardCharges"]);
       setShowAdd(false);
       toast.success("Expense added");
       setSharePercent(100);
@@ -355,7 +378,7 @@ export function ExpensesContent() {
   const handleDelete = async (id: string) => {
     if (!confirm("Delete this expense?")) return;
     await deleteTransaction(id);
-    await refresh();
+    await refresh(["transactions", "expenseHistory", "recentExpenses", "creditCardCharges"]);
   };
 
   const handleDuplicate = async (tx: { date: string; amount: number; currency: CurrencyCode; category: string | null; account_id: string | null; merchant: string | null; is_recurring: boolean; recurrence: RecurrenceFrequency | null; linked_charge_id: string | null; exclude_from_monthly: boolean; personal_share_percent?: number; shared_with?: string | null; goal_id: string | null }) => {
@@ -403,7 +426,7 @@ export function ExpensesContent() {
           goal_id: tx.goal_id,
         });
       }
-      await refresh();
+      await refresh(["transactions", "expenseHistory", "recentExpenses", "creditCardCharges"]);
     } finally {
       setSaving(false);
     }
@@ -512,7 +535,7 @@ export function ExpensesContent() {
         await updateTransaction(id, updates);
       }
 
-      await refresh();
+      await refresh(["transactions", "expenseHistory", "recentExpenses", "creditCardCharges"]);
       setEditingId(null);
     } catch (err: unknown) {
       alert(err instanceof Error ? err.message : "Failed to save changes");
@@ -521,18 +544,14 @@ export function ExpensesContent() {
     }
   };
 
-  if (loading || !fxReady) {
-    return (
-      <PageSkeleton />
-    );
-  }
+  if (error) return <EmptyState title="Expenses could not refresh" description={error} action={<button className="money-primary-action rounded-full px-5 py-2" onClick={() => void refresh()}>Try again</button>} />;
+  if (loading || !fxReady) return <ExpensePreview />;
 
   return (
     <>
       <div data-tour="expenses-header">
       <PageHeader
         title="Expenses"
-        description="Everything you spent from bank accounts and cards, with refunds and shared costs applied"
         action={
           <button
             onClick={() => setShowAdd(true)}
@@ -544,39 +563,22 @@ export function ExpensesContent() {
       />
       </div>
 
-      <div className="mb-5 grid gap-3 sm:grid-cols-2">
+      <div className="money-expense-summary mb-5 grid gap-3 sm:grid-cols-2">
         <StatCard title="Total paid" value={m(totalExpensesBase)} subtitle={`${expenseTransactions.length} transactions`} />
         <div className="money-surface money-stat p-5 sm:p-6"><p className="money-stat-label">Your spending</p><strong data-testid="personal-spending" className="money-stat-value block">{m(expenseTransactions.reduce((sum, tx) => sum + convertCurrency(monthlyAmount(tx), tx.currency, baseCurrency, fx), 0))}</strong><p className="mt-1.5 text-xs leading-snug text-text-secondary">After refunds, shared and excluded amounts</p></div>
       </div>
-      {/* Category breakdown */}
-      {categoryBreakdown.length > 0 && (
-        <details data-tour="category-breakdown" className="money-disclosure !mt-0 !mb-5">
-          <summary>
-            Your spending by category
-          </summary>
-          <div className="flex flex-wrap gap-2">
-            {categoryBreakdown.map(({ name, amount }) => (
-              <div
-                key={name}
-                className="flex items-center gap-2 rounded-xl border border-border-subtle bg-bg-secondary px-3 py-2"
-              >
-                <div
-                  className={`h-2.5 w-2.5 rounded-full ${getCategoryColorTw(name)}`}
-                />
-                <span className="text-xs text-text-secondary">{name}</span>
-                <span className="text-xs font-semibold text-text-primary">
-                  {m(amount)}
-                </span>
-              </div>
-            ))}
-          </div>
-        </details>
-      )}
-
       {/* Filters */}
-      <div className="mb-4 flex flex-wrap items-center gap-3">
-        <input type="search" aria-label="Search expenses" placeholder="Search merchant, category or notes…" value={search} onChange={event => setSearch(event.target.value)} className="money-filter-search" /><select aria-label="Sort transactions" className="rounded-xl border border-border-subtle bg-bg-elevated px-3 py-2 text-xs sm:hidden" value={`${sortKey}:${sortDir}`} onChange={event=>{const [key,dir]=event.target.value.split(":");setSortKey(key as typeof sortKey);setSortDir(dir as "asc"|"desc");}}><option value="date:desc">Newest first</option><option value="date:asc">Oldest first</option><option value="amount:desc">Largest first</option><option value="amount:asc">Smallest first</option></select>
-        <Filter className="h-4 w-4 text-text-secondary" />
+      <div className="mb-4 flex flex-wrap items-center gap-2">
+        <input type="search" aria-label="Search expenses" placeholder="Search expenses…" value={search} onChange={event => setSearch(event.target.value)} className="money-filter-search min-w-0 flex-1" />
+        <button type="button" aria-label="Filters" aria-controls="expense-filters" aria-expanded={filtersOpen}
+          onClick={() => setFiltersOpen(open => !open)}
+          className="inline-flex h-11 items-center gap-2 rounded-xl bg-bg-secondary px-3 font-medium text-text-primary shadow-e1 sm:hidden">
+          <Filter className="h-4 w-4" /> Filters
+          {[filterMonth, filterCategory, filterBankId].filter(Boolean).length || ""}
+        </button>
+        <div id="expense-filters" className={filtersOpen ? "flex w-full flex-wrap gap-2 sm:contents" : "hidden sm:contents"}>
+        <select aria-label="Sort transactions" className="rounded-xl border border-border-subtle bg-bg-elevated px-3 py-2 text-xs sm:hidden" value={`${sortKey}:${sortDir}`} onChange={event=>{const [key,dir]=event.target.value.split(":");setSortKey(key as typeof sortKey);setSortDir(dir as "asc"|"desc");}}><option value="date:desc">Newest first</option><option value="date:asc">Oldest first</option><option value="amount:desc">Largest first</option><option value="amount:asc">Smallest first</option></select>
+
         <select
           aria-label="Filter by account or card"
           value={filterBankId}
@@ -638,6 +640,7 @@ export function ExpensesContent() {
             Clear filters
           </button>
         )}
+        </div>
       </div>
 
       {/* Table */}
@@ -692,7 +695,7 @@ export function ExpensesContent() {
               </tr>
             </thead>
             <tbody>
-              {sortedExpenses.map((tx) => {
+              {sortedExpenses.slice(0, rowLimit).map((tx) => {
                 const acct = accounts.find((a) => a.id === tx.account_id);
                 // Resolve credit card name for CC-linked transactions
                 const linkedCharge = tx.linked_charge_id
@@ -804,7 +807,37 @@ export function ExpensesContent() {
               })}
             </tbody>
           </table>
+          {sortedExpenses.length > rowLimit && (
+            <button type="button" className="money-more-rows" onClick={() => setRowLimit(rowLimit + 40)}>
+              Show more transactions <span>{rowLimit} of {sortedExpenses.length}</span>
+            </button>
+          )}
         </div>
+      )}
+
+      {/* Category breakdown */}
+      {categoryBreakdown.length > 0 && (
+        <details data-tour="category-breakdown" className="money-disclosure !mt-0 !mb-5">
+          <summary>
+            Your spending by category
+          </summary>
+          <div className="flex flex-wrap gap-2">
+            {categoryBreakdown.map(({ name, amount }) => (
+              <div
+                key={name}
+                className="flex items-center gap-2 rounded-xl border border-border-subtle bg-bg-secondary px-3 py-2"
+              >
+                <div
+                  className={`h-2.5 w-2.5 rounded-full ${getCategoryColorTw(name)}`}
+                />
+                <span className="text-xs text-text-secondary">{name}</span>
+                <span className="text-xs font-semibold text-text-primary">
+                  {m(amount)}
+                </span>
+              </div>
+            ))}
+          </div>
+        </details>
       )}
 
       {/* Add Modal */}

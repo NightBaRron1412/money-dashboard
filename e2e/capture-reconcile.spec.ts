@@ -112,12 +112,13 @@ test("Add opens from anywhere with N and lands in the right form", async ({ page
 
 test("a month chosen in Expenses carries to Reports, and a category leads back to its expenses", async ({ page, isMobile }) => {
   await page.goto("/demo/expenses");
+  if (isMobile) await page.getByRole("button", { name: "Filters", exact: true }).click();
   const month = page.getByLabel("Filter by month");
   const value = await month.locator("option").nth(1).getAttribute("value");
   await month.selectOption(value!);
   if (isMobile) await page.getByRole("button", { name: "More navigation" }).click();
   await page.getByRole("link", { name: "Reports" }).filter({ visible: true }).first().click();
-  await expect(page.getByRole("button", { name: "Monthly" })).toBeVisible();
+  await expect(page.getByRole("radio", { name: "Monthly" })).toBeChecked();
   await page.getByRole("link", { name: /^See .* expenses for/ }).first().click();
   await expect(page).toHaveURL(/\/demo\/expenses\?/);
   await expect(page.getByLabel("Filter by month")).toHaveValue(value!);
@@ -150,8 +151,10 @@ test("an Apple Pay tap and the bank SMS for the same purchase end up as one tran
   await expect(page.getByText("Linked to existing record").filter({ visible: true }).first()).toBeVisible();
 });
 
-test("expenses filtered by a card can still be narrowed to a month", async ({ page }) => {
+test("expenses filtered by a card can still be narrowed to a month", async ({ page, isMobile }) => {
   await page.goto("/demo/expenses");
+  const filters = page.getByRole("button", { name: "Filters", exact: true });
+  if (isMobile) await filters.click();
   const account = page.getByLabel("Filter by account or card");
   const card = await account.locator("option", { hasText: "Visa Infinite" }).getAttribute("value");
   await account.selectOption(card!);

@@ -1,5 +1,8 @@
 "use client";
 
+import { usePathname } from "next/navigation";
+import { MoneyShell } from "./components/money-shell";
+import { allNavItems } from "./components/shell/nav";
 import type { ReactNode } from "react";
 import { Toaster } from "./components/ds/toaster";
 import { ThemeProvider } from "next-themes";
@@ -10,9 +13,11 @@ type ProvidersProps = {
 };
 
 export function Providers({ children }: ProvidersProps) {
+  const pathname = usePathname();
+  const workspace = allNavItems.some(item => item.href === pathname);
   return (
     <ThemeProvider attribute="class" defaultTheme="light" enableSystem disableTransitionOnChange>
-      <MotionProvider>{children}</MotionProvider>
+      <MotionProvider>{workspace ? <MoneyShell>{children}</MoneyShell> : children}</MotionProvider>
       <Toaster />
     </ThemeProvider>
   );

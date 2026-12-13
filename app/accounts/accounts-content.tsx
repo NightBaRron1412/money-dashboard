@@ -70,7 +70,7 @@ import { cn } from "@/lib/utils";
 export function AccountsContent() {
   const pathname = usePathname();
   const stocksHref = pathname.startsWith("/demo") ? "/demo/stocks" : "/stocks";
-  const { accounts, transactions, balances, holdings, creditCards, creditCardCharges, creditCardPayments, settings, loading, refresh } = useMoneyData();
+  const { accounts, transactions, balances, holdings, creditCards, creditCardCharges, creditCardPayments, settings, loading, refresh } = useMoneyData({ scope: "accounts" });
   // Mirror server-provided order locally so drag-end can update optimistically.
   useEffect(() => { setOrderedAccounts(accounts); }, [accounts]);
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
