@@ -4,30 +4,23 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import type { Account, AccountBalanceDetails, CurrencyCode } from "@/lib/money/database.types";
 import { updateAccount } from "@/lib/money/queries";
-import { formatMoney, Modal } from "../components/money-ui";
+import { Modal } from "../components/money-ui";
 
 const num = (v: string) => (v.trim() === "" ? null : Number(v));
 
-/**
- * Records what the bank or broker app shows today, without touching the ledger.
- * Available balance is tied to today's posted balance so it expires on its own
- * once new activity posts.
- */
+/** Records what the broker app shows today, without touching the ledger. */
 export function BalanceDetailsDialog({
   account,
-  postedBalance,
   today,
   onClose,
   onSaved,
 }: {
   account: Account | null;
-  postedBalance: number;
   today: string;
   onClose: () => void;
   onSaved: () => Promise<void> | void;
 }) {
   const d = account?.balance_details ?? {};
-  const [available, setAvailable] = useState("");
   const [cashSource, setCashSource] = useState<"" | "ledger" | "holdings">("");
   const [contrib, setContrib] = useState("");
   const [reserved, setReserved] = useState("");
@@ -38,7 +31,6 @@ export function BalanceDetailsDialog({
   useEffect(() => {
     if (!account) return;
     const bd = account.balance_details ?? {};
-    setAvailable(bd.available?.date === today ? String(bd.available.amount) : "");
     setCashSource(bd.investment_cash_source ?? "");
     setContrib(bd.contributions ? String(bd.contributions.amount) : "");
     setReserved(bd.reserved ? String(bd.reserved.amount) : "");
@@ -52,12 +44,12 @@ export function BalanceDetailsDialog({
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
-    const values = [available, contrib, reserved, brokerValue].map(num);
+    const values = [contrib, reserved, brokerValue].map(num);
     if (values.some((v) => v !== null && (!Number.isFinite(v) || v < 0))) {
       setError("Amounts must be zero or more.");
       return;
     }
-    const [a, c, r, b] = values;
+    const [c, r, b] = values;
     const next: AccountBalanceDetails = { ...d };
     if (investing) {
       if (cashSource) next.investment_cash_source = cashSource; else delete next.investment_cash_source;
@@ -66,10 +58,6 @@ export function BalanceDetailsDialog({
       if (r !== null && r > 0) next.reserved = { amount: r, date: today }; else delete next.reserved;
       if (b !== null) next.broker_value = { amount: b, currency: cur, date: d.broker_value?.amount === b ? d.broker_value.date : today };
       else delete next.broker_value;
-    } else if (a !== null) {
-      next.available = { amount: a, posted_balance: Math.round(postedBalance * 100) / 100, date: today };
-    } else {
-      delete next.available;
     }
     setSaving(true);
     setError("");
@@ -91,15 +79,6 @@ export function BalanceDetailsDialog({
         <p className="text-sm text-text-secondary">
           Enter what your {investing ? "broker" : "bank"}{" "}app shows today. This doesn&apos;t change any transaction.
         </p>
-        {!investing && (
-          <div>
-            <label className="money-label" htmlFor="bd-available">Available balance today ({cur})</label>
-            <input id="bd-available" inputMode="decimal" className="money-input tabular-nums" value={available} onChange={(e) => setAvailable(e.target.value)} placeholder={postedBalance.toFixed(2)} />
-            <p className="mt-1 text-xs text-text-secondary">
-              Posted balance in the dashboard: {formatMoney(postedBalance, cur)}. The available figure is shown until new activity changes the posted balance or the day ends.
-            </p>
-          </div>
-        )}
         {investing && (
           <>
             <div>

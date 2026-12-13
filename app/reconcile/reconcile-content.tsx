@@ -8,7 +8,6 @@ import { AlertTriangle, CheckCircle2, Inbox, Loader2, Scale, Trash2 } from "luci
 import type { CaptureDraft, CurrencyCode, Transaction } from "@/lib/money/database.types";
 import { createTransaction, deleteTransaction, getCaptureDrafts } from "@/lib/money/queries";
 import { effectOn, explainDifference } from "@/lib/money/reconcile";
-import { getCurrentAvailableBalance } from "@/lib/money/account-balances";
 import { useMoneyData } from "../hooks/use-money-data";
 import { useBalanceVisibility } from "../balance-visibility-provider";
 import { formatMoney, HIDDEN_BALANCE, PageHeader, todayEST,
@@ -55,7 +54,6 @@ export function ReconcileContent() {
     ? drafts.filter((d) => d.amount !== null && (d.currency === null || d.currency === currency) && d.occurred_on <= statementDate &&
         Math.abs(Math.abs(result.difference) - d.amount) < 0.005)
     : [];
-  const available = acct ? getCurrentAvailableBalance(acct, balances[acct.id] ?? 0, today) : null;
 
   const describe = (t: Transaction) => `${t.date} · ${t.merchant ?? t.notes ?? t.category ?? t.type}`;
 
@@ -131,11 +129,6 @@ export function ReconcileContent() {
             <input id="rec-balance" inputMode="decimal" className="money-input" value={statementBalance} onChange={(e) => setStatementBalance(e.target.value)} placeholder="0.00" />
           </div>
         </div>
-        {acct && available !== null && (
-          <p className="mt-2 text-xs text-text-secondary">
-            Today&apos;s available balance (recorded {acct.balance_details?.available?.date}) is {m(available)}. Use the <em>posted</em> or statement figure here; pending items are what separate the two.
-          </p>
-        )}
       </section>
 
       {!result && (

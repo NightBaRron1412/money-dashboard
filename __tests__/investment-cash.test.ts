@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Account, Holding } from "../lib/money/database.types";
-import { getCurrentAvailableBalance, getInvestmentCash } from "../lib/money/account-balances";
+import { getInvestmentCash } from "../lib/money/account-balances";
 
 const account: Account = {
   id: "broker",
@@ -53,16 +53,4 @@ describe("investment cash", () => {
       balance_details: { investment_cash_source: "holdings" },
     }, 5000, [])).toEqual({ CAD: 0 });
   });
-});
-
-it("uses an available balance snapshot only while its date and posted balance match", () => {
-  const bank: Account = {
-    ...account,
-    type: "checking",
-    currency: "EGP",
-    balance_details: { available: { amount: 2750.00, posted_balance: 3000.00, date: "2026-01-01" } },
-  };
-  expect(getCurrentAvailableBalance(bank, 3000, "2026-01-01")).toBe(2750);
-  expect(getCurrentAvailableBalance(bank, 3001, "2026-01-01")).toBeNull();
-  expect(getCurrentAvailableBalance(bank, 3000, "2026-01-02")).toBeNull();
 });

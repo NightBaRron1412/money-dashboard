@@ -7,6 +7,7 @@ import { getServerFxRates, convertToBase, getStockQuotes } from "@/lib/money/ser
 import { computeGoalProgress } from "@/lib/money/goal-allocation";
 import type { CurrencyCode } from "@/lib/money/database.types";
 import { computeInvestmentsBase, computeNetWorthBase, valueBalances } from "@/lib/money/net-worth";
+import { computeBudgetStatus } from "@/lib/money/budget";
 import { isIncludedInMonthlyTotals, monthlyAmount } from "@/lib/money/transaction-filters";
 
 export const maxDuration = 30;
@@ -83,7 +84,15 @@ export async function GET() {
       .join(", ");
 
     const budget = settings?.monthly_essentials_budget ?? 0;
-    const isOverBudget = budget > 0 && curExpenses > budget;
+    const rentPaid = includedCurTxs
+      .filter((t) => t.type === "expense" && t.category?.toLowerCase() === "rent")
+      .reduce((s, t) => s + toBase(monthlyAmount(t), t.currency), 0);
+    const { budgetExRent, spentExRent, isOverBudget } = computeBudgetStatus({
+      budget,
+      rent: settings?.rent_amount ?? 2100, // same default as the Overview page
+      expenses: curExpenses,
+      rentExpenses: rentPaid,
+    });
 
     // Account balances & net worth
     const balances: Record<string, number> = {};
@@ -165,7 +174,7 @@ This month: Income ${curIncome.toFixed(0)}, Expenses ${curExpenses.toFixed(0)}${
 Last month: Income ${prevIncome.toFixed(0)}, Expenses ${prevExpenses.toFixed(0)}${prevSavingsRate !== null ? `, Savings rate ${prevSavingsRate.toFixed(0)}%` : ""}
 ${savingsRate !== null && prevSavingsRate !== null ? `Savings trend: ${(savingsRate - prevSavingsRate).toFixed(0)}% (${savingsRate > prevSavingsRate ? "improving" : "declining"})` : ""}
 Top spending: ${topCategories || "None yet"}
-Budget: ${budget > 0 ? `${budget}/month, ${isOverBudget ? "OVER by " + (curExpenses - budget).toFixed(0) : (budget - curExpenses).toFixed(0) + " remaining"}` : "Not set"}
+Day-to-day budget (excluding rent): ${budgetExRent > 0 ? `${budgetExRent.toFixed(0)}/month, spent ${spentExRent.toFixed(0)}, ${isOverBudget ? "OVER by " + (spentExRent - budgetExRent).toFixed(0) : (budgetExRent - spentExRent).toFixed(0) + " remaining"}` : "Not set"}
 Rent: ${settings?.rent_amount ?? 0}/month, due in ${daysUntilRent} days
 Bills due soon: ${dueSoonBills.length > 0 ? dueSoonBills.join(", ") : "None"}
 ${closestGoal ? `Closest goal: "${closestGoal.name}" at ${closestGoal.pct.toFixed(0)}% (${closestGoal.current.toFixed(0)}/${closestGoal.target.toFixed(0)})` : ""}
@@ -173,6 +182,7 @@ Exchange rates: USD/CAD ${fx.USDCAD.toFixed(4)}, USD/EGP ${fx.USDEGP.toFixed(2)}
 `.trim();
 
     const systemPrompt = `You are a personal finance dashboard greeting generator. Write a short, personalized greeting message (1-2 sentences max, under 40 words). It should feel like a quick check-in — pick the most interesting data point to mention (net worth milestone, portfolio movement, savings trend, upcoming bills, goal progress, or budget status). Don't repeat "Good morning/afternoon" — the UI already shows that separately. Don't use markdown. Don't start with their name — the UI already shows it.
+If the budget is OVER, the dashboard shows an "Over budget" badge: mention the overspend and don't call the month a success. A high savings rate mid-month before rent is paid is not an achievement.
 
 The user's preferred personality/tone is: "${personality}"
 Adapt your style accordingly. If it says "minimal", be very brief and factual. If "coach", be encouraging and motivational. If "strict", be direct and no-nonsense. If it's a custom description, match that vibe exactly.`;

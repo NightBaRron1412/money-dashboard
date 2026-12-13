@@ -46,7 +46,7 @@ import {
 } from "@/lib/money/queries";
 import type { AccountType, Account, CurrencyCode, TransactionWithBalance } from "@/lib/money/database.types";
 import { convertCurrency } from "@/lib/money/fx";
-import { getCurrentAvailableBalance, getInvestmentCash } from "@/lib/money/account-balances";
+import { getInvestmentCash } from "@/lib/money/account-balances";
 import { format } from "date-fns";
 import { useBalanceVisibility } from "../balance-visibility-provider";
 import { checkAliases, paymentCandidates } from "@/lib/money/account-resolution";
@@ -544,8 +544,6 @@ export function AccountsContent() {
             const bal = balances[acct.id] || 0;
             const cash = investmentCashByAccount.get(acct.id);
             const contributions = acct.balance_details?.contributions;
-            const available = acct.balance_details?.available;
-            const currentAvailable = getCurrentAvailableBalance(acct, bal, balanceDate);
             const txCount = transactions.filter(
               (t) =>
                 t.account_id === acct.id ||
@@ -621,18 +619,10 @@ export function AccountsContent() {
                     </>
                   ) : (
                     <>
-                      <p className="text-footnote text-text-secondary">
-                        {currentAvailable !== null ? "Available balance" : "Posted balance"}
-                      </p>
+                      <p className="text-footnote text-text-secondary">Balance</p>
                       <p className="mt-0.5 font-display text-title-1 font-semibold tracking-tight text-text-primary">
-                        {showBalances ? formatMoney(currentAvailable ?? bal, acct.currency) : HIDDEN_BALANCE}
+                        {showBalances ? formatMoney(bal, acct.currency) : HIDDEN_BALANCE}
                       </p>
-                      {available && (
-                        <p className="mt-1 text-footnote text-text-secondary">
-                          {currentAvailable !== null ? "Posted balance" : `Available as of ${available.date}`}{" "}
-                          {showBalances ? formatMoney(currentAvailable !== null ? bal : available.amount, acct.currency) : HIDDEN_BALANCE}
-                        </p>
-                      )}
                     </>
                   )}
                   {(() => {
@@ -674,9 +664,11 @@ export function AccountsContent() {
                     >
                       <BookOpen /> {ledgerAccountId === acct.id ? "Viewing ledger" : "Ledger"}
                     </Button>
-                    <Button size="sm" variant="secondary" className="flex-1" onClick={() => setBalanceAccount(acct)} aria-label={`Update balances for ${acct.name}`}>
-                      <RefreshCw /> Update
-                    </Button>
+                    {acct.type === "investing" && (
+                      <Button size="sm" variant="secondary" className="flex-1" onClick={() => setBalanceAccount(acct)} aria-label={`Update balances for ${acct.name}`}>
+                        <RefreshCw /> Update
+                      </Button>
+                    )}
                     <IconButton size="sm" variant="ghost" label={`Correct ${acct.name} balance`} onClick={() => openCorrection(acct.id)}>
                       <Check />
                     </IconButton>
@@ -902,7 +894,6 @@ export function AccountsContent() {
 
       <BalanceDetailsDialog
         account={balanceAccount}
-        postedBalance={balanceAccount ? balances[balanceAccount.id] ?? 0 : 0}
         today={balanceDate}
         onClose={() => setBalanceAccount(null)}
         onSaved={refresh}

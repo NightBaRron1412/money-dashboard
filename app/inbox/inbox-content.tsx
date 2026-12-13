@@ -22,7 +22,7 @@ import { validateRefund } from "@/lib/money/refunds";
 import { useMoneyData } from "../hooks/use-money-data";
 import { useAddIntent } from "../hooks/use-add-intent";
 import { useBalanceVisibility } from "../balance-visibility-provider";
-import { EmptyState, formatMoney, HIDDEN_BALANCE, PageHeader, Skeleton, todayEST } from "../components/money-ui";
+import { EmptyState, formatMoney, HIDDEN_BALANCE, PageHeader, Skeleton } from "../components/money-ui";
 import { cn } from "@/lib/utils";
 import { ExpenseShare } from "../components/expense-share";
 import { MonthlyExclusion } from "../components/monthly-exclusion";
@@ -180,7 +180,7 @@ export function InboxContent() {
 }
 
 function DraftCard({ draft, data, onDone }: { draft: CaptureDraft; data: ReturnType<typeof useMoneyData>; onDone: () => Promise<void> }) {
-  const { accounts, creditCards, transactions, creditCardCharges, creditCardPayments, settings, balances, goals } = data;
+  const { accounts, creditCards, transactions, creditCardCharges, creditCardPayments, settings, goals } = data;
   const { showBalances } = useBalanceVisibility();
   const meta = SOURCE_META[draft.source];
   const Icon = meta.icon;
@@ -282,18 +282,6 @@ function DraftCard({ draft, data, onDone }: { draft: CaptureDraft; data: ReturnT
     return `${t.date} · ${label} · ${showBalances ? formatMoney(t.amount, t.currency) : HIDDEN_BALANCE}`;
   };
 
-  // The alert's "available balance" is today's bank figure for that account.
-  // Tie it to the posted ledger balance after this change so it expires on its own.
-  const recordAvailable = async (accountId: string | null | undefined, ledgerDelta: number) => {
-    const acct = accounts.find((a) => a.id === accountId);
-    if (!acct || acct.type !== "checking" || draft.available_balance == null) return;
-    if (draft.occurred_on !== todayEST() || (draft.currency && draft.currency !== acct.currency)) return;
-    const posted = Math.round(((balances[acct.id] ?? 0) + ledgerDelta) * 100) / 100;
-    await updateAccount(acct.id, {
-      balance_details: { ...(acct.balance_details ?? {}), available: { amount: draft.available_balance, posted_balance: posted, date: draft.occurred_on } },
-    });
-  };
-
   const dismiss = async () => {
     setBusy(true);
     try {
@@ -316,16 +304,10 @@ function DraftCard({ draft, data, onDone }: { draft: CaptureDraft; data: ReturnT
     if (kind !== "refund" && selectedMatch) {
       setBusy(true);
       try {
-        const linked = txById.get(selectedMatch.transactionId);
         const newAmount = Math.round(amt * 100) / 100;
         const changes = selectedMatch.amountDiffers && updateAmount && !draft.pending;
         if (changes) {
           await updateTransaction(selectedMatch.transactionId, { amount: newAmount });
-        }
-        if (linked) {
-          const accountId = linked.account_id ?? linked.from_account_id;
-          const sign = linked.type === "income" ? 1 : -1;
-          await recordAvailable(accountId, changes ? sign * (newAmount - linked.amount) : 0);
         }
         await resolveCaptureDraft(draft.id, "linked", selectedMatch.transactionId);
         toast.success(selectedMatch.amountDiffers && updateAmount && !draft.pending ? "Linked and amount updated" : "Linked to existing record");
@@ -391,10 +373,6 @@ function DraftCard({ draft, data, onDone }: { draft: CaptureDraft; data: ReturnT
         if (srcType !== "acct" || !toAccount) throw new Error("Choose the paying account and the card.");
         await createCreditCardPayment({ card_id: toAccount, account_id: srcId, date, amount: value, notes: base.notes });
       }
-      if (srcType === "acct") {
-        const delta = kind === "income" || kind === "refund" ? value : -value;
-        await recordAvailable(srcId, delta);
-      }
       rememberSource(draft, payFrom);
       await resolveCaptureDraft(draft.id, "confirmed", txId);
       if (learn && canLearn && chosen) {
@@ -442,12 +420,6 @@ function DraftCard({ draft, data, onDone }: { draft: CaptureDraft; data: ReturnT
         <blockquote className="mt-3 rounded-xl bg-bg-elevated px-3 py-2 text-xs leading-relaxed text-text-secondary">
           {draft.excerpt}
         </blockquote>
-      )}
-      {draft.available_balance != null && (
-        <p className="mt-2 text-xs text-text-secondary tabular-nums">
-          Alert says available balance {showBalances ? formatMoney(draft.available_balance, (draft.currency ?? effectiveCurrency ?? "EGP") as CurrencyCode) : HIDDEN_BALANCE}
-          {draft.occurred_on === todayEST() ? ". It will be saved on the account when you confirm." : " (not today, so it won't be saved)."}
-        </p>
       )}
       {stillUnclear.length > 0 && (
         <p className="mt-2 text-xs money-status-warning">Check {stillUnclear.join(", ")}: the source was unclear.</p>

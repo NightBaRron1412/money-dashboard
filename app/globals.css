@@ -713,6 +713,8 @@ input[type="date"]::-webkit-calendar-picker-indicator {
 /* Zero specificity, so a width utility on the input (w-28, w-auto) wins. */
 :where(.money-input) { width: 100%; }
 .money-input:focus { border-color: var(--accent); background: var(--bg-secondary); }
+/* Date pickers have a taller native box (worst on iOS); pin them to the other fields' height. */
+.money-input[type="date"] { height: 44px; padding-top: 0; padding-bottom: 0; }
 .money-input[inputmode=decimal], .money-content dd { font-variant-numeric: tabular-nums; }
 @media (max-width: 639px) { .money-input { font-size: 16px; } }
 
