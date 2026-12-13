@@ -24,7 +24,6 @@ export type GreetingTone = string;
 export interface AccountBalanceDetails {
   investment_cash_source?: "ledger" | "holdings";
   contributions?: { amount: number; currency: CurrencyCode; date: string };
-  available?: { amount: number; posted_balance: number; date: string };
   /** Broker cash held for open orders; a subset of the wallet cash, not extra money. */
   reserved?: { amount: number; date: string };
   /** Value shown in the broker's own app, kept to compare with the dashboard feed. */

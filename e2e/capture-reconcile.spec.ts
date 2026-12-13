@@ -16,10 +16,6 @@ test("a bank SMS becomes an expense in a few taps", async ({ page }) => {
   await card.getByRole("button", { name: "Add expense" }).click();
   await expect(page.getByText("Added to your ledger").filter({ visible: true }).first()).toBeVisible();
   await expect(page.getByRole("form", { name: "Draft from SMS" })).toHaveCount(1);
-
-  // The alert's available balance is now the account's dated available balance.
-  await page.getByRole("link", { name: "Accounts" }).filter({ visible: true }).first().click();
-  await expect(page.getByText("EGP 38,749.50").filter({ visible: true }).first()).toBeVisible();
 });
 
 test("a posted screenshot links to its pending entry and corrects the amount without a duplicate", async ({ page }) => {
@@ -96,16 +92,6 @@ test("investments show contributions apart from cash and flag broker cash for op
   const egp = page.getByRole("article", { name: "EGP Brokerage (sample) summary" });
   await expect(egp).toContainText("Held for open orders");
   await expect(egp).toContainText("EGP 7,000.00");
-});
-
-test("balances dialog records an available balance without touching the ledger", async ({ page }) => {
-  await page.goto("/demo/accounts");
-  await page.getByRole("button", { name: "Update balances for Everyday Checking" }).click();
-  const dialog = page.getByRole("dialog", { name: /Update balances/ });
-  await dialog.getByLabel(/Available balance today/).fill("100.00");
-  await dialog.getByRole("button", { name: "Save balances" }).click();
-  await expect(page.getByText("Balances updated").filter({ visible: true }).first()).toBeVisible();
-  await expect(page.getByText("Available balance").filter({ visible: true }).first()).toBeVisible();
 });
 
 test("Add opens from anywhere with N and lands in the right form", async ({ page }) => {

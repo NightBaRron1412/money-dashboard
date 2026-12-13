@@ -151,7 +151,6 @@ export function getDemoMoneyData(): DemoMoneyData {
       color: null,
       archived: false,
       created_at: isoOffset(-120),
-      balance_details: { available: { amount: 40000, posted_balance: 45000, date: dateOffset(0) } },
     },
     {
       id: "demo-acct-egp-broker",

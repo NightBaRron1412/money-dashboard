@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useMemo, useState } from "react";
+import { useId, useMemo, useRef, useState } from "react";
 import { History, CornerDownLeft } from "lucide-react";
 import { suggestMerchants, normalizeMerchant, type MerchantRecord, type MerchantSuggestion } from "@/lib/money/merchant-suggestions";
 
@@ -12,8 +12,11 @@ export function MerchantInput({ value, onChange, records, onSelectCategory, onNe
   const listId = useId();
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
+  // iOS blurs the input before a tapped suggestion's click fires; closing on that blur dropped the selection.
+  const pickingSuggestion = useRef(false);
   const suggestions = useMemo(() => suggestMerchants(records, value), [records, value]);
   const select = (item: MerchantSuggestion) => {
+    pickingSuggestion.current = false;
     onChange(item.name);
     if (item.category) onSelectCategory?.(item.category);
     setOpen(false);
@@ -27,6 +30,8 @@ export function MerchantInput({ value, onChange, records, onSelectCategory, onNe
         onFocus={() => { setOpen(true); setActive(-1); }}
         onChange={event => { onChange(event.target.value); setOpen(true); setActive(-1); }}
         onBlur={() => {
+          // The suggestion's click selects and closes; skip only this one blur so a stale flag can't stick.
+          if (pickingSuggestion.current) { pickingSuggestion.current = false; return; }
           setOpen(false);
           const match = suggestions.find(item => normalizeMerchant(item.name) === normalizeMerchant(value));
           if (match?.category) onSelectCategory?.(match.category);
@@ -54,7 +59,10 @@ export function MerchantInput({ value, onChange, records, onSelectCategory, onNe
           <ul id={listId} role="listbox" aria-label="Merchant suggestions">
             {suggestions.map((item, index) => (
               <li key={item.name} id={`${listId}-${index}`} role="option" aria-selected={active === index}
-                onPointerDown={event => event.preventDefault()} onClick={() => select(item)} onPointerMove={() => setActive(index)}
+                onPointerDown={event => { event.preventDefault(); pickingSuggestion.current = true; }}
+                onPointerCancel={() => { pickingSuggestion.current = false; }}
+                onMouseDown={event => event.preventDefault()}
+                onClick={() => select(item)} onPointerMove={() => setActive(index)}
                 className={`flex min-h-12 cursor-pointer items-center gap-3 rounded-xl px-3 py-2 ${active === index ? "bg-bg-elevated" : "hover:bg-bg-elevated"}`}>
                 <History className="h-4 w-4 shrink-0 text-text-secondary" />
                 <span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium text-text-primary">{item.name}</span><span className="block text-xs text-text-secondary">{item.category || "Previous merchant"} · {item.count === 1 ? "Used once" : `Used ${item.count} times`}</span></span>

@@ -2,14 +2,6 @@ import type { Account, CurrencyCode, Holding } from "./database.types";
 
 export type InvestmentCash = Partial<Record<CurrencyCode, number>>;
 
-export function getCurrentAvailableBalance(account: Account, postedBalance: number, date: string) {
-  const available = account.balance_details?.available;
-  if (available?.date === date && Math.abs(available.posted_balance - postedBalance) < 0.005) {
-    return available.amount;
-  }
-  return null;
-}
-
 export function getInvestmentCash(
   account: Account,
   ledgerBalance: number,

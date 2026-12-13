@@ -47,7 +47,7 @@ import Link from "next/link";
 import { getCaptureDrafts, getMonthRange, createTransaction, updateTransaction, createLinkedCreditCardCharge, computeCreditCardBalance } from "@/lib/money/queries";
 import type { CurrencyCode, RecurrenceFrequency } from "@/lib/money/database.types";
 import { convertCurrency } from "@/lib/money/fx";
-import { getCurrentAvailableBalance, getInvestmentCash } from "@/lib/money/account-balances";
+import { getInvestmentCash } from "@/lib/money/account-balances";
 import { toast } from "sonner";
 import {
   NetWorthChart,
@@ -61,6 +61,7 @@ import { detectSpendingAnomalies, forecastCashFlow, type CashFlowForecast } from
 import { isIncludedInMonthlyTotals, monthlyAmount } from "@/lib/money/transaction-filters";
 import { TakeTourButton } from "./tour/take-tour-button";
 import { computeInvestmentsBase, computeNetWorthBase, isCashSymbol, valueBalances } from "@/lib/money/net-worth";
+import { computeBudgetStatus } from "@/lib/money/budget";
 
 const AI_INSIGHTS_CACHE_KEY = "money:ai-insights:v2";
 
@@ -133,7 +134,7 @@ export function DashboardContent({
       const data = await res.json();
       if (data.greeting) {
         setAiGreeting(data.greeting);
-        try { localStorage.setItem("money:ai-greeting", JSON.stringify({ text: data.greeting, ts: Date.now() })); } catch {}
+        try { localStorage.setItem("money:ai-greeting:v2", JSON.stringify({ text: data.greeting, ts: Date.now() })); } catch {}
       }
     } catch { /* silent */ } finally {
       setAiGreetingLoading(false);
@@ -148,7 +149,7 @@ export function DashboardContent({
       return;
     }
     try {
-      const cached = localStorage.getItem("money:ai-greeting");
+      const cached = localStorage.getItem("money:ai-greeting:v2");
       if (cached) {
         const { text, ts } = JSON.parse(cached);
         if (Date.now() - ts < 6 * 60 * 60 * 1000) { setAiGreeting(text); return; }
@@ -469,15 +470,6 @@ export function DashboardContent({
     .filter((a) => a.type === "checking")
     .reduce((sum, a) => sum + convertCurrency(balances[a.id] || 0, a.currency, baseCurrency, fx), 0);
 
-  // "How much can I spend": a bank's dated available balance wins over the posted ledger.
-  const spendableBase = accounts
-    .filter((a) => a.type === "checking" && !a.archived)
-    .reduce((sum, a) => {
-      const posted = balances[a.id] || 0;
-      const spendable = getCurrentAvailableBalance(a, posted, balanceDate) ?? posted;
-      return sum + convertCurrency(spendable, a.currency, baseCurrency, fx);
-    }, 0);
-
   // Credit card debt is a liability — subtract it from net worth.
   const ccDebtBase = creditCards.reduce(
     (sum, c) => sum + convertCurrency(computeCreditCardBalance(c.id, creditCardCharges, creditCardPayments), c.currency, baseCurrency, fx),
@@ -559,9 +551,12 @@ export function DashboardContent({
   const monthRentBase = monthTxs
     .filter((t) => t.type === "expense" && t.category?.toLowerCase() === "rent")
     .reduce((s, t) => s + convertCurrency(monthlyAmount(t), t.currency, baseCurrency, fx), 0);
-  const monthExpensesExRent = monthExpensesBase - monthRentBase;
-  const budgetExRent = Math.max(0, budgetAmount - rentAmount);
-  const isOverBudget = budgetExRent > 0 && monthExpensesExRent > budgetExRent;
+  const { spentExRent: monthExpensesExRent, budgetExRent, isOverBudget } = computeBudgetStatus({
+    budget: budgetAmount,
+    rent: rentAmount,
+    expenses: monthExpensesBase,
+    rentExpenses: monthRentBase,
+  });
 
   const hasBillsDueSoon = isRentDueSoon || dueSoonBillsCount > 0;
   const greetingMode = isOverBudget ? "over_budget" : hasBillsDueSoon ? "bills_due" : "stable";
@@ -686,10 +681,10 @@ export function DashboardContent({
         <div className="grid h-full gap-4 sm:grid-cols-2 lg:grid-cols-1 lg:grid-rows-[auto_auto_1fr]">
           <OverviewTile
             href={`${appBase}/accounts`}
-            label="Available to spend"
+            label="Cash"
             icon={<Wallet className="h-[18px] w-[18px]" />}
-            value={<Money value={spendableBase} currency={baseCurrency} />}
-            detail={showBalances && Math.abs(spendableBase - cashTotalBase) >= 0.01 ? <>Posted <Money value={cashTotalBase} currency={baseCurrency} animate={false} /></> : "Across your cash accounts"}
+            value={<Money value={cashTotalBase} currency={baseCurrency} />}
+            detail="Across your cash accounts"
           />
           <OverviewTile
             href={`${appBase}/stocks`}
@@ -820,21 +815,18 @@ export function DashboardContent({
               <p className="mb-2 px-1 text-footnote font-semibold text-text-tertiary">{group.label}</p>
               <List>
                 {group.items.map((acct) => {
-                  const postedBalance = balances[acct.id] ?? 0;
+                  const balance = balances[acct.id] ?? 0;
                   const isInvesting = acct.type === "investing";
-                  const investmentCash = isInvesting ? Object.entries(getInvestmentCash(acct, postedBalance, holdings)) : [];
-                  const available = getCurrentAvailableBalance(acct, postedBalance, balanceDate);
+                  const investmentCash = isInvesting ? Object.entries(getInvestmentCash(acct, balance, holdings)) : [];
                   const investingText = investmentCash.map(([code, amount]) => formatMoney(amount, code as CurrencyCode)).join(" + ");
                   const contributions = isInvesting ? acct.balance_details?.contributions : undefined;
                   const sub = isInvesting
                     ? showBalances && contributions
                       ? `Uninvested cash · Contributions ${formatMoney(contributions.amount, contributions.currency)} as of ${contributions.date}`
                       : "Uninvested cash"
-                    : available !== null
-                      ? showBalances ? `Available · Posted ${formatMoney(postedBalance, acct.currency)}` : "Available balance"
-                      : showBalances && acct.currency !== baseCurrency
-                        ? `Posted · ≈ ${formatMoney(convertCurrency(postedBalance, acct.currency, baseCurrency, fx), baseCurrency)}`
-                        : "Posted balance";
+                    : showBalances && acct.currency !== baseCurrency
+                      ? `≈ ${formatMoney(convertCurrency(balance, acct.currency, baseCurrency, fx), baseCurrency)}`
+                      : "Bank account";
                   return (
                     <ListRow
                       key={acct.id}
@@ -849,7 +841,7 @@ export function DashboardContent({
                       trailing={
                         isInvesting
                           ? showBalances ? investingText || "Not tracked" : HIDDEN_BALANCE
-                          : <Money value={available ?? postedBalance} currency={acct.currency} animate={false} />
+                          : <Money value={balance} currency={acct.currency} animate={false} />
                       }
                     />
                   );
