@@ -19,6 +19,7 @@ import type {
   CaptureDraft,
 } from "./database.types";
 import { OWNER_ID } from "./constants";
+import { allRows } from "./all-rows";
 
 export interface GoalAccountLinkInput {
   account_id: string;
@@ -132,21 +133,22 @@ export async function getTransactions(filters?: {
   to?: string;
   category?: string;
 }) {
-  let q = supabase
-    .from("money_transactions")
-    .select("*")
-    .order("date", { ascending: false })
-    .order("created_at", { ascending: false });
+  const { data } = await allRows<Transaction>((from, to) => {
+    let q = supabase
+      .from("money_transactions")
+      .select("*")
+      .order("date", { ascending: false })
+      .order("created_at", { ascending: false })
+      .order("id");
 
-  if (filters?.type) q = q.eq("type", filters.type);
-  if (filters?.accountId) q = q.eq("account_id", filters.accountId);
-  if (filters?.from) q = q.gte("date", filters.from);
-  if (filters?.to) q = q.lte("date", filters.to);
-  if (filters?.category) q = q.eq("category", filters.category);
-
-  const { data, error } = await q;
-  if (error) throw error;
-  return data as Transaction[];
+    if (filters?.type) q = q.eq("type", filters.type);
+    if (filters?.accountId) q = q.eq("account_id", filters.accountId);
+    if (filters?.from) q = q.gte("date", filters.from);
+    if (filters?.to) q = q.lte("date", filters.to);
+    if (filters?.category) q = q.eq("category", filters.category);
+    return q.range(from, to);
+  });
+  return data;
 }
 
 export async function createTransaction(
@@ -1000,15 +1002,12 @@ export async function deleteCreditCard(id: string) {
 /* ================================================================== */
 
 export async function getCreditCardCharges() {
-  const { data, error } = await supabase
-    .from("money_credit_card_charges")
-    .select("*")
-    .order("date", { ascending: false });
-  if (error) {
-    
+  try {
+    return (await allRows<CreditCardCharge>((from, to) =>
+      supabase.from("money_credit_card_charges").select("*").order("date", { ascending: false }).order("id").range(from, to))).data;
+  } catch {
     return [] as CreditCardCharge[];
   }
-  return data as CreditCardCharge[];
 }
 
 export async function createCreditCardCharge(
@@ -1157,15 +1156,12 @@ export async function updateCreditCardCharge(
 /* ================================================================== */
 
 export async function getCreditCardPayments() {
-  const { data, error } = await supabase
-    .from("money_credit_card_payments")
-    .select("*")
-    .order("date", { ascending: false });
-  if (error) {
-    
+  try {
+    return (await allRows<CreditCardPayment>((from, to) =>
+      supabase.from("money_credit_card_payments").select("*").order("date", { ascending: false }).order("id").range(from, to))).data;
+  } catch {
     return [] as CreditCardPayment[];
   }
-  return data as CreditCardPayment[];
 }
 
 export async function createCreditCardPayment(
@@ -1242,12 +1238,12 @@ export function computePendingCreditCardPayments(
 /* ================================================================== */
 
 export async function getNetWorthSnapshots(): Promise<NetWorthSnapshot[]> {
-  const { data, error } = await supabase
-    .from("money_net_worth_snapshots")
-    .select("*")
-    .order("date", { ascending: true });
-  if (error) return [] as NetWorthSnapshot[];
-  return data as NetWorthSnapshot[];
+  try {
+    return (await allRows<NetWorthSnapshot>((from, to) =>
+      supabase.from("money_net_worth_snapshots").select("*").order("date", { ascending: true }).order("id").range(from, to))).data;
+  } catch {
+    return [] as NetWorthSnapshot[];
+  }
 }
 
 /* ================================================================== */
