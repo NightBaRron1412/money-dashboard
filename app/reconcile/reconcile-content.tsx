@@ -112,7 +112,7 @@ export function ReconcileContent() {
       <PageHeader title="Reconcile" description="Enter the balance on your statement or bank app. We'll find the exact difference and what probably caused it before anything changes." />
 
       <section className="money-surface p-4 sm:p-5" aria-label="Statement">
-        <div className="grid gap-3 sm:grid-cols-3">
+        <div className="grid gap-3 lg:grid-cols-3">
           <div>
             <label className="money-label" htmlFor="rec-account">Account</label>
             <select id="rec-account" className="money-input" value={accountId} onChange={(e) => setAccountId(e.target.value)}>

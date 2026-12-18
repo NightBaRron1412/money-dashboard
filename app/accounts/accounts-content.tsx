@@ -539,7 +539,7 @@ export function AccountsContent() {
       ) : (
         <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
           <SortableContext items={orderedAccounts.map((a) => a.id)} strategy={rectSortingStrategy}>
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        <div className="grid gap-4 lg:grid-cols-2 xl:grid-cols-3">
           {orderedAccounts.map((acct) => {
             const bal = balances[acct.id] || 0;
             const cash = investmentCashByAccount.get(acct.id);
@@ -565,7 +565,7 @@ export function AccountsContent() {
                   acct.archived && "opacity-60"
                 )}
               >
-                <div className="flex items-start justify-between gap-2">
+                <div className="money-account-heading flex items-start justify-between gap-2">
                   <div className="flex min-w-0 flex-1 items-center gap-3">
                     <div className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-tile ${colorClasses.icon}`}>
                       {acct.type === "investing" ? (
@@ -653,7 +653,7 @@ export function AccountsContent() {
                       </p>
                     )}
                   </div>
-                  <div className="mt-4 flex gap-2">
+                  <div className="money-account-actions mt-4 flex gap-2">
                     <Button
                       size="sm"
                       variant={ledgerAccountId === acct.id ? "primary" : "secondary"}

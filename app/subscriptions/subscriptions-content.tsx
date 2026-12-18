@@ -634,7 +634,7 @@ export function SubscriptionsContent() {
             onClick={openAdd}
             className="inline-flex items-center gap-2 rounded-xl bg-accent-purple px-4 py-2 text-sm font-medium text-white shadow-glow transition"
           >
-            <Plus className="h-4 w-4" /> Add subscription
+            <Plus className="h-4 w-4" /> <span>Add<span className="max-[409px]:sr-only"> subscription</span></span>
           </button>
         }
       />

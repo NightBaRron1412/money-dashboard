@@ -94,7 +94,7 @@ export function PageHeader({ title, description, action }: PageHeaderProps) {
           <p className="mt-2 text-sm text-text-secondary">{description}</p>
         )}
       </div>
-      {action && <div className="w-full flex-shrink-0 sm:w-auto">{action}</div>}
+      {action && <div className="money-page-actions w-full flex-shrink-0 sm:w-auto">{action}</div>}
     </div>
   );
 }

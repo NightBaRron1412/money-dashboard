@@ -36,7 +36,7 @@ export function BrokerageSummary({
   return (
     <section aria-labelledby="brokerages-heading" className="mb-6">
       <h2 id="brokerages-heading" className="mb-3 font-display text-title-2 text-text-primary">Brokerages</h2>
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+      <div className="grid gap-4 lg:grid-cols-2 xl:grid-cols-3">
         {brokers.map((acct) => {
           const native = acct.currency;
           const to = (v: number, from: CurrencyCode) => convertCurrency(v, from, native, fx);
@@ -88,7 +88,7 @@ export function BrokerageSummary({
                     <dt className="text-text-secondary">Held for open orders</dt>
                     <dd className="text-right tabular-nums text-text-primary">
                       {m(d.reserved.amount)}
-                      <span className="block whitespace-nowrap text-[10px] text-text-secondary">included in cash · {d.reserved.date}</span>
+                      <span className="block text-[10px] text-text-secondary">included in cash · {d.reserved.date}</span>
                     </dd>
                   </>
                 )}

@@ -22,9 +22,9 @@ import {
   Money,
   Notice,
   SectionHeader,
+  SegmentedControl,
   Skeleton,
   Spinner,
-  Stagger,
   StatTile,
   Surface,
   buttonStyles,
@@ -77,6 +77,7 @@ export function DashboardContent({
   const { netWorthSnapshots, loading: historyPending } = useMoneyData({ demoMode, scope: "history" });
   const { fx, ready: fxReady } = useMoneyFx();
   const { showBalances } = useBalanceVisibility();
+  const [period, setPeriod] = useState<"current" | "previous">("current");
   const [chartsOpen, setChartsOpen] = useState(false);
   const [saving, setSaving] = useState(false);
 
@@ -145,9 +146,8 @@ export function DashboardContent({
 
   useEffect(() => {
     if (demoMode) {
-      setAiGreeting(
-        "You're saving 42% this month, up 7% from last month — keep that momentum rolling. Rent lands in 3 days, and you've got it covered."
-      );
+      setAiGreeting(null);
+      setAiGreetingLoading(false);
       return;
     }
     try {
@@ -495,7 +495,6 @@ export function DashboardContent({
   const monthExpensesBase = monthTxs
     .filter((t) => t.type === "expense")
     .reduce((s, t) => s + convertCurrency(monthlyAmount(t), t.currency, baseCurrency, fx), 0);
-  const monthSavingsBase = monthIncomeBase - monthExpensesBase;
   const monthSavingsRate = savingsRate(monthIncomeBase, monthExpensesBase);
   const previousMonth = new Date(today.getFullYear(), today.getMonth() - 1, 1);
   const { from: previousFrom, to: previousTo } = getMonthRange(previousMonth);
@@ -578,9 +577,10 @@ export function DashboardContent({
     if (savingsRateDelta === null) {
       return `You're saving ${monthSavingsRate.toFixed(0)}% this month.`;
     }
+    if (Math.abs(savingsRateDelta) < 0.5) return `Your savings rate is steady at ${monthSavingsRate.toFixed(0)}%.`;
     const direction = savingsRateDelta >= 0 ? "up" : "down";
     const absDelta = Math.abs(savingsRateDelta).toFixed(0);
-    return `You're saving ${monthSavingsRate.toFixed(0)}% this month, ${direction} ${absDelta}% from last month.`;
+    return `You're saving ${monthSavingsRate.toFixed(0)}% this month, ${direction} ${absDelta} percentage point${absDelta === "1" ? "" : "s"} from last month.`;
   };
 
   const getNextPaycheckDate = () => {
@@ -633,6 +633,16 @@ export function DashboardContent({
     );
   }
 
+  const [income, spending, rate] = period === "current"
+    ? [monthIncomeBase, monthExpensesBase, monthSavingsRate] as const
+    : [previousMonthIncomeBase, previousMonthExpensesBase, previousMonthSavingsRate] as const;
+  const flows = [
+    { label: "Income", route: "income", amount: income, color: "bg-text-primary" },
+    { label: "Spending", route: "expenses", amount: spending, color: "bg-text-secondary" },
+    { label: "Saved", route: "reports", amount: income - spending, color: income >= spending ? "bg-positive" : "bg-negative" },
+  ];
+  const scale = Math.max(0.01, ...flows.map(({ amount }) => Math.abs(amount)));
+
   const statusLabel = greetingMode === "stable" ? "On track" : greetingMode === "bills_due" ? "Payment due" : "Over budget";
   const activeAccounts = accounts.filter((acct) => !acct.archived);
   const accountGroups = [
@@ -648,8 +658,8 @@ export function DashboardContent({
         action={demoMode ? <TakeTourButton /> : undefined}
       />
 
-      <Stagger className="grid gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(280px,1fr)]" itemClassName="min-w-0">
-        <div data-tour="summary-stats" className="h-full">
+      <div className="overview-grid grid gap-3 sm:gap-4 lg:grid-cols-[minmax(0,1.38fr)_minmax(345px,1fr)]">
+        <div data-tour="summary-stats" className="h-full min-w-0">
           <NetWorthHero
             netWorth={netWorthBase}
             baseCurrency={baseCurrency}
@@ -665,49 +675,54 @@ export function DashboardContent({
           />
         </div>
 
-        <div className="grid h-full gap-4 sm:grid-cols-2 lg:grid-cols-1 lg:grid-rows-[auto_auto_1fr]">
+        <div className="overview-summary grid h-full min-w-0 grid-cols-2 grid-rows-[auto_1fr] gap-3 sm:gap-4">
           <OverviewTile
             href={`${appBase}/accounts`}
             label="Cash"
             icon={<Wallet className="h-[18px] w-[18px]" />}
             value={<Money value={cashTotalBase} currency={baseCurrency} />}
-            detail="Across your cash accounts"
+            detail="Cash accounts"
           />
           <OverviewTile
             href={`${appBase}/stocks`}
             label="Investments"
             icon={<TrendingUp className="h-[18px] w-[18px]" />}
             value={pricesPending ? <Skeleton className="h-7 w-32" /> : portfolioPricesMissing ? "Awaiting prices" : <Money value={portfolioMarketValueBase} currency={baseCurrency} />}
-            detail="Market value + uninvested cash"
+            detail="Holdings + cash"
           />
-          <Surface padding="none" className="overflow-hidden sm:col-span-2 lg:col-span-1">
-            <p className="px-5 pb-1 pt-4 text-footnote font-semibold text-text-secondary">This month</p>
-            <List inset className="rounded-none shadow-none">
-              <ListRow
-                href={`${appBase}/income`}
-                leading={<span className="h-2 w-2 rounded-full bg-positive" />}
-                title="Income"
-                trailing={<Money value={monthIncomeBase} currency={baseCurrency} />}
-                className="min-h-[52px]"
+          <Surface padding="none" className="col-span-2 flex flex-col justify-between overflow-hidden">
+            <div className="flex flex-wrap items-center justify-between gap-2 px-4 pt-4">
+              <h2 className="font-display text-body font-semibold">Cash flow</h2>
+              <SegmentedControl<"current" | "previous">
+                label="Cash flow period"
+                size="sm"
+                value={period}
+                onChange={setPeriod}
+                options={[{ value: "current", label: "This month" }, { value: "previous", label: "Last month" }]}
               />
-              <ListRow
-                href={`${appBase}/expenses`}
-                leading={<span className="h-2 w-2 rounded-full bg-negative" />}
-                title="Spending"
-                trailing={<Money value={monthExpensesBase} currency={baseCurrency} />}
-                className="min-h-[52px]"
-              />
-              <ListRow
-                href={`${appBase}/reports`}
-                leading={<span className="h-2 w-2 rounded-full bg-accent" />}
-                title={<span className="inline-flex items-center gap-2">Saved{showBalances && monthSavingsRate !== null ? <Badge tone={monthSavingsRate >= 0 ? "accent" : "negative"}>{monthSavingsRate.toFixed(0)}%</Badge> : null}</span>}
-                trailing={<Money value={monthSavingsBase} currency={baseCurrency} />}
-                className="min-h-[52px]"
-              />
-            </List>
+            </div>
+            {flows.map(({ label, route, amount, color }) => (
+              <Link key={route} href={`${appBase}/${route}` as never}
+                className="overview-flow flex flex-1 flex-col justify-center gap-2 px-4 py-3 hover:bg-bg-elevated">
+                <span className="flex flex-wrap items-center justify-between gap-1 text-subhead">
+                  <span className="flex items-center gap-2 text-text-secondary">
+                    {label}
+                    {route === "reports" && showBalances && rate !== null &&
+                      <Badge tone={rate >= 0 ? "accent" : "negative"}>{rate.toFixed(0)}%</Badge>}
+                  </span>
+                  <Money className="font-semibold" value={amount} currency={baseCurrency} />
+                </span>
+                {showBalances && (
+                  <span aria-hidden className="flow-track h-2 overflow-hidden rounded-full bg-bg-elevated">
+                    <span className={cn("block h-full rounded-full motion-safe:transition-[width] motion-safe:duration-500", color)}
+                      style={{ width: `${100 * Math.abs(amount) / scale}%` }} />
+                  </span>
+                )}
+              </Link>
+            ))}
           </Surface>
         </div>
-      </Stagger>
+      </div>
 
       {/* The day and a one-line read on it. The AI note keeps the personal tone. */}
       <section data-tour="greeting" className="money-surface my-4 px-5 py-4">
@@ -716,7 +731,7 @@ export function DashboardContent({
           {isRentDueSoon && <Badge tone="caution">{`Rent ${formatRelativeDay(daysUntilRent)}`}</Badge>}
         </div>
         <p className="mt-1.5 text-body text-text-secondary">
-          {aiGreetingLoading ? (
+          {!showBalances ? "Balances hidden" : aiGreetingLoading ? (
             <span className="inline-flex items-center gap-2 text-text-tertiary"><Spinner className="h-3.5 w-3.5" /> Thinking…</span>
           ) : (
             aiGreeting ?? fallbackToneLine()
@@ -957,7 +972,7 @@ export function DashboardContent({
               title="Portfolio"
               action={<Link href={`${appBase}/stocks` as any} className="text-subhead font-medium text-accent hover:underline">See all</Link>}
             />
-            <div className="grid gap-4 sm:grid-cols-3">
+            <div className="grid gap-4 lg:grid-cols-3">
               <StatTile
                 label="Value"
                 value={pricesPending ? <Skeleton className="h-7 w-32" /> : portfolioPricesMissing ? "Unavailable" : <Money value={portfolioMarketValueBase} currency={baseCurrency} />}
@@ -1006,7 +1021,7 @@ export function DashboardContent({
               description="Based on your average monthly income and spending"
               action={<Badge tone={cashForecast.monthlyNet >= 0 ? "positive" : "negative"} dot>{cashForecast.monthlyNet >= 0 ? "Growing" : "Shrinking"}</Badge>}
             />
-            <div className="grid gap-4 sm:grid-cols-3">
+            <div className="grid gap-4 lg:grid-cols-3">
               <StatTile label="Average monthly income" value={<Money value={cashForecast.monthlyIncome} currency={baseCurrency} />} />
               <StatTile label="Average monthly spending" value={<Money value={cashForecast.monthlyExpenses} currency={baseCurrency} />} />
               <StatTile
@@ -1163,7 +1178,7 @@ function OverviewTile({ href, label, icon, value, detail }: { href: string; labe
   return (
     <Link
       href={href as never}
-      className="group flex min-w-0 flex-col justify-between gap-4 rounded-card bg-bg-secondary p-5 shadow-e1 transition-shadow duration-pop ease-out ds-hover-lift"
+      className="overview-tile group flex min-w-0 flex-col justify-between gap-3 rounded-card bg-bg-secondary p-3 sm:p-4 shadow-e1 transition-shadow duration-pop ease-out ds-hover-lift"
     >
       <div className="flex items-center justify-between gap-3">
         <p className="text-subhead font-medium text-text-secondary">{label}</p>

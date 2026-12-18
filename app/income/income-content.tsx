@@ -570,10 +570,11 @@ export function IncomeContent() {
         />
       </div>
 
-      <div className="mb-4 flex flex-wrap items-center gap-3">
-        <input type="search" aria-label="Search income" placeholder="Search merchant, category or notes…" value={search} onChange={event => setSearch(event.target.value)} className="money-filter-search" /><select aria-label="Sort transactions" className="rounded-xl border border-border-subtle bg-bg-elevated px-3 py-2 text-xs sm:hidden" value={`${sortKey}:${sortDir}`} onChange={event=>{const [key,dir]=event.target.value.split(":");setSortKey(key as typeof sortKey);setSortDir(dir as "asc"|"desc");}}><option value="date:desc">Newest first</option><option value="date:asc">Oldest first</option><option value="amount:desc">Largest first</option><option value="amount:asc">Smallest first</option></select>
+      <div className="money-income-filters mb-4 flex flex-wrap items-center gap-2">
+        <input type="search" aria-label="Search income" placeholder="Search income…" value={search} onChange={event => setSearch(event.target.value)} className="money-filter-search" /><select aria-label="Sort transactions" className="rounded-xl border border-border-subtle bg-bg-elevated px-3 py-2 text-xs sm:hidden" value={`${sortKey}:${sortDir}`} onChange={event=>{const [key,dir]=event.target.value.split(":");setSortKey(key as typeof sortKey);setSortDir(dir as "asc"|"desc");}}><option value="date:desc">Newest first</option><option value="date:asc">Oldest first</option><option value="amount:desc">Largest first</option><option value="amount:asc">Smallest first</option></select>
         <Filter className="h-4 w-4 text-text-secondary" />
         <select
+          aria-label="Filter by bank"
           value={filterBankId}
           onChange={(e) => setFilterBankId(e.target.value)}
           className="rounded-xl border border-border-subtle bg-bg-elevated px-3 py-2 text-xs text-text-primary outline-none focus:border-accent-purple"

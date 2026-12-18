@@ -803,7 +803,7 @@ export function CreditCardsContent() {
       ) : (
         <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
           <SortableContext items={orderedCards.map((c) => c.id)} strategy={rectSortingStrategy}>
-        <div className="mt-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        <div className="mt-8 grid gap-4 lg:grid-cols-2 xl:grid-cols-3">
           {orderedCards.map((card) => {
             const bal = cardBalances[card.id] || 0;
             const linkedAcct = accounts.find(
@@ -846,7 +846,7 @@ export function CreditCardsContent() {
                   <div className="flex items-end justify-between gap-3">
                     <div className="min-w-0">
                       <p className="text-caption font-medium uppercase tracking-[0.08em] text-white/70">Balance</p>
-                      <p className="truncate font-display text-title-1 font-semibold tracking-tight">
+                      <p className="truncate font-display text-title-2 sm:text-title-1 font-semibold tracking-tight">
                         <Money value={bal} currency={card.currency} />
                       </p>
                     </div>
