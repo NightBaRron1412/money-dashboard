@@ -49,14 +49,9 @@ export function brokerageSale(account: Account, holdings: Holding[], balance: nu
   return { securities, proceeds, availableCash, result, positions, changed };
 }
 
-export function saleTotals(sale: ReturnType<typeof brokerageSale>, checking: number, netWorth: number | null,
+export function afterTaxNetWorth(sale: ReturnType<typeof brokerageSale>, netWorth: number | null,
   base: CurrencyCode, fx: FxRates) {
-  if (!sale.result || !plausibleFx(fx)) return null;
-  const { spendable, tax, proceeds, availableCash } = sale.result;
-  const convert = (v: number) => convertCurrency(v, "CAD", base, fx);
-  return {
-    afterTax: netWorth === null ? null : netWorth - convert(proceeds + availableCash - spendable),
-    spendable: checking + convert(spendable),
-    tax: convert(tax),
-  };
+  if (netWorth === null || !sale.result || !plausibleFx(fx)) return null;
+  const { tax, fees } = sale.result;
+  return netWorth - convertCurrency(tax + fees, "CAD", base, fx);
 }
