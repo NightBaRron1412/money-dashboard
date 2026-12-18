@@ -662,6 +662,20 @@ export function DashboardContent({
   ];
   const scale = Math.max(0.01, ...flows.map(({ amount }) => Math.abs(amount)));
 
+  const expenses = (period === "current" ? monthTxs : previousMonthTxs)
+    .filter((tx) => tx.type === "expense" && monthlyAmount(tx) > 0)
+    .map((tx) => ({
+      id: tx.id, date: tx.date, merchant: tx.merchant, category: tx.category || "Other",
+      amount: convertCurrency(monthlyAmount(tx), tx.currency, baseCurrency, fx),
+    }))
+    .sort((a, b) => b.date.localeCompare(a.date));
+  const categories = new Map<string, number>();
+  for (const { category, amount } of expenses) {
+    categories.set(category, (categories.get(category) ?? 0) + amount);
+  }
+  const topCategories = [...categories].sort((a, b) => b[1] - a[1]).slice(0, 4);
+  const monthName = (period === "current" ? today : previousMonth).toLocaleDateString("en-US", { month: "long" });
+
   const statusLabel = greetingMode === "stable" ? "On track" : greetingMode === "bills_due" ? "Payment due" : "Over budget";
   const activeAccounts = accounts.filter((acct) => !acct.archived);
   const accountGroups = [
@@ -715,7 +729,7 @@ export function DashboardContent({
             value={pricesPending ? <Skeleton className="h-7 w-32" /> : portfolioPricesMissing ? "Awaiting prices" : <Money value={portfolioMarketValueBase} currency={baseCurrency} />}
             detail="Holdings + cash"
           />
-          <Surface padding="none" className="col-span-2 flex flex-col justify-between overflow-hidden">
+          <Surface padding="none" className="overview-cashflow col-span-2 flex flex-col justify-between overflow-hidden">
             <div className="flex flex-wrap items-center justify-between gap-2 px-4 pt-4">
               <h2 className="font-display text-body font-semibold">Cash flow</h2>
               <SegmentedControl<"current" | "previous">
@@ -750,33 +764,33 @@ export function DashboardContent({
       </div>
 
       {/* The day and a one-line read on it. The AI note keeps the personal tone. */}
-      <section data-tour="greeting" className="money-surface my-4 px-5 py-4">
+      <section data-tour="greeting" className="overview-note money-surface mt-4 px-5 py-4">
         <div className="flex flex-wrap items-center gap-2">
           <Badge tone={statusTone} dot>{statusLabel}</Badge>
           {isRentDueSoon && <Badge tone="caution">{`Rent ${formatRelativeDay(daysUntilRent)}`}</Badge>}
         </div>
-        <p className="mt-1.5 text-body text-text-secondary">
+        <p className="text-body text-text-secondary">
           {!showBalances ? "Balances hidden" : (aiGreeting ?? fallbackToneLine())}
         </p>
-      </section>
 
-      <nav aria-label="Needs attention" className="mt-4 flex flex-wrap gap-2">
-        {inboxCount > 0 && (
-          <Link href={`${appBase}/inbox` as any} className="inline-flex h-9 items-center gap-2 rounded-full bg-accent-fill px-3.5 text-footnote font-semibold text-white transition-transform duration-press active:scale-[0.97]">
-            <Inbox className="h-4 w-4" aria-hidden /> {inboxCount} to review in Inbox
-          </Link>
-        )}
-        {!pricesPending && portfolioPricesMissing && (
-          <Link href={`${appBase}/stocks` as any} className="inline-flex h-9 items-center gap-2 rounded-full bg-caution/[0.12] px-3.5 text-footnote font-semibold text-caution transition-transform duration-press active:scale-[0.97]">
-            <AlertTriangle className="h-4 w-4" aria-hidden /> Missing price: {investments.missingSymbols.join(", ")}
-          </Link>
-        )}
-        {timelineChips.map((chip, index) => (
-          <span key={`${chip}-${index}`} className="inline-flex h-9 items-center gap-2 rounded-full bg-bg-secondary px-3.5 text-footnote font-medium text-text-secondary shadow-e1">
-            <CalendarClock className="h-4 w-4 text-text-tertiary" aria-hidden /> {chip}
-          </span>
-        ))}
-      </nav>
+        <nav aria-label="Needs attention" className="flex flex-wrap gap-2 empty:hidden">
+          {inboxCount > 0 && (
+            <Link href={`${appBase}/inbox` as any} className="inline-flex h-9 items-center gap-2 rounded-full bg-accent-fill px-3.5 text-footnote font-semibold text-white transition-transform duration-press active:scale-[0.97]">
+              <Inbox className="h-4 w-4" aria-hidden /> {inboxCount} to review in Inbox
+            </Link>
+          )}
+          {!pricesPending && portfolioPricesMissing && (
+            <Link href={`${appBase}/stocks` as any} className="inline-flex h-9 items-center gap-2 rounded-full bg-caution/[0.12] px-3.5 text-footnote font-semibold text-caution transition-transform duration-press active:scale-[0.97]">
+              <AlertTriangle className="h-4 w-4" aria-hidden /> Missing price: {investments.missingSymbols.join(", ")}
+            </Link>
+          )}
+          {timelineChips.map((chip, index) => (
+            <span key={`${chip}-${index}`} className="inline-flex h-9 items-center gap-2 rounded-full bg-bg-secondary px-3.5 text-footnote font-medium text-text-secondary shadow-e1">
+              <CalendarClock className="h-4 w-4 text-text-tertiary" aria-hidden /> {chip}
+            </span>
+          ))}
+        </nav>
+      </section>
 
       {/* Spending anomaly alerts */}
       {visibleAnomalies.length > 0 && (
@@ -811,9 +825,56 @@ export function DashboardContent({
         </Notice>
       )}
 
+      {expenses.length > 0 && (
+        <div key={period} className="overview-activity mt-4 grid gap-3 sm:gap-4 lg:grid-cols-[minmax(0,1.38fr)_minmax(345px,1fr)]">
+          <Surface className="flex flex-col">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="font-display text-headline">Latest expenses</h2>
+              <Link className="py-2 text-footnote font-semibold text-accent" href={`${appBase}/expenses` as never}>View all →</Link>
+            </div>
+            <ul className="flex flex-1 flex-col divide-y divide-border-subtle">
+              {expenses.slice(0, 4).map((item) => (
+                <li key={item.id} className="flex flex-1 items-center gap-3 py-2">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-bg-elevated text-subhead font-semibold" aria-hidden>
+                    {Array.from(item.merchant || item.category)[0]?.toUpperCase()}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-subhead font-medium">{item.merchant || item.category}</p>
+                    <p className="truncate text-footnote text-text-secondary">
+                      {new Date(item.date + "T00:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" })}
+                      {item.merchant ? ` · ${item.category}` : ""}
+                    </p>
+                  </div>
+                  <Money value={item.amount} currency={baseCurrency} animate={false} className="text-subhead font-semibold" />
+                </li>
+              ))}
+            </ul>
+          </Surface>
+          <Surface className="flex flex-col">
+            <h2 className="mb-3 py-1 font-display text-headline">Top categories in {monthName}</h2>
+            <ul className="grid flex-1 grid-cols-2 gap-2">
+              {topCategories.map(([category, amount], i) => (
+                <li key={category} className="category-tile" style={{ "--category-color": chartColor([1, 2, 5, 0][i]) } as React.CSSProperties}>
+                  <p className="text-footnote text-text-secondary">{category}</p>
+                  <Money value={amount} currency={baseCurrency} animate={false} className="font-display font-semibold tracking-tight" />
+                  {showBalances && spending > 0 && (
+                    <div className="mt-2 flex items-center gap-2 text-caption tabular-nums text-text-secondary">
+                      <span className="flow-track h-1.5 flex-1 overflow-hidden rounded-full bg-black/10">
+                        <span className="block h-full rounded-full bg-[var(--category-color)]" style={{ width: `${100 * amount / spending}%` }} />
+                      </span>
+                      {Math.round(100 * amount / spending)}%
+                    </div>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </Surface>
+        </div>
+      )}
+
       {/* AI Insights card */}
-      {(aiInsights || aiInsightsLoading || insightsFailed) && (
-        <Surface data-tour="ai-insights" className="mt-6">
+      {showBalances && (aiInsights || aiInsightsLoading || insightsFailed) && (
+        <Surface data-tour="ai-insights" className="mt-4">
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-3">
               <span className="flex h-9 w-9 items-center justify-center rounded-[10px] bg-accent/10 text-accent"><Sparkles className="h-[18px] w-[18px]" /></span>
