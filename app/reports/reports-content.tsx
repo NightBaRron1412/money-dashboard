@@ -260,7 +260,7 @@ export function ReportsContent() {
         />
       </div>
 
-      <Stagger className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+      <Stagger className="report-totals grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         <StatTile label={`Income, ${periodLabel}`} value={<Money value={totalIncome} currency={baseCurrency} />} />
         <StatTile label={`Spending, ${periodLabel}`} value={<Money value={totalExpenses} currency={baseCurrency} />} />
         <StatTile

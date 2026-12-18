@@ -77,7 +77,7 @@ export function MoneyToolbar({ routeBase = "", demoMode = false, children }: { r
         <div className="flex min-w-0 items-center gap-2">
           <span className="flex items-center gap-2 font-display text-headline text-text-primary md:hidden">
             <BrandMark className="h-7 w-7 rounded-[8px] ring-1 ring-black/5 dark:ring-white/15" />
-            Money
+            <span className="hidden min-[370px]:inline">Money</span>
           </span>
           {demoMode && (
             <span data-tour="nav-anchor" className="rounded-full bg-text-primary/[0.06] px-2.5 py-1 text-caption font-semibold text-text-secondary">
@@ -85,7 +85,7 @@ export function MoneyToolbar({ routeBase = "", demoMode = false, children }: { r
             </span>
           )}
           {current ? (
-            <span aria-hidden className="money-toolbar-title hidden truncate font-display text-headline text-text-primary md:block">
+            <span aria-hidden className="money-toolbar-title hidden truncate font-display text-headline text-text-primary lg:block">
               {current.label}
             </span>
           ) : null}
@@ -96,7 +96,7 @@ export function MoneyToolbar({ routeBase = "", demoMode = false, children }: { r
             type="button"
             onClick={() => setOpen(true)}
             aria-label="Search pages and actions"
-            className="money-tool-button sm:mr-1 sm:h-9 sm:min-h-0 sm:w-56 sm:justify-start sm:gap-2 sm:rounded-full sm:bg-text-primary/[0.05] sm:px-3 sm:hover:bg-text-primary/[0.08] lg:w-64"
+            className="money-tool-button sm:mr-1 sm:h-9 sm:min-h-0 sm:w-56 md:w-32 sm:justify-start sm:gap-2 sm:rounded-full sm:bg-text-primary/[0.05] sm:px-3 sm:hover:bg-text-primary/[0.08] lg:w-64"
           >
             <Search className="h-[18px] w-[18px] sm:h-4 sm:w-4" />
             <span className="hidden flex-1 text-left text-subhead sm:inline">Search</span>

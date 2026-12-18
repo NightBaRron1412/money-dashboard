@@ -182,7 +182,7 @@ export function NetWorthHero({
               {pct != null ? <span>({up ? "+" : ""}{pct.toFixed(1)}%)</span> : null}
             </span>
           ) : null}
-          <span className="basis-full text-text-tertiary sm:basis-auto">
+          <span className="text-text-tertiary">
             {shown ? shortDate(shown.label) : hasChart ? RANGE_WORDS[range] : "Cash + investments − credit cards"}
           </span>
         </div>
@@ -207,7 +207,7 @@ export function NetWorthHero({
               </p>
             ) : (
               <p className="text-text-tertiary">
-                {shown ? (prev ? "No change that day" : "Start of the range") : anchored ? "Snapshots, filled in from your ledger. Drag the chart to see each day." : "Estimated from your ledger and prices. Drag the chart to see each day."}
+                {shown ? (prev ? "No change that day" : "Start of the range") : anchored ? "Snapshots + ledger · Drag to explore" : "Ledger estimate · Drag to explore"}
               </p>
             )}
           </div>
@@ -216,10 +216,11 @@ export function NetWorthHero({
       </div>
 
       {hasChart ? (
-        <div className="mt-auto pt-5">
+        <div className="mt-auto pt-2 sm:pt-5">
           <TrendChart
+            key={range}
             data={points}
-            height={200}
+            height={160}
             onScrub={setScrub}
             label={chartLabel}
             formatValue={showBalances ? (v) => formatMoneyCompact(v, baseCurrency) : undefined}
@@ -233,7 +234,7 @@ export function NetWorthHero({
           </div>
         </div>
       ) : showRanges ? (
-        <div className="mt-auto flex h-[200px] items-center justify-center pt-5 text-subhead text-text-tertiary">
+        <div className="mt-auto flex h-[160px] items-center justify-center pt-5 text-subhead text-text-tertiary">
           No history for {RANGE_WORDS[range]}
         </div>
       ) : (
