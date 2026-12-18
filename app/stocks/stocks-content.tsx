@@ -671,6 +671,7 @@ export function StocksContent() {
       )}
 
       <BrokerageSummary
+        onSaved={() => refresh(["accounts"])}
         accounts={accounts}
         balances={balances}
         holdings={holdings}
