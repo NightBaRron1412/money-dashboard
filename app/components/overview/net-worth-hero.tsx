@@ -263,7 +263,7 @@ export function NetWorthHero({
             height={150}
             onScrub={setScrub}
             label={chartLabel}
-            formatValue={showBalances ? (v) => formatMoneyCompact(v, baseCurrency) : undefined}
+            formatValue={showBalances ? (v) => (bars ? formatMoney : formatMoneyCompact)(v, baseCurrency) : undefined}
             color={points[points.length - 1].value >= first ? "var(--status-positive)" : "var(--status-negative)"}
             className="rounded-none"
           />

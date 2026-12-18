@@ -7,7 +7,10 @@ test("net worth views keep daily values accessible across ranges", async ({ page
   const hero = page.locator(".money-worth-surface");
   await expect(hero.locator(".ds-trend-line")).toBeVisible({ timeout: 30000 });
   await hero.getByRole("button", { name: "Bar chart" }).click();
-  await hero.getByRole("radio", { name: "1Y" }).click();
+  for (const range of ["1M", "3M", "6M", "1Y"]) {
+    await hero.getByRole("radio", { name: range }).click();
+    await expect(hero.locator("svg text").filter({ hasText: /^Base / })).toBeVisible();
+  }
   await expect(hero.locator(".worth-bar").last()).toBeAttached();
   const chart = hero.locator('[tabindex="0"][role="img"]');
   await chart.press("ArrowLeft");
