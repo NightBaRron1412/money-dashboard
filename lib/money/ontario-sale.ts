@@ -4,6 +4,13 @@
 // Model the incremental liability, not the refund or balance due at filing.
 export interface OntarioSale {
   income: number;
+  employment?: {
+    salary: number;
+    bonus: number;
+    benefit: number;
+    useTaxableIncome: boolean;
+    purchase?: { date: string; fmvUSD: number; fx: number; shares: number };
+  };
   acb: number;
   fees: number;
   losses: number; // Eligible capital losses before inclusion, not line 25300.

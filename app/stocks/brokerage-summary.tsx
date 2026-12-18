@@ -1,9 +1,11 @@
 "use client";
 
+import { useEffect } from "react";
 import { AlertTriangle, Clock } from "lucide-react";
 import type { Account, CurrencyCode, Holding } from "@/lib/money/database.types";
 import { SaleEstimate } from "./sale-estimate";
-import { plausibleFx, convertCurrency, type FxRates } from "@/lib/money/fx";
+import { brokerageSale, espAccount, registered } from "@/lib/money/esp";
+import { convertCurrency, type FxRates } from "@/lib/money/fx";
 import { getInvestmentCash } from "@/lib/money/account-balances";
 import { isCashSymbol, quoteCurrency } from "@/lib/money/net-worth";
 import { isQuoteStale, QUOTE_SOURCE } from "@/lib/money/quotes";
@@ -34,6 +36,10 @@ export function BrokerageSummary({
   onSaved: () => Promise<void>;
 }) {
   const brokers = accounts.filter((a) => a.type === "investing" && !a.archived);
+  const esp = espAccount(accounts);
+  useEffect(() => {
+    if (location.hash === "#esp-sale") document.getElementById("esp-sale")?.scrollIntoView();
+  }, [esp?.id]);
   if (brokers.length === 0) return null;
 
   return (
@@ -67,27 +73,12 @@ export function BrokerageSummary({
           const cashNative = cash.reduce((s, [c, v]) => s + to(v, c), 0);
           const d = acct.balance_details;
           const total = securities + cashNative;
-          const shares = own.filter(h => !isCashSymbol(h.symbol) && h.shares > 0);
-          const registered = /\b(TFSA|RRSP|RRIF|FHSA|RESP|RDSP|LIRA|LIF|DPSP|RPP|CELI|REER)\b/i.test(acct.name);
-          const hasFx = plausibleFx(fx);
-          const saleReady = shares.every(h => {
-            const q = quotes[h.symbol.toUpperCase()];
-            return q && q.price > 0 && !isQuoteStale(q.asOf) &&
-              (q.currency === "CAD" || (hasFx && ["USD", "EGP"].includes(q.currency)));
-          });
-          const proceeds = saleReady ? shares.reduce((sum, h) => {
-            const q = quotes[h.symbol.toUpperCase()]!;
-            return sum + convertCurrency(h.shares * q.price, quoteCurrency(q.currency), "CAD", fx);
-          }, 0) : null;
-          const reserved = d?.reserved?.amount ?? 0;
-          const cashReady = hasFx || (cash.every(([c, v]) => !v || c === "CAD") && (!reserved || native === "CAD"));
-          const availableCash = cashReady ? cash.reduce((sum, [c, v]) => sum + convertCurrency(v, c, "CAD", fx), 0)
-            - convertCurrency(reserved, native, "CAD", fx) : null;
+          const sale = brokerageSale(acct, holdings, balances[acct.id] ?? 0, quotes, fx);
           const m = (v: number, c: CurrencyCode = native) => (showBalances ? formatMoney(v, c) : HIDDEN_BALANCE);
           const brokerDiff = d?.broker_value ? total - to(d.broker_value.amount, d.broker_value.currency) : 0;
 
           return (
-            <article key={acct.id} className="money-surface p-5 sm:p-6" aria-label={`${acct.name} summary`}>
+            <article key={acct.id} id={esp?.id === acct.id ? "esp-sale" : undefined} className="money-surface scroll-mt-20 p-5 sm:p-6" aria-label={`${acct.name} summary`}>
               <header className="flex items-baseline justify-between gap-3">
                 <h3 className="text-headline text-text-primary">{acct.name}</h3>
                 <span className="rounded-full bg-bg-elevated px-2 py-0.5 text-caption font-semibold tracking-wide text-text-secondary">{native}</span>
@@ -149,9 +140,8 @@ export function BrokerageSummary({
                     ? "Cash only"
                     : `${stale ? "Stale price · " : ""}${[...sources].join(" + ")}${latest ? `, last trade ${formatQuoteTime(latest)}` : ""}`}
               </p>
-              {showBalances && !registered && shares.length > 0 && (
-                <SaleEstimate account={acct} securities={shares} proceeds={proceeds}
-                  availableCash={availableCash} onSaved={onSaved} />
+              {showBalances && !registered(acct) && sale.securities.length > 0 && (!esp || esp.id === acct.id || d?.ontario_sale_2026) && (
+                <SaleEstimate account={acct} sale={sale} employee={esp?.id === acct.id} onSaved={onSaved} />
               )}
             </article>
           );

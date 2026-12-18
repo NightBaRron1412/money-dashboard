@@ -61,6 +61,7 @@ import { detectSpendingAnomalies, forecastCashFlow, type CashFlowForecast } from
 import { isIncludedInMonthlyTotals, monthlyAmount } from "@/lib/money/transaction-filters";
 import { TakeTourButton } from "./tour/take-tour-button";
 import { computeInvestmentsBase, computeNetWorthBase, isCashSymbol, valueBalances } from "@/lib/money/net-worth";
+import { brokerageSale, espAccount, saleTotals } from "@/lib/money/esp";
 import { computeBudgetStatus } from "@/lib/money/budget";
 
 const AI_INSIGHTS_CACHE_KEY = "money:ai-insights:v2";
@@ -201,8 +202,11 @@ export function DashboardContent({
   const pricesPending = !!symbolsQuery && quotesFor !== symbolsQuery;
 
   useEffect(() => {
-    fetchQuotes();
-  }, [fetchQuotes]);
+    void fetchQuotes();
+    if (!symbolsQuery) return;
+    const timer = window.setInterval(fetchQuotes, 5 * 60 * 1000);
+    return () => window.clearInterval(timer);
+  }, [fetchQuotes, symbolsQuery]);
 
   // Capture today's net worth snapshot once per day (fire-and-forget). Gated by
   // localStorage so it runs at most once per browser/day, but the flag is only
@@ -485,6 +489,12 @@ export function DashboardContent({
     creditCardDebtBase: ccDebtBase,
   });
 
+  const esp = espAccount(accounts);
+  const sale = esp && brokerageSale(esp, holdings, balances[esp.id] ?? 0, stockQuotes, fx);
+  const totals = sale && !pricesPending
+    ? saleTotals(sale, cashTotalBase, portfolioPricesMissing ? null : netWorthBase, baseCurrency, fx)
+    : null;
+
   // This month
   const monthTxs = monthlyTransactions.filter(
     (t) => t.date >= from && t.date <= to
@@ -661,6 +671,12 @@ export function DashboardContent({
       <div className="overview-grid grid gap-3 sm:gap-4 lg:grid-cols-[minmax(0,1.38fr)_minmax(345px,1fr)]">
         <div data-tour="summary-stats" className="h-full min-w-0">
           <NetWorthHero
+            saleSummary={esp && sale && sale.securities.length ? {
+              totals,
+              setup: !esp.balance_details?.ontario_sale_2026 || sale.changed,
+              settingsHref: `${appBase}/settings#settings-esp`,
+              stocksHref: `${appBase}/stocks#esp-sale`,
+            } : undefined}
             netWorth={netWorthBase}
             baseCurrency={baseCurrency}
             approximate={portfolioPricesMissing}

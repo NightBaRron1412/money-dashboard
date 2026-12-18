@@ -79,7 +79,14 @@ export function NetWorthHero({
   fx,
   today,
   reportsHref,
+  saleSummary,
 }: {
+  saleSummary?: {
+    totals: { afterTax: number | null; spendable: number; tax: number } | null;
+    setup: boolean;
+    settingsHref: string;
+    stocksHref: string;
+  };
   netWorth: number;
   baseCurrency: CurrencyCode;
   approximate: boolean;
@@ -186,6 +193,26 @@ export function NetWorthHero({
             {shown ? shortDate(shown.label) : hasChart ? RANGE_WORDS[range] : "Cash + investments − credit cards"}
           </span>
         </div>
+        {saleSummary && (
+          <div className="mt-4 border-t border-border-subtle pt-3">
+            <dl className="grid grid-cols-2 gap-2">
+              {([["After-tax net worth", saleSummary.totals?.afterTax],
+                ["Spendable cash", saleSummary.totals?.spendable]] as const).map(([label, amount]) => (
+                <div key={label} className="min-w-0">
+                  <dt className="text-caption text-text-secondary">{label}</dt>
+                  <dd className="mt-1 font-semibold tracking-tight text-text-primary" style={{ fontSize: "clamp(0.85rem, 4.3cqi, 1.45rem)" }}>
+                    {!showBalances ? "••••••" : amount == null ? "—" : <Money value={amount} currency={baseCurrency} />}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+            <Link className="mt-2 flex min-h-9 items-center text-caption text-accent hover:underline"
+              href={(saleSummary.setup ? saleSummary.settingsHref : saleSummary.stocksHref) as never}>
+              {saleSummary.setup ? "Review ESP tax settings" : !saleSummary.totals ? "Waiting for ESP prices or exchange rates" :
+                "Today’s estimate · Cash accounts + ESP after tax"} →
+            </Link>
+          </div>
+        )}
         {/* Fixed height, so the chart never moves under a finger while scrubbing. */}
         {hasChart ? (
           <div className="mt-1.5 h-10 overflow-hidden text-footnote text-text-secondary sm:h-5" aria-live="polite">

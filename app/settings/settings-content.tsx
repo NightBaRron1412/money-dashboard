@@ -31,6 +31,9 @@ import { Plus, Pencil, Trash2, X } from "lucide-react";
 import { useBalanceVisibility } from "../balance-visibility-provider";
 import { BackgroundNotificationSettings } from "../components/background-notification-settings";
 import { Button } from "../components/ds";
+import { SaleEstimate } from "../stocks/sale-estimate";
+import { brokerageSale, espAccount } from "@/lib/money/esp";
+import { DEFAULT_FX } from "@/lib/money/fx";
 import { AppearanceSection } from "./appearance-section";
 
 const DEFAULT_EXPENSE_CATEGORIES = [
@@ -72,7 +75,7 @@ const normalizeCategories = (raw: string[]) => {
 };
 
 export function SettingsContent() {
-  const { settings, plans, accounts, goals, loading, refresh } = useMoneyData({ scope: "settings" });
+  const { settings, plans, accounts, goals, holdings, loading, refresh } = useMoneyData({ scope: "settings" });
   const { showBalances } = useBalanceVisibility();
   const baseCurrency: CurrencyCode = settings?.base_currency ?? "CAD";
   const m = (v: number) => showBalances ? formatMoney(v, baseCurrency) : HIDDEN_BALANCE;
@@ -189,6 +192,11 @@ export function SettingsContent() {
     await refresh();
   };
 
+  const esp = espAccount(accounts);
+  useEffect(() => {
+    if (!loading && location.hash === "#settings-esp") document.getElementById("settings-esp")?.scrollIntoView();
+  }, [loading]);
+
   if (loading) {
     return (
       <PageSkeleton />
@@ -208,8 +216,22 @@ export function SettingsContent() {
         }
       />
 
-      <nav aria-label="Settings sections" className="money-settings-nav"><a href="#settings-appearance" onClick={() => { const target = document.getElementById("settings-appearance"); if (target instanceof HTMLDetailsElement) target.open = true; }}>Appearance</a><a href="#settings-currency" onClick={() => { const target = document.getElementById("settings-currency"); if (target instanceof HTMLDetailsElement) target.open = true; }}>Currency</a><a href="#settings-personalization" onClick={() => { const target = document.getElementById("settings-personalization"); if (target instanceof HTMLDetailsElement) target.open = true; }}>AI greeting preferences</a><a href="#settings-expense-categories" onClick={() => { const target = document.getElementById("settings-expense-categories"); if (target instanceof HTMLDetailsElement) target.open = true; }}>Expense categories</a><a href="#settings-reminders" onClick={() => { const target = document.getElementById("settings-reminders"); if (target instanceof HTMLDetailsElement) target.open = true; }}>Reminder timing</a><a href="#settings-budget" onClick={() => { const target = document.getElementById("settings-budget"); if (target instanceof HTMLDetailsElement) target.open = true; }}>Budget & paycheck</a></nav>
+      <nav aria-label="Settings sections" className="money-settings-nav">{esp && <a href="#settings-esp">ESP tax</a>}<a href="#settings-appearance" onClick={() => { const target = document.getElementById("settings-appearance"); if (target instanceof HTMLDetailsElement) target.open = true; }}>Appearance</a><a href="#settings-currency" onClick={() => { const target = document.getElementById("settings-currency"); if (target instanceof HTMLDetailsElement) target.open = true; }}>Currency</a><a href="#settings-personalization" onClick={() => { const target = document.getElementById("settings-personalization"); if (target instanceof HTMLDetailsElement) target.open = true; }}>AI greeting preferences</a><a href="#settings-expense-categories" onClick={() => { const target = document.getElementById("settings-expense-categories"); if (target instanceof HTMLDetailsElement) target.open = true; }}>Expense categories</a><a href="#settings-reminders" onClick={() => { const target = document.getElementById("settings-reminders"); if (target instanceof HTMLDetailsElement) target.open = true; }}>Reminder timing</a><a href="#settings-budget" onClick={() => { const target = document.getElementById("settings-budget"); if (target instanceof HTMLDetailsElement) target.open = true; }}>Budget & paycheck</a></nav>
       <div className="space-y-8">
+        {esp && (
+          <section id="settings-esp" className="money-surface p-5 sm:p-6">
+            <h2 className="font-display text-headline">ESP tax · Ontario 2026</h2>
+            <p className="mt-1 text-subhead text-text-secondary">{esp.name} · CAD</p>
+            <p className="mt-2 text-footnote text-text-secondary">
+              Overview assumes you sell the shares tracked here. Other investments stay invested.
+              Use taxable income from line 26000 to replace the salary estimate when available.
+            </p>
+            {showBalances ? (
+              <SaleEstimate settings employee account={esp} sale={brokerageSale(esp, holdings, 0, {}, DEFAULT_FX)}
+                onSaved={() => refresh(["accounts"])} />
+            ) : <p className="mt-3 text-footnote">Show balances to edit your tax details.</p>}
+          </section>
+        )}
         <AppearanceSection />
 
         {/* Currency */}
