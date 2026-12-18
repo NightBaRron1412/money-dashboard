@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { trendPath } from "@/lib/money/trend-line";
 import { cn } from "@/lib/utils";
 
 /** Eight chart hues at matched lightness; they adapt to the theme. */
@@ -59,6 +60,7 @@ export type TrendPoint = { label: string; value: number };
 export function TrendChart({
   data,
   height = 140,
+  smoothing = 0,
   color = "var(--accent)",
   onScrub,
   label,
@@ -66,6 +68,8 @@ export function TrendChart({
   className,
 }: {
   data: TrendPoint[];
+  /** Maximum visual adjustment in pixels. Scrubbing always uses the original data. */
+  smoothing?: number;
   height?: number;
   color?: string;
   onScrub?: (index: number | null) => void;
@@ -110,17 +114,7 @@ export function TrendChart({
     }));
   }, [data, width, scale]);
 
-  const path = React.useMemo(() => {
-    if (!points.length) return "";
-    let d = `M${points[0].x},${points[0].y}`;
-    for (let i = 1; i < points.length; i++) {
-      const p0 = points[i - 1];
-      const p1 = points[i];
-      const cx = (p0.x + p1.x) / 2;
-      d += ` C${cx},${p0.y} ${cx},${p1.y} ${p1.x},${p1.y}`;
-    }
-    return d;
-  }, [points]);
+  const path = React.useMemo(() => trendPath(points, smoothing), [points, smoothing]);
 
   const set = (index: number | null) => {
     setActive(index);
