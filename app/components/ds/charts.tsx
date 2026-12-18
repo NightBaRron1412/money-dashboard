@@ -61,6 +61,8 @@ export function TrendChart({
   data,
   height = 140,
   smoothing = 0,
+  bars = false,
+  tooltip,
   color = "var(--accent)",
   onScrub,
   label,
@@ -70,6 +72,8 @@ export function TrendChart({
   data: TrendPoint[];
   /** Maximum visual adjustment in pixels. Scrubbing always uses the original data. */
   smoothing?: number;
+  bars?: boolean;
+  tooltip?: (point: TrendPoint) => string;
   height?: number;
   color?: string;
   onScrub?: (index: number | null) => void;
@@ -97,12 +101,15 @@ export function TrendChart({
     const values = data.map((d) => d.value);
     const min = Math.min(...values);
     const max = Math.max(...values);
-    const pad = (max - min) * 0.12 || 1;
+    // Balance bars share a true zero baseline, including for negative net worth.
+    const floor = bars ? Math.min(0, min) : min;
+    const ceiling = bars ? Math.max(0, max) : max;
+    const pad = (ceiling - floor) * (bars ? 0.025 : 0.12) || 1;
     const top = formatValue ? 22 : 8;
     const usable = height - top - (formatValue ? 22 : 4);
-    const y = (v: number) => top + usable - ((v - (min - pad)) / (max + pad - (min - pad))) * usable;
+    const y = (v: number) => top + usable - ((v - (floor - pad)) / (ceiling + pad - (floor - pad))) * usable;
     return { min, max, y };
-  }, [data, width, height, formatValue]);
+  }, [data, width, height, formatValue, bars]);
 
   const points = React.useMemo(() => {
     if (!scale) return [];
@@ -176,6 +183,10 @@ export function TrendChart({
 
   const marker = points[active != null && active < points.length ? active : points.length - 1];
 
+  const stride = Math.max(1, Math.ceil(points.length * 4 / Math.max(width, 1)));
+  const barWidth = Math.max(1, (width - 14) * stride / Math.max(1, points.length - 1) * 0.68);
+  const baseline = scale?.y(0) ?? 0;
+
   return (
     <div
       ref={ref}
@@ -200,7 +211,7 @@ export function TrendChart({
               <stop offset="1" stopColor={color} stopOpacity="0" />
             </linearGradient>
           </defs>
-          {formatValue && scale ? (
+          {formatValue && scale && !bars && scale.min !== scale.max ? (
             <g className="text-caption" fill="var(--text-tertiary)">
               {[
                 { v: scale.max, y: scale.y(scale.max), dy: -6 },
@@ -216,23 +227,49 @@ export function TrendChart({
               ))}
             </g>
           ) : null}
-          <path className="ds-trend-area" d={`${path} L${points[points.length - 1].x},${height} L${points[0].x},${height} Z`} fill={`url(#${gradientId})`} />
-          <path
-            className="ds-trend-line"
-            pathLength={1}
-            d={path}
-            fill="none"
-            stroke={color}
-            strokeWidth={2.25}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
+          {bars ? (
+            <g fill={color}>
+              <line x1={0} x2={width} y1={baseline} y2={baseline} stroke="currentColor" opacity=".25" />
+              {points.map(({ x, y }, i) => {
+                // Sample from the latest day backwards on narrow screens. Scrubbing retains every day.
+                if ((points.length - 1 - i) % stride !== 0) return null;
+                return (
+                  <rect key={i} className="worth-bar" x={x - barWidth / 2} y={Math.min(y, baseline)}
+                    width={barWidth} height={Math.abs(y - baseline)} rx={Math.min(3, barWidth / 2)}
+                    opacity={active == null ? 0.48 + 0.52 * i / points.length : 0.48}
+                    style={{ transformOrigin: `0 ${baseline}px`, animationDelay: `${260 * i / points.length}ms` }} />
+                );
+              })}
+              {active != null && <rect x={marker.x - barWidth / 2} y={Math.min(marker.y, baseline)}
+                width={barWidth} height={Math.abs(marker.y - baseline)} rx={2} fill="white" />}
+            </g>
+          ) : (
+            <>
+              <path className="ds-trend-area" d={`${path} L${points[points.length - 1].x},${height} L${points[0].x},${height} Z`} fill={`url(#${gradientId})`} />
+              <path
+                className="ds-trend-line"
+                pathLength={1}
+                d={path}
+                fill="none"
+                stroke={color}
+                strokeWidth={2.25}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </>
+          )}
           {active != null ? (
             <line x1={marker.x} x2={marker.x} y1={0} y2={height} stroke="var(--text-tertiary)" strokeWidth={1} strokeDasharray="3 4" />
           ) : null}
           <circle cx={marker.x} cy={marker.y} r={5} fill={color} stroke="var(--bg-secondary)" strokeWidth={2.5} />
         </svg>
       ) : null}
+      {tooltip && active != null && data[active] && marker && (
+        <span aria-hidden className="worth-tip" style={{
+          left: Math.max(0, Math.min(width - 148, marker.x - 74)),
+          top: marker.y > 52 ? marker.y - 46 : marker.y + 14,
+        }}>{tooltip(data[active])}</span>
+      )}
     </div>
   );
 }

@@ -2,12 +2,12 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { ArrowDownRight, ArrowUpRight } from "lucide-react";
+import { ArrowDownRight, ArrowUpRight, BarChart3, LineChart } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Money, SegmentedControl, Skeleton, Surface, TrendChart, type TrendPoint } from "../ds";
 import { useBalanceVisibility } from "../../balance-visibility-provider";
 import { convertCurrency } from "@/lib/money/fx";
-import { formatMoneyCompact } from "@/lib/money/format";
+import { formatMoneyCompact, formatMoney } from "@/lib/money/format";
 import type {
   Account,
   CreditCard,
@@ -100,6 +100,7 @@ export function NetWorthHero({
   reportsHref: string;
 }) {
   const { showBalances } = useBalanceVisibility();
+  const [bars, setBars] = React.useState(false);
   const [range, setRange] = React.useState<Range>("3M");
   const [scrub, setScrub] = React.useState<number | null>(null);
   const priceHistory = usePriceHistory(ledger.holdings, !pending);
@@ -163,14 +164,30 @@ export function NetWorthHero({
   const pct = hasChart && Math.abs(first) > 0.005 ? (change / Math.abs(first)) * 100 : null;
   const up = change >= 0;
 
-  const chartLabel = hasChart
+  const chartLabel = hasChart && showBalances
     ? `Net worth over ${RANGE_WORDS[range]}, ${up ? "up" : "down"} ${pct != null ? `${Math.abs(pct).toFixed(1)}%` : ""}. Use arrow keys to read each day.`
     : "Net worth";
 
   return (
     <Surface padding="none" className="money-worth-surface flex h-full flex-col overflow-hidden">
       <div className="px-5 pt-5 sm:px-7 sm:pt-7">
-        <p className="text-subhead font-medium text-text-secondary">Total net worth</p>
+        <div className="flex items-center justify-between gap-2">
+          <p className="text-subhead font-medium text-text-secondary">Total net worth</p>
+          {hasChart && (
+            <div className="worth-modes" role="group" aria-label="Net worth chart style">
+              {[false, true].map((mode) => {
+                const Icon = mode ? BarChart3 : LineChart;
+                return (
+                  <button key={String(mode)} type="button" aria-pressed={bars === mode}
+                    aria-label={mode ? "Bar chart" : "Line chart"}
+                    onClick={() => { setBars(mode); setScrub(null); }}>
+                    <Icon size={18} aria-hidden />
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
         <div className="mt-1.5 font-display text-[clamp(2.5rem,6vw,4rem)] font-semibold leading-[1.05] tracking-[-0.035em] text-text-primary">
           {pending ? (
             <Skeleton className="h-[1em] w-64 max-w-full rounded-tile" />
@@ -178,7 +195,7 @@ export function NetWorthHero({
             <Money value={value} currency={baseCurrency} approximate={approximate && !shown} />
           )}
         </div>
-        <div className="mt-2 flex min-h-[22px] flex-wrap items-center gap-x-2 gap-y-1 text-subhead">
+        <div className="worth-change mt-2 flex min-h-[22px] flex-wrap items-center gap-x-2 gap-y-1 text-subhead">
           {hasChart && showBalances ? (
             <span className={cn("inline-flex items-center gap-1 font-semibold tabular-nums", up ? "text-positive" : "text-negative")}>
               {up ? <ArrowUpRight className="h-4 w-4" aria-hidden /> : <ArrowDownRight className="h-4 w-4" aria-hidden />}
@@ -187,11 +204,11 @@ export function NetWorthHero({
             </span>
           ) : null}
           <span className="text-text-tertiary">
-            {shown ? shortDate(shown.label) : hasChart ? RANGE_WORDS[range] : "Cash + investments − credit cards"}
+            {shown ? shortDate(shown.label) : hasChart ? RANGE_WORDS[range].replace("the past ", "Past ") : "Cash + investments − credit cards"}
           </span>
         </div>
         {saleSummary && (
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-border-subtle pt-3">
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 border-t border-border-subtle pt-2">
             <dl>
               <dt className="text-caption text-text-secondary">After-tax net worth</dt>
               <dd className="mt-1 text-headline font-semibold tracking-tight text-text-primary">
@@ -201,21 +218,21 @@ export function NetWorthHero({
             </dl>
             <Link className="flex min-h-11 items-center text-footnote text-accent hover:underline"
               href={(saleSummary.setup ? saleSummary.settingsHref : saleSummary.stocksHref) as never}>
-              {saleSummary.setup ? "Review ESP tax settings" : saleSummary.afterTax == null
+              {saleSummary.setup ? "ESP tax settings" : saleSummary.afterTax == null
                 ? "Waiting for prices or exchange rates" : "ESP tax details"} →
             </Link>
           </div>
         )}
         {/* Fixed height, so the chart never moves under a finger while scrubbing. */}
         {hasChart ? (
-          <div className="mt-1.5 h-10 overflow-hidden text-footnote text-text-secondary sm:h-5" aria-live="polite">
+          <div className="mt-2 h-6 overflow-x-auto whitespace-nowrap text-footnote text-text-secondary" aria-live="polite">
             {why && showBalances && Math.abs(why.change) >= 0.5 ? (
-              <p className="flex flex-wrap gap-x-3 gap-y-0.5">
+              <p className="flex w-max gap-x-3">
             <span className="font-medium text-text-primary">
               {why.change >= 0 ? "Up" : "Down"} <Money value={Math.abs(why.change)} currency={baseCurrency} animate={false} /> {why.when}
             </span>
             {why.items.map((d, i) => (
-              <span key={i} className="max-w-[16rem] truncate">
+              <span key={i} className="shrink-0">
                 {d.label} <Money value={d.amount} currency={baseCurrency} signed animate={false} />
               </span>
             ))}
@@ -236,16 +253,18 @@ export function NetWorthHero({
       </div>
 
       {hasChart ? (
-        <div className="mt-auto pt-2 sm:pt-5">
+        <div className="mt-auto px-3 pt-1 sm:px-5 sm:pt-3">
           <TrendChart
-            key={range}
+            key={range + bars}
+            bars={bars}
+            tooltip={showBalances ? (point) => formatMoney(point.value, baseCurrency) : undefined}
             smoothing={range === "1M" ? 0 : range === "3M" ? 2 : 3}
             data={points}
-            height={160}
+            height={150}
             onScrub={setScrub}
             label={chartLabel}
             formatValue={showBalances ? (v) => formatMoneyCompact(v, baseCurrency) : undefined}
-            color={up ? "var(--status-positive)" : "var(--status-negative)"}
+            color={points[points.length - 1].value >= first ? "var(--status-positive)" : "var(--status-negative)"}
             className="rounded-none"
           />
           <div className="flex justify-between px-[7px] pb-1 pt-1.5 text-caption tabular-nums text-text-tertiary" aria-hidden>
@@ -262,7 +281,7 @@ export function NetWorthHero({
         <div className="mt-auto" />
       )}
 
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border-subtle px-5 py-3 sm:px-7">
+      <div className="worth-footer flex flex-wrap items-center justify-between gap-2 px-4 py-3 sm:px-7">
         {showRanges ? (
           <SegmentedControl<Range>
             label="Chart range"
@@ -275,8 +294,8 @@ export function NetWorthHero({
           <span className="text-footnote text-text-tertiary">Cash + investments − credit cards</span>
         )}
         <div className="flex items-center gap-3">
-          <Link href={reportsHref as never} className="text-footnote font-semibold text-accent hover:underline">
-            View reports
+          <Link href={reportsHref as never} className="inline-flex min-h-11 items-center text-footnote font-semibold text-accent hover:underline">
+            Reports →
           </Link>
         </div>
       </div>
