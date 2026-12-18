@@ -104,7 +104,7 @@ const scopes = {
   income: ["accounts", "transactions", "creditCardPayments", "plans", "settings"],
   stocks: ["accounts", "transactions", "creditCardPayments", "holdings", "dividends"],
   reports: ["transactions", "settings"],
-  settings: ["settings", "plans", "accounts", "goals"],
+  settings: ["settings", "plans", "accounts", "goals", "holdings"],
   subscriptions: ["subscriptions", "accounts", "creditCards", "transactions", "creditCardCharges", "settings"],
   accounts: ["accounts", "transactions", "holdings", "creditCards", "creditCardCharges", "creditCardPayments", "settings"],
   goals: ["accounts", "goals", "goalAccounts", "plans", "holdings", "transactions", "creditCardPayments", "settings"],
