@@ -101,14 +101,18 @@ export function TrendChart({
     const values = data.map((d) => d.value);
     const min = Math.min(...values);
     const max = Math.max(...values);
-    // Balance bars share a true zero baseline, including for negative net worth.
-    const floor = bars ? Math.min(0, min) : min;
-    const ceiling = bars ? Math.max(0, max) : max;
+    // Zoom balance bars to the selected period. Leave a quarter of the
+    // range below the shortest bar and avoid exaggerating tiny fluctuations.
+    // Keep zero as the baseline whenever the balance crosses zero.
+    const margin = Math.max((max - min) / 4, Math.max(Math.abs(min), Math.abs(max)) * 0.01, 0.01);
+    const base = max === min ? 0 : min > 0 ? Math.max(0, min - margin) : Math.min(0, max + margin);
+    const floor = bars ? Math.min(base, min) : min;
+    const ceiling = bars ? Math.max(base, max) : max;
     const pad = (ceiling - floor) * (bars ? 0.025 : 0.12) || 1;
     const top = formatValue ? 22 : 8;
     const usable = height - top - (formatValue ? 22 : 4);
     const y = (v: number) => top + usable - ((v - (floor - pad)) / (ceiling + pad - (floor - pad))) * usable;
-    return { min, max, y };
+    return { base, floor, ceiling, y };
   }, [data, width, height, formatValue, bars]);
 
   const points = React.useMemo(() => {
@@ -185,7 +189,7 @@ export function TrendChart({
 
   const stride = Math.max(1, Math.ceil(points.length * 4 / Math.max(width, 1)));
   const barWidth = Math.max(1, (width - 14) * stride / Math.max(1, points.length - 1) * 0.68);
-  const baseline = scale?.y(0) ?? 0;
+  const baseline = scale ? scale.y(scale.base) : 0;
 
   return (
     <div
@@ -211,16 +215,16 @@ export function TrendChart({
               <stop offset="1" stopColor={color} stopOpacity="0" />
             </linearGradient>
           </defs>
-          {formatValue && scale && !bars && scale.min !== scale.max ? (
+          {formatValue && scale && scale.floor !== scale.ceiling ? (
             <g className="text-caption" fill="var(--text-tertiary)">
               {[
-                { v: scale.max, y: scale.y(scale.max), dy: -6 },
-                { v: scale.min, y: scale.y(scale.min), dy: 15 },
+                { v: scale.ceiling, y: scale.y(scale.ceiling), dy: -6 },
+                { v: scale.floor, y: scale.y(scale.floor), dy: 15 },
               ].map((g, i) => (
                 <g key={i}>
                   <line x1={0} x2={width} y1={g.y} y2={g.y} stroke="var(--border-strong)" strokeWidth={1} strokeDasharray="2 4" />
                   <text x={width - 8} y={g.y + g.dy} textAnchor="end" fontSize={11} className="tabular-nums">
-                    {i === 0 ? "High " : "Low "}
+                    {bars && g.v === scale.base ? "Base " : i === 0 ? "High " : "Low "}
                     {formatValue(g.v)}
                   </text>
                 </g>
