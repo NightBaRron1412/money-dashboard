@@ -61,7 +61,7 @@ import { detectSpendingAnomalies, forecastCashFlow, type CashFlowForecast } from
 import { isIncludedInMonthlyTotals, monthlyAmount } from "@/lib/money/transaction-filters";
 import { TakeTourButton } from "./tour/take-tour-button";
 import { computeInvestmentsBase, computeNetWorthBase, isCashSymbol, valueBalances } from "@/lib/money/net-worth";
-import { brokerageSale, espAccount, saleTotals } from "@/lib/money/esp";
+import { brokerageSale, espAccount, afterTaxNetWorth } from "@/lib/money/esp";
 import { computeBudgetStatus } from "@/lib/money/budget";
 
 const AI_INSIGHTS_CACHE_KEY = "money:ai-insights:v2";
@@ -491,8 +491,8 @@ export function DashboardContent({
 
   const esp = espAccount(accounts);
   const sale = esp && brokerageSale(esp, holdings, balances[esp.id] ?? 0, stockQuotes, fx);
-  const totals = sale && !pricesPending
-    ? saleTotals(sale, cashTotalBase, portfolioPricesMissing ? null : netWorthBase, baseCurrency, fx)
+  const afterTax = sale && !pricesPending
+    ? afterTaxNetWorth(sale, portfolioPricesMissing ? null : netWorthBase, baseCurrency, fx)
     : null;
 
   // This month
@@ -672,7 +672,7 @@ export function DashboardContent({
         <div data-tour="summary-stats" className="h-full min-w-0">
           <NetWorthHero
             saleSummary={esp && sale && sale.securities.length ? {
-              totals,
+              afterTax,
               setup: !esp.balance_details?.ontario_sale_2026 || sale.changed,
               settingsHref: `${appBase}/settings#settings-esp`,
               stocksHref: `${appBase}/stocks#esp-sale`,

@@ -82,7 +82,7 @@ export function NetWorthHero({
   saleSummary,
 }: {
   saleSummary?: {
-    totals: { afterTax: number | null; spendable: number; tax: number } | null;
+    afterTax: number | null;
     setup: boolean;
     settingsHref: string;
     stocksHref: string;
@@ -191,22 +191,18 @@ export function NetWorthHero({
           </span>
         </div>
         {saleSummary && (
-          <div className="mt-4 border-t border-border-subtle pt-3">
-            <dl className="grid grid-cols-2 gap-2">
-              {([["After-tax net worth", saleSummary.totals?.afterTax],
-                ["Spendable cash", saleSummary.totals?.spendable]] as const).map(([label, amount]) => (
-                <div key={label} className="min-w-0">
-                  <dt className="text-caption text-text-secondary">{label}</dt>
-                  <dd className="mt-1 font-semibold tracking-tight text-text-primary" style={{ fontSize: "clamp(0.85rem, 4.3cqi, 1.45rem)" }}>
-                    {!showBalances ? "••••••" : amount == null ? "—" : <Money value={amount} currency={baseCurrency} />}
-                  </dd>
-                </div>
-              ))}
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-border-subtle pt-3">
+            <dl>
+              <dt className="text-caption text-text-secondary">After-tax net worth</dt>
+              <dd className="mt-1 text-headline font-semibold tracking-tight text-text-primary">
+                {!showBalances ? "••••••" : saleSummary.afterTax == null ? "—" :
+                  <Money value={saleSummary.afterTax} currency={baseCurrency} />}
+              </dd>
             </dl>
-            <Link className="mt-2 flex min-h-9 items-center text-caption text-accent hover:underline"
+            <Link className="flex min-h-11 items-center text-footnote text-accent hover:underline"
               href={(saleSummary.setup ? saleSummary.settingsHref : saleSummary.stocksHref) as never}>
-              {saleSummary.setup ? "Review ESP tax settings" : !saleSummary.totals ? "Waiting for ESP prices or exchange rates" :
-                "Today’s estimate · Cash accounts + ESP after tax"} →
+              {saleSummary.setup ? "Review ESP tax settings" : saleSummary.afterTax == null
+                ? "Waiting for prices or exchange rates" : "ESP tax details"} →
             </Link>
           </div>
         )}

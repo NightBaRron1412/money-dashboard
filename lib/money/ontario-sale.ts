@@ -57,6 +57,6 @@ export function estimateOntarioSale(plan: OntarioSale, proceeds: number, availab
   const federal = after.federal - before.federal;
   const ontario = after.ontario - before.ontario;
   const tax = federal + ontario;
-  return { proceeds, availableCash, gain, offset, taxable, federal, ontario, tax,
+  return { proceeds, availableCash, fees, gain, offset, taxable, federal, ontario, tax,
     spendable: proceeds + availableCash - fees - tax };
 }

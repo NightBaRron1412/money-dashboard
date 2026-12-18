@@ -36,7 +36,7 @@ export function SaleEstimate(props: Props) {
       )}
       {!settings && result && saved && (
         <div className="mb-3 rounded-2xl bg-bg-elevated px-4 py-3">
-          <p className="text-footnote font-medium text-text-secondary">Spendable after sale · Ontario 2026</p>
+          <p className="text-footnote font-medium text-text-secondary">After-tax sale estimate · Ontario 2026</p>
           <p className="my-1 break-words font-display text-title-2 font-semibold tabular-nums">{cad(result.spendable)}</p>
           <dl className="space-y-1 text-footnote text-text-secondary">
             {Object.entries({ "Sale proceeds": result.proceeds, "Adjusted cost base": saved.acb,
@@ -123,7 +123,7 @@ function SaleEditor({ account, sale, employee, settings, onSaved, close }: Props
   }
 
   return (
-    <Modal open onClose={() => { if (!busy) close(); }} title={settings ? "ESP tax settings" : "Spendable after sale"}>
+    <Modal open onClose={() => { if (!busy) close(); }} title={settings ? "ESP tax settings" : "After-tax sale estimate"}>
       <form className="space-y-4" onSubmit={e => { e.preventDefault(); void save(); }}>
         <p className="text-subhead text-text-secondary">{account.name} · Ontario 2026 · CAD</p>
         <label className="flex items-center gap-3 text-subhead font-medium">
@@ -163,7 +163,7 @@ function SaleEditor({ account, sale, employee, settings, onSaved, close }: Props
         </details>
         {confirmed && result ? (
           <div className="rounded-2xl bg-bg-elevated p-4" aria-live="polite">
-            <p className="text-footnote font-medium text-text-secondary">Estimated spendable cash</p>
+            <p className="text-footnote font-medium text-text-secondary">Estimated balance after sale</p>
             <p className="mt-1 break-words font-display text-title-1 font-semibold">{cad(result.spendable)}</p>
             <dl className="mt-3 space-y-2 text-footnote">
               {Object.entries({

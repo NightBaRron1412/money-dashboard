@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Account, Holding } from "@/lib/money/database.types";
-import { brokerageSale, espAccount, positionKey, saleTotals } from "@/lib/money/esp";
+import { brokerageSale, espAccount, positionKey, afterTaxNetWorth } from "@/lib/money/esp";
 import { DEFAULT_FX } from "@/lib/money/fx";
 
 const stock = { id: "test", account_id: "plan", symbol: "XYZ", shares: 10, cost_basis: 800, cost_currency: "USD" } as Holding;
@@ -20,22 +20,19 @@ describe("ESP totals", () => {
     expect(espAccount([account, { ...account, name: "ESPP" }])).toBeUndefined();
   });
 
-  it("converts the shares at sale FX, keeps historical CAD cost, and excludes reserves only from spendable cash", () => {
+  it("converts the shares at sale FX, keeps historical CAD cost, and deducts only tax and fees from net worth", () => {
     const sale = brokerageSale(account, [stock, { ...stock, account_id: "tfsa" }], 150, quotes, fx);
     expect(sale.result?.gain).toBeCloseTo(1540 - 1170 - 5);
-    const totals = saleTotals(sale, 1000, 10000, "CAD", fx)!;
-    expect(totals.afterTax).toBeCloseTo(10000 - totals.tax - 5);
-    expect(totals.spendable).toBeCloseTo(1000 + 1540 + 140 - 5 - totals.tax);
-    expect(saleTotals(sale, 0, null, "USD", fx)?.spendable).toBeCloseTo(sale.result!.spendable / 1.4);
+    const deductions = sale.result!.tax + 5;
+    expect(afterTaxNetWorth(sale, 10000, "CAD", fx)).toBeCloseTo(10000 - deductions);
+    expect(afterTaxNetWorth(sale, 10000, "USD", fx)).toBeCloseTo(10000 - deductions / 1.4);
   });
 
-  it("blocks invalid estimates but keeps spendable cash independent of unrelated missing quotes", () => {
+  it("blocks invalid estimates and incomplete net worth", () => {
     expect(brokerageSale(account, [stock], 0, {}, fx).result).toBeNull();
     expect(brokerageSale(account, [stock], 0, quotes, DEFAULT_FX).result).toBeNull();
     expect(brokerageSale(account, [{ ...stock, shares: 11 }], 0, quotes, fx).result).toBeNull();
     const sale = brokerageSale(account, [stock], 0, quotes, fx);
-    const totals = saleTotals(sale, 500, null, "CAD", fx);
-    expect(totals?.afterTax).toBeNull();
-    expect(totals?.spendable).toBeGreaterThan(500);
+    expect(afterTaxNetWorth(sale, null, "CAD", fx)).toBeNull();
   });
 });
