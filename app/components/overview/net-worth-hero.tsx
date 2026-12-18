@@ -125,10 +125,7 @@ export function NetWorthHero({
   const points = React.useMemo<TrendPoint[]>(() => {
     if (!full) return [];
     const slice = full.points.slice(-(RANGE_DAYS[range] + 1));
-    // Keep the line readable: about 120 points at most, always ending today.
-    const step = Math.ceil(slice.length / 120);
-    const thinned = step > 1 ? slice.filter((_, i) => (slice.length - 1 - i) % step === 0) : slice;
-    return thinned.map((p) => ({ label: p.date, value: p.value }));
+    return slice.map((p) => ({ label: p.date, value: p.value }));
   }, [full, range]);
   const anchored = (full?.anchors ?? 0) > 0;
   const fullDays = React.useMemo(() => (full ? full.points.map((p) => p.date) : []), [full]);
@@ -246,6 +243,7 @@ export function NetWorthHero({
         <div className="mt-auto pt-2 sm:pt-5">
           <TrendChart
             key={range}
+            smoothing={range === "1M" ? 0 : range === "3M" ? 2 : 3}
             data={points}
             height={160}
             onScrub={setScrub}
