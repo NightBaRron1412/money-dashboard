@@ -24,7 +24,6 @@ import {
   SectionHeader,
   SegmentedControl,
   Skeleton,
-  Spinner,
   StatTile,
   Surface,
   buttonStyles,
@@ -86,18 +85,22 @@ export function DashboardContent({
   const [aiInsights, setAiInsights] = useState<string | null>(null);
   const [aiInsightsLoading, setAiInsightsLoading] = useState(true);
 
-  const fetchAiInsights = useCallback(async (clearPrevious = false) => {
+  const [insightsFailed, setInsightsFailed] = useState(false);
+  const fetchAiInsights = useCallback(async () => {
     setAiInsightsLoading(true);
-    if (clearPrevious) setAiInsights(null);
+    setInsightsFailed(false);
     try {
-      const res = await fetch("/api/ai/insights");
-      if (!res.ok) { setAiInsightsLoading(false); return; }
-      const data = await res.json();
-      if (data.insights) {
-        setAiInsights(data.insights);
-        try { localStorage.setItem(AI_INSIGHTS_CACHE_KEY, JSON.stringify({ text: data.insights, ts: Date.now() })); } catch {}
+      const res = await fetch("/api/ai/insights", { signal: AbortSignal.timeout(20000) });
+      const text = res.ok ? (await res.json()).insights : null;
+      if (typeof text !== "string" || !text.trim()) {
+        setInsightsFailed(true);
+        return;
       }
-    } catch { /* silent */ } finally {
+      setAiInsights(text);
+      try { localStorage.setItem(AI_INSIGHTS_CACHE_KEY, JSON.stringify({ text, ts: Date.now() })); } catch {}
+    } catch {
+      setInsightsFailed(true);
+    } finally {
       setAiInsightsLoading(false);
     }
   }, []);
@@ -128,27 +131,10 @@ export function DashboardContent({
 
   // AI greeting state
   const [aiGreeting, setAiGreeting] = useState<string | null>(null);
-  const [aiGreetingLoading, setAiGreetingLoading] = useState(false);
-
-  const fetchAiGreeting = useCallback(async () => {
-    setAiGreetingLoading(true);
-    try {
-      const res = await fetch("/api/ai/greeting");
-      if (!res.ok) { setAiGreetingLoading(false); return; }
-      const data = await res.json();
-      if (data.greeting) {
-        setAiGreeting(data.greeting);
-        try { localStorage.setItem("money:ai-greeting:v2", JSON.stringify({ text: data.greeting, ts: Date.now() })); } catch {}
-      }
-    } catch { /* silent */ } finally {
-      setAiGreetingLoading(false);
-    }
-  }, []);
 
   useEffect(() => {
     if (demoMode) {
       setAiGreeting(null);
-      setAiGreetingLoading(false);
       return;
     }
     try {
@@ -158,8 +144,28 @@ export function DashboardContent({
         if (Date.now() - ts < 6 * 60 * 60 * 1000) { setAiGreeting(text); return; }
       }
     } catch {}
-    fetchAiGreeting();
-  }, [demoMode, fetchAiGreeting]);
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 10000);
+    async function loadGreeting() {
+      try {
+        const res = await fetch("/api/ai/greeting", { signal: controller.signal });
+        if (!res.ok) return;
+        const text = (await res.json()).greeting;
+        if (controller.signal.aborted || typeof text !== "string" || !text.trim()) return;
+        setAiGreeting(text);
+        localStorage.setItem("money:ai-greeting:v2", JSON.stringify({ text, ts: Date.now() }));
+      } catch {
+        // The local summary stays visible when the request or cache is unavailable.
+      } finally {
+        clearTimeout(timeout);
+      }
+    }
+    void loadGreeting();
+    return () => {
+      clearTimeout(timeout);
+      controller.abort();
+    };
+  }, [demoMode]);
   const appBase = routeBase;
   const baseCurrency: CurrencyCode = settings?.base_currency ?? "CAD";
   const m = (v: number) => showBalances ? formatMoney(v, baseCurrency) : HIDDEN_BALANCE;
@@ -581,6 +587,9 @@ export function DashboardContent({
   };
 
   const fallbackToneLine = () => {
+    if (isOverBudget) {
+      return `You're ${m(monthExpensesExRent - budgetExRent)} over your day-to-day budget this month, excluding rent.`;
+    }
     if (monthSavingsRate === null) {
       return "Add income this month so we can track your savings momentum.";
     }
@@ -747,11 +756,7 @@ export function DashboardContent({
           {isRentDueSoon && <Badge tone="caution">{`Rent ${formatRelativeDay(daysUntilRent)}`}</Badge>}
         </div>
         <p className="mt-1.5 text-body text-text-secondary">
-          {!showBalances ? "Balances hidden" : aiGreetingLoading ? (
-            <span className="inline-flex items-center gap-2 text-text-tertiary"><Spinner className="h-3.5 w-3.5" /> Thinking…</span>
-          ) : (
-            aiGreeting ?? fallbackToneLine()
-          )}
+          {!showBalances ? "Balances hidden" : (aiGreeting ?? fallbackToneLine())}
         </p>
       </section>
 
@@ -807,26 +812,31 @@ export function DashboardContent({
       )}
 
       {/* AI Insights card */}
-      {(aiInsights || aiInsightsLoading) && (
+      {(aiInsights || aiInsightsLoading || insightsFailed) && (
         <Surface data-tour="ai-insights" className="mt-6">
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-3">
               <span className="flex h-9 w-9 items-center justify-center rounded-[10px] bg-accent/10 text-accent"><Sparkles className="h-[18px] w-[18px]" /></span>
               <h2 className="font-display text-headline text-text-primary">Insights</h2>
             </div>
-            <Button variant="secondary" size="sm" onClick={() => fetchAiInsights(true)} disabled={aiInsightsLoading}>
-              {aiInsightsLoading ? "Analyzing…" : "Refresh"}
+            <Button variant="secondary" size="sm" onClick={fetchAiInsights} disabled={aiInsightsLoading}>
+              {aiInsightsLoading ? "Analyzing…" : insightsFailed ? "Retry" : "Refresh"}
             </Button>
           </div>
+          {insightsFailed && (
+            <p role="status" className="mt-3 text-footnote text-text-secondary">
+              {aiInsights ? "Couldn’t refresh. Showing your previous insights." : "Couldn’t load insights. Please try again."}
+            </p>
+          )}
           {aiInsights ? (
-            <p className="mt-3 line-clamp-5 whitespace-pre-line text-body leading-relaxed text-text-secondary sm:line-clamp-none">
+            <p className="mt-3 whitespace-pre-line [overflow-wrap:anywhere] text-body leading-relaxed text-text-secondary">
               {aiInsights.split(/(\$?\d[\d,]*\.?\d*%?|\bCA\$[\d,]+\.?\d*|\b\d+%)/g).map((part, i) =>
                 /^\$?\d[\d,]*\.?\d*%?$|^CA\$[\d,]+\.?\d*$|^\d+%$/.test(part)
                   ? <span key={i} className="font-semibold text-text-primary">{part}</span>
                   : part
               )}
             </p>
-          ) : (
+          ) : aiInsightsLoading && (
             <div className="mt-4 space-y-2.5" aria-label="Loading insights">
               <Skeleton className="h-3.5 w-[90%] rounded-full" />
               <Skeleton className="h-3.5 w-[75%] rounded-full" />
