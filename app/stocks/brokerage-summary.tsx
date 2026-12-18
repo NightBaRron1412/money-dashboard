@@ -2,7 +2,8 @@
 
 import { AlertTriangle, Clock } from "lucide-react";
 import type { Account, CurrencyCode, Holding } from "@/lib/money/database.types";
-import { convertCurrency, type FxRates } from "@/lib/money/fx";
+import { SaleEstimate } from "./sale-estimate";
+import { plausibleFx, convertCurrency, type FxRates } from "@/lib/money/fx";
 import { getInvestmentCash } from "@/lib/money/account-balances";
 import { isCashSymbol, quoteCurrency } from "@/lib/money/net-worth";
 import { isQuoteStale, QUOTE_SOURCE } from "@/lib/money/quotes";
@@ -22,6 +23,7 @@ export function BrokerageSummary({
   quotes,
   fx,
   showBalances,
+  onSaved,
 }: {
   accounts: Account[];
   balances: Record<string, number>;
@@ -29,6 +31,7 @@ export function BrokerageSummary({
   quotes: Record<string, Quote | undefined>;
   fx: FxRates;
   showBalances: boolean;
+  onSaved: () => Promise<void>;
 }) {
   const brokers = accounts.filter((a) => a.type === "investing" && !a.archived);
   if (brokers.length === 0) return null;
@@ -64,6 +67,22 @@ export function BrokerageSummary({
           const cashNative = cash.reduce((s, [c, v]) => s + to(v, c), 0);
           const d = acct.balance_details;
           const total = securities + cashNative;
+          const shares = own.filter(h => !isCashSymbol(h.symbol) && h.shares > 0);
+          const registered = /\b(TFSA|RRSP|RRIF|FHSA|RESP|RDSP|LIRA|LIF|DPSP|RPP|CELI|REER)\b/i.test(acct.name);
+          const hasFx = plausibleFx(fx);
+          const saleReady = shares.every(h => {
+            const q = quotes[h.symbol.toUpperCase()];
+            return q && q.price > 0 && !isQuoteStale(q.asOf) &&
+              (q.currency === "CAD" || (hasFx && ["USD", "EGP"].includes(q.currency)));
+          });
+          const proceeds = saleReady ? shares.reduce((sum, h) => {
+            const q = quotes[h.symbol.toUpperCase()]!;
+            return sum + convertCurrency(h.shares * q.price, quoteCurrency(q.currency), "CAD", fx);
+          }, 0) : null;
+          const reserved = d?.reserved?.amount ?? 0;
+          const cashReady = hasFx || (cash.every(([c, v]) => !v || c === "CAD") && (!reserved || native === "CAD"));
+          const availableCash = cashReady ? cash.reduce((sum, [c, v]) => sum + convertCurrency(v, c, "CAD", fx), 0)
+            - convertCurrency(reserved, native, "CAD", fx) : null;
           const m = (v: number, c: CurrencyCode = native) => (showBalances ? formatMoney(v, c) : HIDDEN_BALANCE);
           const brokerDiff = d?.broker_value ? total - to(d.broker_value.amount, d.broker_value.currency) : 0;
 
@@ -130,6 +149,10 @@ export function BrokerageSummary({
                     ? "Cash only"
                     : `${stale ? "Stale price · " : ""}${[...sources].join(" + ")}${latest ? `, last trade ${formatQuoteTime(latest)}` : ""}`}
               </p>
+              {showBalances && !registered && shares.length > 0 && (
+                <SaleEstimate account={acct} securities={shares} proceeds={proceeds}
+                  availableCash={availableCash} onSaved={onSaved} />
+              )}
             </article>
           );
         })}

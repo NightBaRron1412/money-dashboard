@@ -22,6 +22,7 @@ export type GreetingTone = string;
 /* ---------- Row types ---------- */
 
 export interface AccountBalanceDetails {
+  ontario_sale_2026?: import("./ontario-sale").OntarioSale;
   investment_cash_source?: "ledger" | "holdings";
   contributions?: { amount: number; currency: CurrencyCode; date: string };
   /** Broker cash held for open orders; a subset of the wallet cash, not extra money. */
