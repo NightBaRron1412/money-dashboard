@@ -35,6 +35,8 @@ import { SaleEstimate } from "../stocks/sale-estimate";
 import { brokerageSale, espAccount } from "@/lib/money/esp";
 import { DEFAULT_FX } from "@/lib/money/fx";
 import { AppearanceSection } from "./appearance-section";
+import { AgentAccess } from "./agent-access";
+import { usePathname } from "next/navigation";
 
 const DEFAULT_EXPENSE_CATEGORIES = [
   "Bills",
@@ -75,6 +77,7 @@ const normalizeCategories = (raw: string[]) => {
 };
 
 export function SettingsContent() {
+  const demo = usePathname().startsWith("/demo");
   const { settings, plans, accounts, goals, holdings, loading, refresh } = useMoneyData({ scope: "settings" });
   const { showBalances } = useBalanceVisibility();
   const baseCurrency: CurrencyCode = settings?.base_currency ?? "CAD";
@@ -200,6 +203,7 @@ export function SettingsContent() {
   const sections = [
     ...(esp ? [["esp", "Share sales"]] : []),
     ["appearance", "Appearance"], ["currency", "Currency"],
+    ...(!demo ? [["agents", "AI agent access"]] : []),
     ["personalization", "AI greeting preferences"], ["expense-categories", "Expense categories"],
     ["subscription-categories", "Subscription categories"], ["reminders", "Reminder timing"],
     ["rent", "Rent settings"], ["budget", "Budget & paycheck"],
@@ -273,6 +277,7 @@ export function SettingsContent() {
           </section>
         )}
         <AppearanceSection />
+        {!demo && <AgentAccess />}
 
         {/* Currency */}
         <details id="settings-currency" className="money-settings-group rounded-2xl border border-border-subtle bg-bg-secondary p-6" open><summary><h2 className="text-base font-semibold text-text-primary">Currency</h2></summary>

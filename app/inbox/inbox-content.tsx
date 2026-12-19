@@ -1,5 +1,7 @@
 "use client";
 
+import { PagedList } from "../components/paged-list";
+
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { toast } from "sonner";
@@ -161,8 +163,9 @@ export function InboxContent() {
           description="New drafts appear here when you paste an alert or your iPhone Shortcut sends one"
         />
       ) : (
-        <ul className="space-y-4" aria-label="Drafts to review">
-          {drafts.map((d) => (
+        <PagedList key={JSON.stringify(["drafts", ])} count={drafts.length} label="drafts">{limit => (
+          <ul className="space-y-4" aria-label="Drafts to review">
+          {drafts.slice(0, limit).map((d) => (
             <li key={d.id}>
               <DraftCard
                 draft={d}
@@ -175,6 +178,7 @@ export function InboxContent() {
             </li>
           ))}
         </ul>
+          )}</PagedList>
       )}
 
       <IphoneHelp demo={demo} />

@@ -1,4 +1,6 @@
 "use client";
+
+import { PagedList } from "../components/paged-list";
 import { TransactionEditDialog, EditField } from "../components/transaction-edit-dialog";
 import { useAddIntent } from "../hooks/use-add-intent";
 import { useSharedMonth } from "../hooks/use-shared-month";
@@ -228,7 +230,6 @@ export function ExpensesContent() {
   }, [categories, category, editCategory]);
 
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const [rowLimit, setRowLimit] = useWorkspaceState("expenses.rows", 40);
   useWorkspaceScroll("expenses.scroll", !loading && fxReady && !error);
   const sortedExpenses = useMemo(() => {
     const sorted = [...expenseTransactions];
@@ -666,6 +667,7 @@ export function ExpensesContent() {
         />
       ) : (
         <div className="overflow-x-auto rounded-2xl border border-border-subtle">
+          <PagedList remember={JSON.stringify(["transactions", filterBankId, filterMonth, filterCategory, search, sortKey, sortDir])} count={sortedExpenses.length} label="transactions">{limit => (
           <table className="money-ledger-list w-full min-w-[600px] text-sm [&_th]:whitespace-nowrap [&_td]:whitespace-nowrap">
             <thead>
               <tr className="border-b border-border-subtle bg-bg-secondary">
@@ -695,7 +697,7 @@ export function ExpensesContent() {
               </tr>
             </thead>
             <tbody>
-              {sortedExpenses.slice(0, rowLimit).map((tx) => {
+              {sortedExpenses.slice(0, limit).map((tx) => {
                 const acct = accounts.find((a) => a.id === tx.account_id);
                 // Resolve credit card name for CC-linked transactions
                 const linkedCharge = tx.linked_charge_id
@@ -807,11 +809,8 @@ export function ExpensesContent() {
               })}
             </tbody>
           </table>
-          {sortedExpenses.length > rowLimit && (
-            <button type="button" className="money-more-rows" onClick={() => setRowLimit(rowLimit + 40)}>
-              Show more transactions <span>{rowLimit} of {sortedExpenses.length}</span>
-            </button>
-          )}
+          )}</PagedList>
+
         </div>
       )}
 

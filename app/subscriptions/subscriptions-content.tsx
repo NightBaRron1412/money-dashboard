@@ -1,5 +1,7 @@
 "use client";
 
+import { PagedList } from "../components/paged-list";
+
 import { useState, useMemo, useEffect, useCallback } from "react";
 import { addDays, addMonths, format, parseISO } from "date-fns";
 import { AmountField, DateField } from "../components/form-fields";
@@ -768,7 +770,8 @@ export function SubscriptionsContent() {
                 Active ({activeSubs.length})
               </h2>
               <div className="overflow-x-auto rounded-2xl border border-border-subtle">
-                <table className="money-ledger-list money-subscription-list w-full min-w-[500px] text-sm [&_th]:whitespace-nowrap [&_td]:whitespace-nowrap">
+                <PagedList key={JSON.stringify(["subscriptions", sortKey, sortDir])} count={activeSubs.length} label="subscriptions">{limit => (
+          <table className="money-ledger-list money-subscription-list w-full min-w-[500px] text-sm [&_th]:whitespace-nowrap [&_td]:whitespace-nowrap">
                   <thead>
                     <tr className="border-b border-border-subtle bg-bg-secondary">
                       <th className="px-4 py-3 text-left text-xs font-medium text-text-secondary cursor-pointer select-none hover:text-text-primary" onClick={() => toggleSort("name")}>
@@ -788,8 +791,9 @@ export function SubscriptionsContent() {
                       </th>
                     </tr>
                   </thead>
-                  <tbody>{sortSubs(activeSubs).map(renderSubRow)}</tbody>
+                  <tbody>{sortSubs(activeSubs).slice(0, limit).map(renderSubRow)}</tbody>
                 </table>
+          )}</PagedList>
               </div>
             </div>
           )}
@@ -801,7 +805,8 @@ export function SubscriptionsContent() {
                 Paused ({inactiveSubs.length})
               </h2>
               <div className="overflow-x-auto rounded-2xl border border-border-subtle">
-                <table className="money-ledger-list money-subscription-list w-full min-w-[500px] text-sm [&_th]:whitespace-nowrap [&_td]:whitespace-nowrap">
+                <PagedList key={JSON.stringify(["inactive subscriptions", sortKey, sortDir])} count={inactiveSubs.length} label="inactive subscriptions">{limit => (
+          <table className="money-ledger-list money-subscription-list w-full min-w-[500px] text-sm [&_th]:whitespace-nowrap [&_td]:whitespace-nowrap">
                   <thead>
                     <tr className="border-b border-border-subtle bg-bg-secondary">
                       <th className="px-4 py-3 text-left text-xs font-medium text-text-secondary cursor-pointer select-none hover:text-text-primary" onClick={() => toggleSort("name")}>
@@ -821,8 +826,9 @@ export function SubscriptionsContent() {
                       </th>
                     </tr>
                   </thead>
-                  <tbody>{sortSubs(inactiveSubs).map(renderSubRow)}</tbody>
+                  <tbody>{sortSubs(inactiveSubs).slice(0, limit).map(renderSubRow)}</tbody>
                 </table>
+          )}</PagedList>
               </div>
             </div>
           )}

@@ -1,4 +1,6 @@
 "use client";
+
+import { PagedList } from "../components/paged-list";
 import { TransactionEditDialog, EditField } from "../components/transaction-edit-dialog";
 import { AmountField, DateField } from "../components/form-fields";
 
@@ -954,7 +956,8 @@ export function StocksContent() {
                       {hSortDir === "asc" ? <ArrowUp size={16} /> : <ArrowDown size={16} />}
                     </button>
                   </div>
-                  <table className="compact-table holdings-table w-full min-w-[700px] text-sm [&_th]:whitespace-nowrap [&_td]:whitespace-nowrap">
+                  <PagedList key={JSON.stringify(["holdings", hSortKey, hSortDir])} count={sortedHoldings.length} label="holdings">{limit => (
+          <table className="compact-table holdings-table w-full min-w-[700px] text-sm [&_th]:whitespace-nowrap [&_td]:whitespace-nowrap">
                     <thead>
                       <tr className="border-b border-border-subtle bg-bg-secondary">
                         <th className="px-4 py-3 text-left text-xs font-medium text-text-secondary cursor-pointer select-none hover:text-text-primary" onClick={() => toggleHSort("symbol")}>
@@ -981,7 +984,7 @@ export function StocksContent() {
                       </tr>
                     </thead>
                     <tbody>
-                      {sortedHoldings.map((h) => {
+                      {sortedHoldings.slice(0, limit).map((h) => {
 
                         return (
                         <tr
@@ -1082,6 +1085,7 @@ export function StocksContent() {
                       })}
                     </tbody>
                   </table>
+          )}</PagedList>
                 </div>
               </div>
             );
@@ -1190,7 +1194,8 @@ export function StocksContent() {
                 {dSortDir === "asc" ? <ArrowUp size={16} /> : <ArrowDown size={16} />}
               </button>
             </div>
-            <table className="compact-table dividends-table w-full min-w-[560px] text-sm [&_th]:whitespace-nowrap [&_td]:whitespace-nowrap">
+            <PagedList key={JSON.stringify(["dividends", dSortKey, dSortDir])} count={dividends.length} label="dividends">{limit => (
+          <table className="compact-table dividends-table w-full min-w-[560px] text-sm [&_th]:whitespace-nowrap [&_td]:whitespace-nowrap">
               <thead>
                 <tr className="border-b border-border-subtle bg-bg-secondary">
                   <th className="px-4 py-3 text-left text-xs font-medium text-text-secondary cursor-pointer select-none hover:text-text-primary" onClick={() => toggleDSort("date")}>
@@ -1222,7 +1227,7 @@ export function StocksContent() {
                     case "amount": cmp = a.amount - b.amount; break;
                   }
                   return dSortDir === "asc" ? cmp : -cmp;
-                }).slice(0, 20).map((d) => {
+                }).slice(0, limit).map((d) => {
 
                   return (
                   <tr
@@ -1281,6 +1286,7 @@ export function StocksContent() {
                 })}
               </tbody>
             </table>
+          )}</PagedList>
           </div>
         ) : (
           <div className="rounded-2xl border border-border-subtle bg-bg-secondary p-6 text-center text-sm text-text-secondary">

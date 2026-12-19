@@ -1,4 +1,6 @@
 "use client";
+
+import { PagedList } from "../components/paged-list";
 import { TransactionEditDialog, EditField } from "../components/transaction-edit-dialog";
 import { useAddIntent } from "../hooks/use-add-intent";
 
@@ -718,7 +720,8 @@ export function AccountsContent() {
                   {txSortDir === "asc" ? <ArrowUp size={16} /> : <ArrowDown size={16} />}
                 </button>
               </div>
-              <table className="compact-table transfers-table w-full min-w-[500px] text-sm [&_th]:whitespace-nowrap [&_td]:whitespace-nowrap">
+              <PagedList key={JSON.stringify(["transfers", txSortKey, txSortDir])} count={sortedTransfers.length} label="transfers">{limit => (
+          <table className="compact-table transfers-table w-full min-w-[500px] text-sm [&_th]:whitespace-nowrap [&_td]:whitespace-nowrap">
                 <thead>
                   <tr className="border-b border-border-subtle bg-bg-secondary">
                     <th className="px-3 py-3 text-left text-xs font-medium text-text-secondary sm:px-4 cursor-pointer select-none hover:text-text-primary" onClick={() => toggleTxSort("date")}>Date<TxSortIcon col="date" /></th>
@@ -730,7 +733,7 @@ export function AccountsContent() {
                   </tr>
                 </thead>
                 <tbody>
-                  {sortedTransfers.map((tx) => {
+                  {sortedTransfers.slice(0, limit).map((tx) => {
 
                     return (
                     <tr
@@ -790,6 +793,7 @@ export function AccountsContent() {
                   })}
                 </tbody>
               </table>
+          )}</PagedList>
             </div>
           </section>
         );
@@ -834,7 +838,8 @@ export function AccountsContent() {
               </p>
             ) : (
               <div className="overflow-x-auto rounded-2xl border border-border-subtle">
-                <table className="money-ledger-list w-full min-w-[600px] text-sm [&_th]:whitespace-nowrap [&_td]:whitespace-nowrap">
+                <PagedList key={JSON.stringify(["ledger entries", ledgerAccountId, ledgerSortKey, ledgerSortDir])} count={sortedLedgerTxs.length} label="ledger entries">{limit => (
+          <table className="money-ledger-list w-full min-w-[600px] text-sm [&_th]:whitespace-nowrap [&_td]:whitespace-nowrap">
                   <thead>
                     <tr className="border-b border-border-subtle bg-bg-secondary">
                       <th className="px-3 py-3 text-left text-xs font-medium text-text-secondary sm:px-4 cursor-pointer select-none hover:text-text-primary" onClick={() => toggleLedgerSort("date")}>Date<LedgerSortIcon col="date" /></th>
@@ -845,7 +850,7 @@ export function AccountsContent() {
                     </tr>
                   </thead>
                   <tbody>
-                    {sortedLedgerTxs.map((tx) => {
+                    {sortedLedgerTxs.slice(0, limit).map((tx) => {
                       const isPositive = tx.signed_amount >= 0;
                       return (
                         <tr
@@ -896,6 +901,7 @@ export function AccountsContent() {
                     })}
                   </tbody>
                 </table>
+          )}</PagedList>
               </div>
             )}
           </section>
