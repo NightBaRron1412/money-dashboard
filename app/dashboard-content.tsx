@@ -1,10 +1,13 @@
 "use client";
 
 import { useState, useEffect, useCallback, useMemo } from "react";
+import { DateField, FormFooter } from "./components/form-fields";
+import { format, parseISO } from "date-fns";
 import { useMoneyData } from "./hooks/use-money-data";
 import { useMoneyFx } from "./hooks/use-money-fx";
 import {
   PageHeader,
+  Modal,
   formatMoney,
   HIDDEN_BALANCE,
   EmptyState,
@@ -43,7 +46,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { getCaptureDrafts, getMonthRange, createTransaction, updateTransaction, createLinkedCreditCardCharge, computeCreditCardBalance } from "@/lib/money/queries";
-import type { CurrencyCode, RecurrenceFrequency } from "@/lib/money/database.types";
+import type { CurrencyCode } from "@/lib/money/database.types";
 import { convertCurrency, plausibleFx } from "@/lib/money/fx";
 import { getInvestmentCash } from "@/lib/money/account-balances";
 import { toast } from "sonner";
@@ -413,7 +416,7 @@ export function DashboardContent({
         // monthly default
         d.setDate(1);
       }
-      return d.toISOString().slice(0, 10);
+      return format(d, "yyyy-MM-dd");
     };
 
     return Array.from(groups.values()).map(txs => {
@@ -424,6 +427,64 @@ export function DashboardContent({
       return { ...latest, loggedThisPeriod, occurrences: txs.length };
     }).sort((a, b) => a.type.localeCompare(b.type) || b.amount - a.amount);
   }, [transactions]);
+
+  const [pendingItem, setPendingItem] = useState<(typeof recurringItems)[number] | null>(null);
+  const [loggedOn, setLoggedOn] = useState("");
+  const [logError, setLogError] = useState("");
+
+  async function logRecurring(event: React.FormEvent) {
+    event.preventDefault();
+    if (!pendingItem || saving) return;
+    if (!loggedOn || loggedOn > todayEST()) {
+      setLogError("Choose today or an earlier date.");
+      return;
+    }
+    const item = pendingItem;
+    const recurring = {
+      personal_share_percent: item.personal_share_percent ?? 100,
+      shared_with: item.shared_with ?? null,
+      exclude_from_monthly: item.exclude_from_monthly,
+      is_recurring: true,
+      recurrence: item.recurrence,
+    };
+    setSaving(true);
+    setLogError("");
+    try {
+      if (item.linked_charge_id) {
+        const charge = creditCardCharges.find(c => c.id === item.linked_charge_id);
+        const card = creditCards.find(c => c.id === charge?.card_id);
+        if (!charge || !card) {
+          setLogError("Couldn’t find the original card charge. Check the card before logging this payment.");
+          return;
+        }
+        await createLinkedCreditCardCharge(
+          { card_id: card.id, date: loggedOn, amount: charge.amount, merchant: charge.merchant, category: charge.category, notes: charge.notes },
+          { currency: card.currency, cardName: card.name, ...recurring }
+        );
+      } else {
+        await createTransaction({
+          type: item.type as "income" | "expense",
+          date: loggedOn,
+          amount: item.amount,
+          currency: item.currency,
+          category: item.category,
+          account_id: item.account_id,
+          merchant: item.merchant,
+          notes: null,
+          from_account_id: null,
+          to_account_id: null,
+          ...recurring,
+        });
+      }
+      await refresh();
+      setPendingItem(null);
+      toast.success(`Transaction logged for ${format(parseISO(loggedOn), "MMM d, yyyy")}`);
+    } catch {
+      setLogError("Couldn’t log the transaction. Please try again.");
+    } finally {
+      setSaving(false);
+    }
+  }
 
   // AI: Spending anomaly detection
   const [dismissedAnomalies, setDismissedAnomalies] = useState<Set<string>>(new Set());
@@ -1161,72 +1222,36 @@ export function DashboardContent({
 
       {/* Recurring Transactions */}
       {recurringItems.length > 0 && (
-        <details className="money-disclosure">
+        <details className="money-disclosure recurring-list">
           <summary>
-            Recurring transactions
-            <span className="ml-auto text-footnote font-normal text-text-secondary">
-              {recurringItems.filter((i) => i.loggedThisPeriod).length} of {recurringItems.length} logged this period
+            <span>Recurring transactions</span>
+            <span className="text-footnote font-normal text-text-secondary">
+              {recurringItems.filter(i => i.loggedThisPeriod).length} of {recurringItems.length} logged this period
             </span>
           </summary>
           <List inset className="shadow-none ring-1 ring-border-subtle">
             {recurringItems.map((item) => (
-              <ListRow
-                key={item.id}
-                leading={<span className={cn("h-2 w-2 rounded-full", item.type === "income" ? "bg-positive" : "bg-text-tertiary")} />}
-                title={item.merchant || item.category || "Unknown"}
-                subtitle={
-                  <span className="inline-flex items-center gap-1.5">
-                    {item.type === "income" ? "Income" : "Expense"}
-                    {item.recurrence ? <> · {item.recurrence}</> : null}
-                    {item.loggedThisPeriod ? <Badge tone="positive" className="ml-1">Logged</Badge> : null}
-                  </span>
-                }
-                trailing={
-                  <span className="flex items-center gap-1">
-                    <span className={cn("mr-1", item.type === "income" && "text-positive")}>
-                      <Money value={item.amount} currency={item.currency} animate={false} />
-                    </span>
+              <div key={item.id} className="ds-row recurring-row relative">
+                <span className="min-w-0 break-words text-body font-medium">
+                  {item.merchant || item.category || "Unknown"}
+                </span>
+                <span className={cn("text-right text-body font-medium", item.type === "income" && "text-positive")}>
+                  <Money value={item.amount} currency={item.currency} animate={false} />
+                </span>
+                <div className="recurring-meta flex flex-wrap items-center gap-x-2 gap-y-1 text-footnote text-text-secondary">
+                  <span>{item.type === "income" ? "Income" : "Expense"}{item.recurrence && ` · ${item.recurrence}`}</span>
+                  {item.loggedThisPeriod && <Badge tone="positive">Logged</Badge>}
+                </div>
+                <div className="recurring-actions flex items-center justify-end gap-1">
                     <IconButton
                       size="sm"
-                      label={`Log ${item.merchant || item.category || "this"} again today`}
-                      title="Log again today"
+                      label={`Log ${item.merchant || item.category || "this"}`}
+                      title="Choose date and log"
                       disabled={saving}
-                      onClick={async () => {
-                        setSaving(true);
-                        try {
-                          if (item.linked_charge_id) {
-                            const charge = creditCardCharges.find((c) => c.id === item.linked_charge_id);
-                            const card = charge ? creditCards.find((c) => c.id === charge.card_id) : null;
-                            if (charge && card) {
-                              await createLinkedCreditCardCharge(
-                                { card_id: card.id, date: todayEST(), amount: charge.amount, merchant: charge.merchant, category: charge.category, notes: charge.notes },
-                                { currency: card.currency, cardName: card.name, personal_share_percent: item.personal_share_percent ?? 100, shared_with: item.shared_with ?? null, exclude_from_monthly: item.exclude_from_monthly, is_recurring: true, recurrence: item.recurrence }
-                              );
-                            }
-                          } else {
-                            await createTransaction({
-                              type: item.type as "income" | "expense",
-                              date: todayEST(),
-                              amount: item.amount,
-                              currency: item.currency,
-                              category: item.category,
-                              account_id: item.account_id,
-                              merchant: item.merchant,
-                              notes: null,
-                              personal_share_percent: item.personal_share_percent ?? 100, shared_with: item.shared_with ?? null, exclude_from_monthly: item.exclude_from_monthly,
-                              is_recurring: true,
-                              recurrence: item.recurrence as RecurrenceFrequency | null,
-                              from_account_id: null,
-                              to_account_id: null,
-                            });
-                          }
-                          await refresh();
-                          toast.success("Transaction logged");
-                        } catch {
-                          toast.error("Couldn’t log the transaction");
-                        } finally {
-                          setSaving(false);
-                        }
+                      onClick={() => {
+                        setLogError("");
+                        setLoggedOn(todayEST());
+                        setPendingItem(item);
                       }}
                     >
                       <Copy />
@@ -1251,13 +1276,32 @@ export function DashboardContent({
                     >
                       <X />
                     </IconButton>
-                  </span>
-                }
-              />
+                </div>
+              </div>
             ))}
           </List>
         </details>
       )}
+
+      <Modal open={!!pendingItem} onClose={() => { if (!saving) setPendingItem(null); }}
+        title={pendingItem?.type === "income" ? "Log income" : "Log payment"}>
+        {pendingItem && (
+          <form onSubmit={logRecurring} className="space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-bg-elevated p-4">
+              <span className="min-w-0 break-words">{pendingItem.merchant || pendingItem.category || "Recurring transaction"}</span>
+              <Money value={pendingItem.amount} currency={pendingItem.currency} animate={false} className="font-semibold" />
+            </div>
+            <DateField label={pendingItem.type === "income" ? "Date received" : "Payment date"}
+              value={loggedOn} onChange={setLoggedOn} pastOnly />
+            {pendingItem.loggedThisPeriod && (
+              <p className="text-footnote text-text-secondary">Already logged this period. Saving adds another entry.</p>
+            )}
+            {logError && <p role="alert" className="text-sm text-negative">{logError}</p>}
+            <FormFooter saving={saving} disabled={!loggedOn} onCancel={() => { if (!saving) setPendingItem(null); }}
+              submitLabel={pendingItem.type === "income" ? "Log income" : "Log payment"} />
+          </form>
+        )}
+      </Modal>
 
       <details className="money-disclosure" data-tour="charts" onToggle={event => setChartsOpen(event.currentTarget.open)}>
         <summary>

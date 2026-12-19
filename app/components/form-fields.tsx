@@ -57,13 +57,13 @@ export function AmountField({ label = "Amount", value, onChange, currency, onCur
 }
 
 function shift(days: number) {
-  const d = new Date(`${todayEST()}T12:00:00`);
-  d.setDate(d.getDate() + days);
+  const d = new Date(`${todayEST()}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
   return d.toISOString().slice(0, 10);
 }
 
 /** Today and Yesterday cover most entries; the picker stays for anything else. */
-export function DateField({ label = "Date", value, onChange, id }: { label?: string; value: string; onChange: (v: string) => void; id?: string }) {
+export function DateField({ label = "Date", value, onChange, id, pastOnly = false }: { label?: string; value: string; onChange: (v: string) => void; id?: string; pastOnly?: boolean }) {
   const auto = useId();
   const inputId = id ?? `${auto}-date`;
   const today = todayEST();
@@ -75,7 +75,7 @@ export function DateField({ label = "Date", value, onChange, id }: { label?: str
       <div className="money-date-row">
         <button type="button" onClick={() => onChange(today)} aria-pressed={value === today} className={cn("money-chip", value === today && "money-chip-on")}>Today</button>
         <button type="button" onClick={() => onChange(yesterday)} aria-pressed={value === yesterday} className={cn("money-chip", value === yesterday && "money-chip-on")}>Yesterday</button>
-        <input id={inputId} type="date" value={value} max={shift(366)} onChange={(e) => onChange(e.target.value)} className="money-input" />
+        <input id={inputId} type="date" value={value} required={pastOnly} max={pastOnly ? today : shift(366)} onChange={(e) => onChange(e.target.value)} className="money-input" />
       </div>
     </div>
   );

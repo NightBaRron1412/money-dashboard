@@ -1,7 +1,8 @@
 "use client";
 
 import { useState, useMemo, useEffect, useCallback } from "react";
-import { AmountField } from "../components/form-fields";
+import { addDays, addMonths, format, parseISO } from "date-fns";
+import { AmountField, DateField } from "../components/form-fields";
 import { usePathname } from "next/navigation";
 import { useMoneyData } from "../hooks/use-money-data";
 import { useMoneyFx } from "../hooks/use-money-fx";
@@ -122,6 +123,7 @@ export function SubscriptionsContent() {
 
   /* Payment modal state */
   const [showPaymentModal, setShowPaymentModal] = useState(false);
+  const [paidOn, setPaidOn] = useState("");
   const [matchedTxId, setMatchedTxId] = useState("");
   const [payingSub, setPayingSub] = useState<Subscription | null>(null);
   const [paymentAccountId, setPaymentAccountId] = useState("");
@@ -362,26 +364,17 @@ export function SubscriptionsContent() {
   };
 
   const advanceNextBilling = (currentDate: string, freq: RecurrenceFrequency): string => {
-    const date = new Date(currentDate + "T00:00:00");
-    switch (freq) {
-      case "weekly":
-        date.setDate(date.getDate() + 7);
-        break;
-      case "bi-weekly":
-        date.setDate(date.getDate() + 14);
-        break;
-      case "monthly":
-        date.setMonth(date.getMonth() + 1);
-        break;
-      case "yearly":
-        date.setFullYear(date.getFullYear() + 1);
-        break;
-    }
-    return date.toISOString().split("T")[0];
+    // The billing schedule stays anchored to the renewal, even for late payments.
+    const date = parseISO(currentDate);
+    const next = freq === "weekly" || freq === "bi-weekly"
+      ? addDays(date, freq === "weekly" ? 7 : 14)
+      : addMonths(date, freq === "yearly" ? 12 : 1);
+    return format(next, "yyyy-MM-dd");
   };
 
   const openPaymentModal = (sub: Subscription) => {
     setPayingSub(sub);
+    setPaidOn(todayEST());
     setPaymentAccountId(sub.payment_account_id ?? "");
     setPaymentError("");
     setMatchedTxId("");
@@ -399,7 +392,7 @@ export function SubscriptionsContent() {
 
   const handleMarkAsPaid = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!payingSub) return;
+    if (!payingSub || saving) return;
     setPaymentError("");
 
     if (matchedTxId) {
@@ -419,6 +412,10 @@ export function SubscriptionsContent() {
       return;
     }
 
+    if (!paidOn || paidOn > todayEST()) {
+      setPaymentError("Choose today or an earlier payment date.");
+      return;
+    }
     if (!paymentAccountId) {
       setPaymentError("Please select an account or credit card");
       return;
@@ -441,7 +438,7 @@ export function SubscriptionsContent() {
         await createLinkedCreditCardCharge(
           {
             card_id: cardId,
-            date: todayEST(),
+            date: paidOn,
             amount: Math.round(convertedAmount * 100) / 100,
             merchant: payingSub.name,
             category: "Bills",
@@ -470,7 +467,7 @@ export function SubscriptionsContent() {
 
         await createTransaction({
           type: "expense",
-          date: todayEST(),
+          date: paidOn,
           amount: Math.round(convertedAmount * 100) / 100,
           currency: acctCurrency,
           category: "Bills",
@@ -489,6 +486,7 @@ export function SubscriptionsContent() {
       // Advance next billing date
       const newNextBilling = advanceNextBilling(payingSub.next_billing, payingSub.frequency);
       await updateSubscription(payingSub.id, { next_billing: newNextBilling });
+      toast.success(`Payment logged for ${format(parseISO(paidOn), "MMM d, yyyy")}`);
 
       await refresh();
       setShowPaymentModal(false);
@@ -1037,6 +1035,10 @@ export function SubscriptionsContent() {
               })()}
             </div>
 
+            {!matchedTxId && (
+              <DateField label="Payment date" value={paidOn} onChange={setPaidOn} pastOnly />
+            )}
+
             {renewalMatches.length > 0 && (
               <fieldset className="min-w-0 rounded-xl border border-border-subtle p-3">
                 <legend className="px-1 text-xs font-semibold text-text-primary">Already charged?</legend>
@@ -1062,7 +1064,7 @@ export function SubscriptionsContent() {
 
             {!matchedTxId && (
             <div>
-              <label className="money-label">
+              <label htmlFor="payment-account" className="money-label">
                 Pay from {payingSub.payment_account_id ? "(change if needed)" : ""}
               </label>
               {accounts.length === 0 && creditCards.length === 0 ? (
@@ -1071,6 +1073,7 @@ export function SubscriptionsContent() {
                 </p>
               ) : (
                 <select
+                  id="payment-account"
                   value={paymentAccountId}
                   onChange={(e) => setPaymentAccountId(e.target.value)}
                   className="money-input"
@@ -1132,7 +1135,7 @@ export function SubscriptionsContent() {
               </button>
               <button
                 type="submit"
-                disabled={saving || (accounts.length === 0 && creditCards.length === 0)}
+                disabled={saving || (!matchedTxId && (!paidOn || (accounts.length === 0 && creditCards.length === 0)))}
                 className="money-primary-action flex flex-1 min-h-11 items-center justify-center gap-2 rounded-[10px] px-4 text-sm font-medium disabled:opacity-60"
               >
                 {saving && <Loader2 className="h-4 w-4 animate-spin" />}
