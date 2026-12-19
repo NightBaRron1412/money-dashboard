@@ -1,4 +1,6 @@
 "use client";
+
+import { PagedList } from "../components/paged-list";
 import { TransactionEditDialog, EditField } from "../components/transaction-edit-dialog";
 import { useAddIntent } from "../hooks/use-add-intent";
 import { validateRefund } from "@/lib/money/refunds";
@@ -616,6 +618,7 @@ export function IncomeContent() {
         />
       ) : (
         <div className="overflow-x-auto rounded-2xl border border-border-subtle">
+          <PagedList key={JSON.stringify(["income entries", filterBankId, search, sortKey, sortDir])} count={sortedIncome.length} label="income entries">{limit => (
           <table className="money-ledger-list w-full min-w-[700px] text-sm [&_th]:whitespace-nowrap [&_td]:whitespace-nowrap">
             <thead>
               <tr className="border-b border-border-subtle bg-bg-secondary">
@@ -648,7 +651,7 @@ export function IncomeContent() {
               </tr>
             </thead>
             <tbody>
-              {sortedIncome.map((tx) => {
+              {sortedIncome.slice(0, limit).map((tx) => {
                 const monthKey = tx.date.slice(0, 7);
                 const isTriplePaycheck = (monthCounts[monthKey] || 0) >= 3;
 
@@ -737,6 +740,7 @@ export function IncomeContent() {
               })}
             </tbody>
           </table>
+          )}</PagedList>
         </div>
       )}
 

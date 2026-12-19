@@ -9,6 +9,8 @@ A full-featured personal finance tracking dashboard built with Next.js. Track ac
 
 ## Features
 
+- **[AI agent access](docs/AGENTS-MCP.md)** — connect MCP clients with expiring read-only or read/write keys
+
 - **Multi-currency accounts** — CAD, USD, and EGP with live exchange rates
 - **AI-powered insights** — Gemini-driven spending analysis, anomaly detection, and a conversational finance chat
 - **Voice transaction entry** — add expenses and income by speaking

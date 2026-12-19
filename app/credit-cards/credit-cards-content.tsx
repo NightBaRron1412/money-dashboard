@@ -1,4 +1,6 @@
 "use client";
+
+import { PagedList } from "../components/paged-list";
 import { checkAliases, paymentCandidates } from "@/lib/money/account-resolution";
 import { TransactionEditDialog, EditField } from "../components/transaction-edit-dialog";
 import { useSharedMonth } from "../hooks/use-shared-month";
@@ -993,7 +995,8 @@ export function CreditCardsContent() {
             </p>
           ) : (
           <div className="overflow-x-auto rounded-2xl border border-border-subtle">
-            <table className="money-ledger-list w-full min-w-[500px] text-sm [&_th]:whitespace-nowrap [&_td]:whitespace-nowrap">
+            <PagedList key={JSON.stringify(["purchases", filterChargeCard, filterChargeCategory, filterChargeMonth, sortKey, sortDir])} count={sortedCharges.length} label="purchases">{limit => (
+          <table className="money-ledger-list w-full min-w-[500px] text-sm [&_th]:whitespace-nowrap [&_td]:whitespace-nowrap">
               <thead>
                 <tr className="border-b border-border-subtle bg-bg-secondary">
                   <th
@@ -1039,7 +1042,7 @@ export function CreditCardsContent() {
                 </tr>
               </thead>
               <tbody>
-                {sortedCharges.map((charge) => {
+                {sortedCharges.slice(0, limit).map((charge) => {
                   const card = creditCards.find(
                     (c) => c.id === charge.card_id
                   );
@@ -1116,6 +1119,7 @@ export function CreditCardsContent() {
                 })}
               </tbody>
             </table>
+          )}</PagedList>
           </div>
           )}
         </section>
@@ -1179,7 +1183,8 @@ export function CreditCardsContent() {
             </p>
           ) : (
           <div className="overflow-x-auto rounded-2xl border border-border-subtle">
-            <table className="money-ledger-list w-full min-w-[500px] text-sm [&_th]:whitespace-nowrap [&_td]:whitespace-nowrap">
+            <PagedList key={JSON.stringify(["payments", filterPayCard, filterPayAccount, filterPayMonth])} count={filteredPayments.length} label="payments">{limit => (
+          <table className="money-ledger-list w-full min-w-[500px] text-sm [&_th]:whitespace-nowrap [&_td]:whitespace-nowrap">
               <thead>
                 <tr className="border-b border-border-subtle bg-bg-secondary">
                   <th className="px-4 py-3 text-left text-xs font-medium text-text-secondary">
@@ -1205,7 +1210,7 @@ export function CreditCardsContent() {
                 </tr>
               </thead>
               <tbody>
-                {filteredPayments.map((payment) => {
+                {filteredPayments.slice(0, limit).map((payment) => {
                   const card = creditCards.find(
                     (c) => c.id === payment.card_id
                   );
@@ -1265,6 +1270,7 @@ export function CreditCardsContent() {
                 })}
               </tbody>
             </table>
+          )}</PagedList>
           </div>
           )}
         </section>
