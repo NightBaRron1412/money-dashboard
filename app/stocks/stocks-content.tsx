@@ -213,7 +213,7 @@ export function StocksContent() {
     setQuotesLoading(true);
     setQuotesError("");
     try {
-      const quotesRes = await fetch(`/api/stocks?symbols=${uniqueSymbols.join(",")}`);
+      const quotesRes = await fetch(`/api/stocks?symbols=${uniqueSymbols.join(",")}`, { signal: AbortSignal.timeout(12000) });
       const data = await quotesRes.json();
       if (data.results) {
         setQuotes(data.results);
@@ -519,9 +519,8 @@ export function StocksContent() {
 
   /* ---------- Render ---------- */
 
-  // Every figure here depends on prices: hold the page until the first quotes arrive.
-  const firstQuotesPending = uniqueSymbols.length > 0 && lastFetched === null && !quotesError;
-  if (loading || !fxReady || firstQuotesPending) {
+  // Contributions and account cash are available before market quotes arrive.
+  if (loading) {
     return (
       <PageSkeleton />
     );
@@ -663,6 +662,7 @@ export function StocksContent() {
         </Notice>
       )}
 
+      {!fxReady && <Notice className="mb-4">Checking exchange rates…</Notice>}
       {missingPrices && <Notice className="mb-4">{quotesLoading ? "Loading market prices…" : "Some market prices are unavailable. Portfolio totals will appear when all prices are available."}</Notice>}
       {quotesError && (
         <Notice tone="negative" className="mb-4">
@@ -676,10 +676,12 @@ export function StocksContent() {
         balances={balances}
         holdings={holdings}
         quotes={quotes}
+        ratesPending={!fxReady}
         fx={fx}
         showBalances={showBalances}
       />
 
+      {fxReady && <>
       {/* Summary stats */}
       <div data-tour="stocks-holdings" className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard
@@ -940,11 +942,21 @@ export function StocksContent() {
                     {acct.name}
                   </h2>
                   <span className="text-sm font-medium text-text-secondary">
-                    {showBalances ? tableMoney(acctTotal) : HIDDEN_BALANCE}
+                    {showBalances ? acctHoldings.some(h => !h.hasPrice) ? "Awaiting prices" : tableMoney(acctTotal) : HIDDEN_BALANCE}
                   </span>
                 </div>
-                <div className="overflow-x-auto rounded-2xl border border-border-subtle">
-                  <table className="w-full min-w-[700px] text-sm [&_th]:whitespace-nowrap [&_td]:whitespace-nowrap">
+                <div className="ledger-frame overflow-x-auto rounded-2xl border border-border-subtle">
+                  <div className="ledger-order">
+                    <label htmlFor={`holdings-order-${acct.id}`}>Sort by</label>
+                    <select id={`holdings-order-${acct.id}`} value={hSortKey} onChange={e => toggleHSort(e.target.value as typeof hSortKey)}>
+                      {["symbol", "shares", "value", "gain"].map(key => <option key={key} value={key}>{key.charAt(0).toUpperCase() + key.slice(1)}</option>)}
+                    </select>
+                    <button type="button" aria-label={`Sort holdings ${hSortDir === "asc" ? "descending" : "ascending"}`}
+                      onClick={() => toggleHSort(hSortKey)}>
+                      {hSortDir === "asc" ? <ArrowUp size={16} /> : <ArrowDown size={16} />}
+                    </button>
+                  </div>
+                  <table className="compact-table holdings-table w-full min-w-[700px] text-sm [&_th]:whitespace-nowrap [&_td]:whitespace-nowrap">
                     <thead>
                       <tr className="border-b border-border-subtle bg-bg-secondary">
                         <th className="px-4 py-3 text-left text-xs font-medium text-text-secondary cursor-pointer select-none hover:text-text-primary" onClick={() => toggleHSort("symbol")}>
@@ -978,7 +990,7 @@ export function StocksContent() {
                           key={h.id}
                           className="border-b border-border-subtle last:border-0 hover:bg-bg-elevated/50"
                         >
-                          <td className="px-4 py-3">
+                          <td data-label="Symbol" className="px-4 py-3">
                             <div>
                               <span className="font-mono font-semibold text-text-primary">
                                 {h.sym}
@@ -990,7 +1002,7 @@ export function StocksContent() {
                               )}
                             </div>
                           </td>
-                          <td className="px-4 py-3 text-right text-text-primary">
+                          <td data-label="Shares" className="px-4 py-3 text-right text-text-primary">
                             {(
                               showBalances
                                 ? h.shares % 1 === 0
@@ -999,18 +1011,18 @@ export function StocksContent() {
                                 : "••••"
                             )}
                           </td>
-                          <td className="px-4 py-3 text-right text-text-secondary">
+                          <td data-label="Price" className="px-4 py-3 text-right text-text-secondary">
                             {(
                               showBalances
                                 ? !h.hasPrice ? "—" : tableMoney(h.price)
                                 : HIDDEN_BALANCE
                             )}
                           </td>
-                          <td className="px-4 py-3 text-right font-semibold text-text-primary">
+                          <td data-label="Value" className="px-4 py-3 text-right font-semibold text-text-primary">
                             {h.hasPrice ? showBalances ? tableMoney(h.marketValue) : HIDDEN_BALANCE : "—"}
                           </td>
-                          <td className="hidden md:table-cell px-4 py-3 text-right">
-                            {showBalances ? (
+                          <td data-label="Day change" className="hidden md:table-cell px-4 py-3 text-right">
+                            {!h.hasPrice ? "—" : showBalances ? (
                               <span
                                 className={
                                   h.dayChange >= 0
@@ -1029,7 +1041,7 @@ export function StocksContent() {
                               HIDDEN_BALANCE
                             )}
                           </td>
-                          <td className="px-4 py-3 text-right">
+                          <td data-label="Total gain" className="px-4 py-3 text-right">
                             {!h.hasPrice ? <span className="text-xs text-text-secondary">Awaiting price</span> : showBalances ? (
                               <span
                                 className={
@@ -1049,7 +1061,7 @@ export function StocksContent() {
                               HIDDEN_BALANCE
                             )}
                           </td>
-                          <td className="px-4 py-3 text-right">
+                          <td data-label="Actions" className="px-4 py-3 text-right">
                             {(
                               <div className="flex items-center justify-end gap-1">
                                 <button
@@ -1078,6 +1090,8 @@ export function StocksContent() {
           })}
         </>
       )}
+
+      </>}
 
       {/* Add Modal */}
 <TransactionEditDialog open={!!inlineDivId} title="Edit dividend" saving={saving} onClose={()=>setInlineDivId(null)} onSave={async()=>{if(inlineDivId) await handleInlineDividendSave(inlineDivId);}}>
@@ -1167,8 +1181,18 @@ export function StocksContent() {
 
         {/* Dividend history table */}
         {dividends.length > 0 ? (
-          <div className="overflow-x-auto rounded-2xl border border-border-subtle">
-            <table className="w-full min-w-[560px] text-sm [&_th]:whitespace-nowrap [&_td]:whitespace-nowrap">
+          <div className="ledger-frame overflow-x-auto rounded-2xl border border-border-subtle">
+            <div className="ledger-order">
+              <label htmlFor="dividends-order">Sort by</label>
+              <select id="dividends-order" value={dSortKey} onChange={e => toggleDSort(e.target.value as typeof dSortKey)}>
+                {["date", "symbol", "amount"].map(key => <option key={key} value={key}>{key.charAt(0).toUpperCase() + key.slice(1)}</option>)}
+              </select>
+              <button type="button" aria-label={`Sort dividends ${dSortDir === "asc" ? "descending" : "ascending"}`}
+                onClick={() => toggleDSort(dSortKey)}>
+                {dSortDir === "asc" ? <ArrowUp size={16} /> : <ArrowDown size={16} />}
+              </button>
+            </div>
+            <table className="compact-table dividends-table w-full min-w-[560px] text-sm [&_th]:whitespace-nowrap [&_td]:whitespace-nowrap">
               <thead>
                 <tr className="border-b border-border-subtle bg-bg-secondary">
                   <th className="px-4 py-3 text-left text-xs font-medium text-text-secondary cursor-pointer select-none hover:text-text-primary" onClick={() => toggleDSort("date")}>
@@ -1207,7 +1231,7 @@ export function StocksContent() {
                     key={d.id}
                     className="border-b border-border-subtle last:border-0 hover:bg-bg-elevated/50"
                   >
-                    <td className="px-4 py-3 text-text-secondary">
+                    <td data-label="Date" className="px-4 py-3 text-text-secondary">
                       {(
                         new Date(d.date + "T00:00:00").toLocaleDateString(
                           "en-US",
@@ -1215,7 +1239,7 @@ export function StocksContent() {
                         )
                       )}
                     </td>
-                    <td className="px-4 py-3 font-mono font-semibold text-text-primary">
+                    <td data-label="Symbol" className="px-4 py-3 font-mono font-semibold text-text-primary">
                       {d.symbol}
                       {d.reinvested ? (
                         <span className="ml-1.5 rounded bg-accent-purple/20 px-1.5 py-0.5 text-[10px] font-semibold text-accent-purple brightness-125">
@@ -1223,20 +1247,20 @@ export function StocksContent() {
                         </span>
                       ) : null}
                     </td>
-                    <td className="px-4 py-3 text-center">
+                    <td data-label="Currency" className="px-4 py-3 text-center">
                       <span className="rounded-md bg-bg-elevated px-2 py-0.5 text-[11px] font-medium text-text-secondary">
                         {d.currency}
                       </span>
                     </td>
-                    <td className="px-4 py-3 text-right font-semibold text-positive">
+                    <td data-label="Amount" className="px-4 py-3 text-right font-semibold text-positive">
                       {(
                         showBalances ? `+${formatMoney(d.amount, d.currency)}` : HIDDEN_BALANCE
                       )}
                     </td>
-                    <td className="hidden sm:table-cell px-4 py-3 text-text-secondary text-xs truncate max-w-[200px]">
-                      {d.notes || "—"}
+                    <td data-label="Notes" className="hidden sm:table-cell px-4 py-3 text-text-secondary text-xs truncate max-w-[200px]">
+                      {d.notes || null}
                     </td>
-                    <td className="px-4 py-3 text-right">
+                    <td data-label="Actions" className="px-4 py-3 text-right">
                       {(
                         <div className="flex items-center justify-end gap-1">
                           <button

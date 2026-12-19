@@ -59,10 +59,20 @@ function AuthGateInner({
   const [sidebarCollapsed, updateSidebarCollapsed] = useState(false);
   const [sidebarReady, setSidebarReady] = useState(false);
   useEffect(() => {
-    try { updateSidebarCollapsed(localStorage.getItem("money-sidebar-collapsed") === "true"); } catch {}
+    const compact = window.matchMedia("(min-width: 768px) and (max-width: 1100px)");
+    const syncSidebar = () => {
+      let saved = null;
+      try { saved = localStorage.getItem("money-sidebar-collapsed"); } catch {}
+      updateSidebarCollapsed(saved === null ? compact.matches : saved === "true");
+    };
+    syncSidebar();
+    compact.addEventListener("change", syncSidebar);
     // Animate width changes only after the saved width has painted.
     const frame = requestAnimationFrame(() => setSidebarReady(true));
-    return () => cancelAnimationFrame(frame);
+    return () => {
+      compact.removeEventListener("change", syncSidebar);
+      cancelAnimationFrame(frame);
+    };
   }, []);
   const setSidebarCollapsed = (value: boolean) => {
     updateSidebarCollapsed(value);

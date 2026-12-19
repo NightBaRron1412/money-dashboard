@@ -12,3 +12,13 @@ export function computeBudgetStatus(input: {
   const spentExRent = input.expenses - input.rentExpenses;
   return { budgetExRent, spentExRent, isOverBudget: budgetExRent > 0 && spentExRent > budgetExRent };
 }
+
+/** Keep today's due date through midnight and clamp a day like 31 to month end. */
+export function nextRentDue(today: Date, day: number) {
+  const due = (month: number) => {
+    const last = new Date(today.getFullYear(), month + 1, 0).getDate();
+    return new Date(today.getFullYear(), month, Math.max(1, Math.min(day, last)));
+  };
+  const current = due(today.getMonth());
+  return current.getDate() >= today.getDate() ? current : due(today.getMonth() + 1);
+}

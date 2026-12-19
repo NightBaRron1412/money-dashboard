@@ -576,7 +576,7 @@ export function AccountsContent() {
                     </div>
                     <div className="min-w-0">
                       <h3 className="flex items-center gap-2 text-headline text-text-primary">
-                        <span className="truncate">{acct.name}</span>
+                        <span className="min-w-0 break-words">{acct.name}</span>
                         {acct.archived && <Badge>Archived</Badge>}
                       </h3>
                       <p className="text-footnote text-text-secondary">
@@ -707,8 +707,18 @@ export function AccountsContent() {
               <ArrowRightLeft className="h-4 w-4 text-accent-blue" />
               Transfer history
             </h2>
-            <div className="overflow-x-auto rounded-2xl border border-border-subtle">
-              <table className="w-full min-w-[500px] text-sm [&_th]:whitespace-nowrap [&_td]:whitespace-nowrap">
+            <div className="ledger-frame overflow-x-auto rounded-2xl border border-border-subtle">
+              <div className="ledger-order">
+                <label htmlFor="transfers-order">Sort by</label>
+                <select id="transfers-order" value={txSortKey} onChange={e => toggleTxSort(e.target.value as typeof txSortKey)}>
+                  {["date", "from", "to", "amount"].map(key => <option key={key} value={key}>{key.charAt(0).toUpperCase() + key.slice(1)}</option>)}
+                </select>
+                <button type="button" aria-label={`Sort transfers ${txSortDir === "asc" ? "descending" : "ascending"}`}
+                  onClick={() => toggleTxSort(txSortKey)}>
+                  {txSortDir === "asc" ? <ArrowUp size={16} /> : <ArrowDown size={16} />}
+                </button>
+              </div>
+              <table className="compact-table transfers-table w-full min-w-[500px] text-sm [&_th]:whitespace-nowrap [&_td]:whitespace-nowrap">
                 <thead>
                   <tr className="border-b border-border-subtle bg-bg-secondary">
                     <th className="px-3 py-3 text-left text-xs font-medium text-text-secondary sm:px-4 cursor-pointer select-none hover:text-text-primary" onClick={() => toggleTxSort("date")}>Date<TxSortIcon col="date" /></th>
@@ -727,22 +737,22 @@ export function AccountsContent() {
                       key={tx.id}
                       className="border-b border-border-subtle last:border-0 hover:bg-bg-elevated/50"
                     >
-                      <td className="whitespace-nowrap px-3 py-3 text-text-primary sm:px-4">
+                      <td data-label="Date" className="whitespace-nowrap px-3 py-3 text-text-primary sm:px-4">
                         {(
                           format(new Date(tx.date + "T00:00:00"), "MMM d, yyyy")
                         )}
                       </td>
-                      <td className="px-3 py-3 text-text-primary sm:px-4">
+                      <td data-label="From" className="px-3 py-3 text-text-primary sm:px-4">
                         {(
                           <span className="block max-w-[130px] truncate" title={accountName(tx.from_account_id)}>{accountName(tx.from_account_id)}</span>
                         )}
                       </td>
-                      <td className="px-3 py-3 text-text-primary sm:px-4">
+                      <td data-label="To" className="px-3 py-3 text-text-primary sm:px-4">
                         {(
                           <span className="block max-w-[130px] truncate" title={accountName(tx.to_account_id)}>{accountName(tx.to_account_id)}</span>
                         )}
                       </td>
-                      <td className="whitespace-nowrap px-3 py-3 text-right font-semibold text-accent-blue sm:px-4">
+                      <td data-label="Amount" className="whitespace-nowrap px-3 py-3 text-right font-semibold text-accent-blue sm:px-4">
                         {showBalances ? (
                           <span>
                             {formatMoney(tx.amount, tx.currency)}
@@ -753,12 +763,12 @@ export function AccountsContent() {
                           </span>
                         ) : HIDDEN_BALANCE}
                       </td>
-                      <td className="hidden sm:table-cell px-4 py-3 text-text-secondary">
+                      <td data-label="Note" className="hidden sm:table-cell px-4 py-3 text-text-secondary">
                         {(
                           <span className="block max-w-[160px] truncate" title={tx.notes || undefined}>{tx.notes || "—"}</span>
                         )}
                       </td>
-                      <td className="px-3 py-3 text-right sm:px-4">
+                      <td data-label="Actions" className="px-3 py-3 text-right sm:px-4">
                         {(
                           <span className="inline-flex gap-1">
                             <button aria-label="Edit transfer" onClick={() => startEditTransfer(tx)} className="rounded-lg p-1 text-text-secondary hover:bg-accent-blue/10 hover:text-accent-blue"><Pencil className="h-3.5 w-3.5" /></button>
