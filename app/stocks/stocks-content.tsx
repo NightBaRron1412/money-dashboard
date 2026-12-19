@@ -7,6 +7,7 @@ import { useMoneyData } from "../hooks/use-money-data";
 import { useMoneyFx } from "../hooks/use-money-fx";
 import { useBalanceVisibility } from "../balance-visibility-provider";
 import { convertCurrency } from "@/lib/money/fx";
+import { holdingsPerformance } from "@/lib/money/investment-comparison";
 import { computeInvestmentsBase } from "@/lib/money/net-worth";
 import { BrokerageSummary } from "./brokerage-summary";
 import {
@@ -291,11 +292,8 @@ export function StocksContent() {
     quotes,
     toBase: (amount, from) => convertCurrency(amount, from, currency, fx),
   }).totalBase;
-  const totalCostBasis = holdingsWithPrices.reduce(
-    (s, h) => s + h.costInCurrency, 0
-  );
+  const { cost: totalCostBasis, gain: totalGain } = holdingsPerformance(holdingsWithPrices);
   const missingPrices = holdingsWithPrices.some(h => !h.hasPrice);
-  const totalGain = totalMarketValue - totalCostBasis;
   const totalGainPercent =
     totalCostBasis > 0 ? (totalGain / totalCostBasis) * 100 : 0;
   const totalDayChange = holdingsWithPrices.reduce(
@@ -691,7 +689,7 @@ export function StocksContent() {
           icon={<DollarSign className="h-5 w-5" />}
         />
         <StatCard
-          title="Total gain/loss"
+          title="Unrealized gain/loss"
           value={missingPrices ? "Unavailable" : showBalances ? `${totalGain >= 0 ? "+" : ""}${formatMoney(totalGain, currency)}` : HIDDEN_BALANCE}
           subtitle={
             !missingPrices && showBalances && totalCostBasis > 0
@@ -847,7 +845,7 @@ export function StocksContent() {
               <div className="rounded-2xl border border-border-subtle bg-bg-secondary p-5">
                 <div className="mb-4 flex items-center justify-between gap-2">
                   <h3 className="font-display text-headline text-text-primary">
-                    Performance by holding
+                    Unrealized gain/loss by holding
                   </h3>
                   <select
                     value={perfAccountFilter}
@@ -975,7 +973,7 @@ export function StocksContent() {
                           Day Change
                         </th>
                         <th className="px-4 py-3 text-right text-xs font-medium text-text-secondary cursor-pointer select-none hover:text-text-primary" onClick={() => toggleHSort("gain")}>
-                          Total Gain<HSortIcon col="gain" />
+                          Unrealized gain/loss<HSortIcon col="gain" />
                         </th>
                         <th className="px-4 py-3 text-right text-xs font-medium text-text-secondary">
                           Actions
@@ -1041,7 +1039,7 @@ export function StocksContent() {
                               HIDDEN_BALANCE
                             )}
                           </td>
-                          <td data-label="Total gain" className="px-4 py-3 text-right">
+                          <td data-label="Unrealized gain/loss" className="px-4 py-3 text-right">
                             {!h.hasPrice ? <span className="text-xs text-text-secondary">Awaiting price</span> : showBalances ? (
                               <span
                                 className={
