@@ -218,8 +218,8 @@ export function NetWorthHero({
             </dl>
             <Link className="flex min-h-11 items-center text-footnote text-accent hover:underline"
               href={(saleSummary.setup ? saleSummary.settingsHref : saleSummary.stocksHref) as never}>
-              {saleSummary.setup ? "ESP tax settings" : saleSummary.afterTax == null
-                ? "Waiting for prices or exchange rates" : "ESP tax details"} →
+              {saleSummary.setup ? "Set up estimate" : saleSummary.afterTax == null
+                ? "Waiting for prices or exchange rates" : "Sale estimate"} →
             </Link>
           </div>
         )}

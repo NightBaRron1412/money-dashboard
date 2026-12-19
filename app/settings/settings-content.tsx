@@ -198,7 +198,7 @@ export function SettingsContent() {
 
   const esp = espAccount(accounts);
   const sections = [
-    ...(esp ? [["esp", "ESP tax"]] : []),
+    ...(esp ? [["esp", "Share sales"]] : []),
     ["appearance", "Appearance"], ["currency", "Currency"],
     ["personalization", "AI greeting preferences"], ["expense-categories", "Expense categories"],
     ["subscription-categories", "Subscription categories"], ["reminders", "Reminder timing"],
@@ -260,10 +260,10 @@ export function SettingsContent() {
       <div className="settings-sections space-y-4">
         {esp && (
           <section id="settings-esp" className="money-surface p-5 sm:p-6">
-            <h2 className="font-display text-headline">ESP tax · Ontario 2026</h2>
+            <h2 className="font-display text-headline">Tax on share sales · Ontario 2026</h2>
             <p className="mt-1 text-subhead text-text-secondary">{esp.name} · CAD</p>
             <p className="mt-2 text-footnote text-text-secondary">
-              Overview assumes you sell the shares tracked here. Other investments stay invested.
+              After-tax net worth subtracts estimated capital gains tax and selling fees if you sell all shares in this account. Other investments stay invested.
               Use taxable income from line 26000 to replace the salary estimate when available.
             </p>
             {showBalances ? (
