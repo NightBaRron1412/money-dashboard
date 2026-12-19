@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { issueKey, digest } from "@/lib/agents/keys";
 import { columns, models, resource } from "@/lib/agents/schema";
 import { summarize } from "@/lib/agents/server";
-import { POST } from "@/app/api/mcp/route";
+import { POST } from "../app/api/mcp/route";
 import type { Transaction } from "@/lib/money/database.types";
 import { z } from "zod";
 
