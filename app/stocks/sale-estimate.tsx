@@ -55,7 +55,7 @@ export function SaleEstimate(props: Props) {
         {changed ? "Holdings changed. Recheck your cost base." : "Waiting for prices or exchange rates. Enter a scenario to preview."}
       </p>}
       <Button block size="sm" variant="secondary" onClick={() => setOpen(true)}>
-        <Calculator /> {settings ? (saved ? "Edit ESP settings" : "Set up ESP") : saved ? "Review sale estimate" : "Estimate after tax"}
+        <Calculator /> {settings ? (saved ? "Edit estimate" : "Set up estimate") : saved ? "Review sale estimate" : "Estimate after tax"}
       </Button>
       {open && <SaleEditor {...props} close={() => setOpen(false)} />}
     </div>
@@ -123,7 +123,7 @@ function SaleEditor({ account, sale, employee, settings, onSaved, close }: Props
   }
 
   return (
-    <Modal open onClose={() => { if (!busy) close(); }} title={settings ? "ESP tax settings" : "After-tax sale estimate"}>
+    <Modal open onClose={() => { if (!busy) close(); }} title={settings ? "Share sale settings" : "After-tax sale estimate"}>
       <form className="space-y-4" onSubmit={e => { e.preventDefault(); void save(); }}>
         <p className="text-subhead text-text-secondary">{account.name} · Ontario 2026 · CAD</p>
         <label className="flex items-center gap-3 text-subhead font-medium">
@@ -189,7 +189,7 @@ function SaleEditor({ account, sale, employee, settings, onSaved, close }: Props
         {saved && <Button type="button" variant="destructive" disabled={busy} onClick={() => void save(true)}>Remove estimate</Button>}
         <div className="flex gap-3">
           <Button type="button" variant="secondary" disabled={busy} onClick={close}>Cancel</Button>
-          <Button className="min-w-0 flex-1 px-3" type="submit" loading={busy} disabled={!canSave}>{settings ? "Save ESP" : manual ? "Save inputs" : "Save estimate"}</Button>
+          <Button className="min-w-0 flex-1 px-3" type="submit" loading={busy} disabled={!canSave}>{settings ? "Save settings" : manual ? "Save inputs" : "Save estimate"}</Button>
         </div>
       </form>
     </Modal>
