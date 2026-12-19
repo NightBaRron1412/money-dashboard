@@ -366,7 +366,7 @@ export function ReportsContent() {
       </Surface>
 
       <Surface className="mt-4 overflow-hidden sm:mt-6" padding="none">
-        <div className="overflow-x-auto">
+        <div className="period-breakdown overflow-x-auto">
           <table className="w-full min-w-[520px] text-subhead [&_td]:whitespace-nowrap [&_th]:whitespace-nowrap">
             <thead>
               <tr className="border-b border-border-subtle">
@@ -380,11 +380,11 @@ export function ReportsContent() {
             <tbody>
               {chartData.map((row) => (
                 <tr key={row.period} className="border-b border-border-subtle last:border-0">
-                  <td className="px-5 py-3 font-medium text-text-primary">{row.period}</td>
-                  <td className="px-4 py-3 text-right tabular-nums text-text-primary">{m(row.income)}</td>
-                  <td className="px-4 py-3 text-right tabular-nums text-text-secondary">{m(row.expenses)}</td>
-                  <td className={cn("px-4 py-3 text-right font-semibold tabular-nums", row.savings >= 0 ? "text-positive" : "text-negative")}>{m(row.savings)}</td>
-                  <td className="px-5 py-3 text-right tabular-nums text-text-secondary">
+                  <td data-label="Period" className="px-5 py-3 font-medium text-text-primary">{row.period}</td>
+                  <td data-label="Income" className="px-4 py-3 text-right tabular-nums text-text-primary">{m(row.income)}</td>
+                  <td data-label="Spending" className="px-4 py-3 text-right tabular-nums text-text-secondary">{m(row.expenses)}</td>
+                  <td data-label="Saved" className={cn("px-4 py-3 text-right font-semibold tabular-nums", row.savings >= 0 ? "text-positive" : "text-negative")}>{m(row.savings)}</td>
+                  <td data-label="Rate" className="px-5 py-3 text-right tabular-nums text-text-secondary">
                     {row.savingsRate === null ? "None" : showBalances ? `${row.savingsRate}%` : HIDDEN_BALANCE}
                   </td>
                 </tr>

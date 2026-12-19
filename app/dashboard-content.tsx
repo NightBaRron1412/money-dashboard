@@ -11,7 +11,6 @@ import {
   nowEST,
   todayEST,
   PhoneCollapse,
-  PageSkeleton,
 } from "./components/money-ui";
 import {
   Badge,
@@ -45,15 +44,10 @@ import {
 import Link from "next/link";
 import { getCaptureDrafts, getMonthRange, createTransaction, updateTransaction, createLinkedCreditCardCharge, computeCreditCardBalance } from "@/lib/money/queries";
 import type { CurrencyCode, RecurrenceFrequency } from "@/lib/money/database.types";
-import { convertCurrency } from "@/lib/money/fx";
+import { convertCurrency, plausibleFx } from "@/lib/money/fx";
 import { getInvestmentCash } from "@/lib/money/account-balances";
 import { toast } from "sonner";
-import {
-  NetWorthChart,
-  ExpensesByCategoryChart,
-  IncomeVsExpensesChart,
-  GoalProgressChart,
-} from "./components/money-charts";
+import dynamic from "next/dynamic";
 import { useBalanceVisibility } from "./balance-visibility-provider";
 import { computeGoalProgress } from "@/lib/money/goal-allocation";
 import { detectSpendingAnomalies, forecastCashFlow, type CashFlowForecast } from "@/lib/money/forecasting";
@@ -61,9 +55,15 @@ import { isIncludedInMonthlyTotals, monthlyAmount } from "@/lib/money/transactio
 import { TakeTourButton } from "./tour/take-tour-button";
 import { computeInvestmentsBase, computeNetWorthBase, isCashSymbol, valueBalances } from "@/lib/money/net-worth";
 import { brokerageSale, espAccount, afterTaxNetWorth } from "@/lib/money/esp";
-import { computeBudgetStatus } from "@/lib/money/budget";
+import { computeBudgetStatus, nextRentDue } from "@/lib/money/budget";
 
-const AI_INSIGHTS_CACHE_KEY = "money:ai-insights:v2";
+// Defer the full charting library until the user opens Charts and trends.
+const NetWorthChart = dynamic(() => import("./components/money-charts").then(m => m.NetWorthChart), { loading: () => <Skeleton className="h-64 w-full" /> });
+const ExpensesByCategoryChart = dynamic(() => import("./components/money-charts").then(m => m.ExpensesByCategoryChart), { loading: () => <Skeleton className="h-64 w-full" /> });
+const IncomeVsExpensesChart = dynamic(() => import("./components/money-charts").then(m => m.IncomeVsExpensesChart), { loading: () => <Skeleton className="h-64 w-full" /> });
+const GoalProgressChart = dynamic(() => import("./components/money-charts").then(m => m.GoalProgressChart), { loading: () => <Skeleton className="h-64 w-full" /> });
+
+const AI_INSIGHTS_CACHE_KEY = "money:ai-insights:v3";
 
 export function DashboardContent({
   demoMode = false,
@@ -75,7 +75,7 @@ export function DashboardContent({
   const { accounts, transactions, goals, goalAccounts, holdings, dividends, subscriptions, creditCards, creditCardCharges, creditCardPayments, balances, settings, loading, error, refresh } =
     useMoneyData({ demoMode });
   const { netWorthSnapshots, loading: historyPending } = useMoneyData({ demoMode, scope: "history" });
-  const { fx, ready: fxReady } = useMoneyFx();
+  const { fx, ready: fxReady, refresh: refreshFx, loading: refreshingFx } = useMoneyFx();
   const { showBalances } = useBalanceVisibility();
   const [period, setPeriod] = useState<"current" | "previous">("current");
   const [chartsOpen, setChartsOpen] = useState(false);
@@ -83,6 +83,7 @@ export function DashboardContent({
 
   // AI insights state (start loading so card + skeleton show immediately, not empty)
   const [aiInsights, setAiInsights] = useState<string | null>(null);
+  const [insightsTime, setInsightsTime] = useState<number | null>(null);
   const [aiInsightsLoading, setAiInsightsLoading] = useState(true);
 
   const [insightsFailed, setInsightsFailed] = useState(false);
@@ -96,8 +97,10 @@ export function DashboardContent({
         setInsightsFailed(true);
         return;
       }
+      const ts = Date.now();
       setAiInsights(text);
-      try { localStorage.setItem(AI_INSIGHTS_CACHE_KEY, JSON.stringify({ text, ts: Date.now() })); } catch {}
+      setInsightsTime(ts);
+      try { localStorage.setItem(AI_INSIGHTS_CACHE_KEY, JSON.stringify({ text, ts })); } catch {}
     } catch {
       setInsightsFailed(true);
     } finally {
@@ -117,15 +120,16 @@ export function DashboardContent({
       const cached = localStorage.getItem(AI_INSIGHTS_CACHE_KEY);
       if (cached) {
         const { text, ts } = JSON.parse(cached);
-        if (Date.now() - ts < 24 * 60 * 60 * 1000) {
+        if (typeof text === "string" && text.trim() && Date.now() - ts < 6 * 60 * 60 * 1000) {
           setAiInsights(text);
+          setInsightsTime(ts);
           setAiInsightsLoading(false);
           return;
         }
       }
     } catch {}
     setAiInsightsLoading(true);
-    const delay = setTimeout(() => fetchAiInsights(), 5000);
+    const delay = setTimeout(() => fetchAiInsights(), 900);
     return () => clearTimeout(delay);
   }, [demoMode, fetchAiInsights]);
 
@@ -138,10 +142,10 @@ export function DashboardContent({
       return;
     }
     try {
-      const cached = localStorage.getItem("money:ai-greeting:v2");
+      const cached = localStorage.getItem("money:ai-greeting:v3");
       if (cached) {
         const { text, ts } = JSON.parse(cached);
-        if (Date.now() - ts < 6 * 60 * 60 * 1000) { setAiGreeting(text); return; }
+        if (typeof text === "string" && text.trim() && Date.now() - ts < 60 * 60 * 1000) { setAiGreeting(text); return; }
       }
     } catch {}
     const controller = new AbortController();
@@ -153,7 +157,7 @@ export function DashboardContent({
         const text = (await res.json()).greeting;
         if (controller.signal.aborted || typeof text !== "string" || !text.trim()) return;
         setAiGreeting(text);
-        localStorage.setItem("money:ai-greeting:v2", JSON.stringify({ text, ts: Date.now() }));
+        localStorage.setItem("money:ai-greeting:v3", JSON.stringify({ text, ts: Date.now() }));
       } catch {
         // The local summary stays visible when the request or cache is unavailable.
       } finally {
@@ -198,7 +202,7 @@ export function DashboardContent({
   const fetchQuotes = useCallback(async () => {
     if (!symbolsQuery) return;
     try {
-      const quotesRes = await fetch(`/api/stocks?symbols=${symbolsQuery}`);
+      const quotesRes = await fetch(`/api/stocks?symbols=${symbolsQuery}`, { signal: AbortSignal.timeout(12000) });
       const data = await quotesRes.json();
       if (data.results) setStockQuotes(data.results);
     } catch { /* silent */ } finally {
@@ -223,9 +227,9 @@ export function DashboardContent({
   useEffect(() => {
     if (demoMode || loading || !fxReady) return;
     if (typeof window === "undefined") return;
-    const today = nowEST().toISOString().slice(0, 10);
+    const today = todayEST();
     const key = "money-snapshot-captured-v2";
-    if (window.localStorage.getItem(key) === today) return;
+    try { if (window.localStorage.getItem(key) === today) return; } catch { return; }
     fetch("/api/snapshots/capture", { method: "POST" })
       .then((res) => res.ok ? res.json() : null)
       .then((data) => {
@@ -243,19 +247,7 @@ export function DashboardContent({
     const rentDayReminder = settings?.rent_day ?? 28;
     const rentReminderDays = Math.min(30, Math.max(0, settings?.rent_reminder_days ?? 7));
     const billReminderDays = Math.min(30, Math.max(0, settings?.bill_reminder_days ?? 3));
-    const nextRentDateReminder = (() => {
-      const thisMonth = new Date(
-        todayReminder.getFullYear(),
-        todayReminder.getMonth(),
-        rentDayReminder
-      );
-      if (thisMonth > todayReminder) return thisMonth;
-      return new Date(
-        todayReminder.getFullYear(),
-        todayReminder.getMonth() + 1,
-        rentDayReminder
-      );
-    })();
+    const nextRentDateReminder = nextRentDue(todayReminder, rentDayReminder);
     const daysUntilRentReminder = Math.max(
       0,
       Math.ceil(
@@ -267,8 +259,10 @@ export function DashboardContent({
 
     const notify = async (key: string, title: string, body: string) => {
       const storageKey = `money:notify:${key}`;
-      if (window.localStorage.getItem(storageKey) === "1") return;
-      window.localStorage.setItem(storageKey, "1");
+      try {
+        if (window.localStorage.getItem(storageKey) === "1") return;
+        window.localStorage.setItem(storageKey, "1");
+      } catch { return; }
       toast(body, { duration: 6000 });
 
       if (!("Notification" in window)) return;
@@ -288,7 +282,11 @@ export function DashboardContent({
       }
     };
 
-    if (daysUntilRentReminder <= rentReminderDays) {
+    const rentRecorded = transactions.some(tx =>
+      tx.type === "expense" && tx.category?.toLowerCase() === "rent" &&
+      tx.date.slice(0, 7) === getMonthRange(nextRentDateReminder).from.slice(0, 7)
+    );
+    if (!rentRecorded && daysUntilRentReminder <= rentReminderDays) {
       const rentBody = daysUntilRentReminder === 0
         ? `Rent is due today (${nextRentDateReminder.toLocaleDateString("en-US")}).`
         : `Rent is due in ${daysUntilRentReminder} day${daysUntilRentReminder !== 1 ? "s" : ""} (${nextRentDateReminder.toLocaleDateString("en-US")}).`;
@@ -312,7 +310,7 @@ export function DashboardContent({
       const body = `${sub.name} bill is due ${dueLabel} (${dueDate.toLocaleDateString("en-US")}).`;
       notify(`sub:${sub.id}:${sub.next_billing}`, "Bill Reminder", body);
     }
-  }, [loading, error, settings?.rent_day, settings?.rent_reminder_days, settings?.bill_reminder_days, subscriptions]);
+  }, [loading, error, settings?.rent_day, settings?.rent_reminder_days, settings?.bill_reminder_days, subscriptions, transactions]);
 
   const netWorthLedger = useMemo(
     () => ({ accounts, transactions, holdings, dividends, creditCards, creditCardCharges, creditCardPayments, quotes: stockQuotes }),
@@ -465,7 +463,18 @@ export function DashboardContent({
 
   if (loading || !fxReady) {
     return (
-      <PageSkeleton />
+      <div role="status" aria-label="Loading overview">
+        <Skeleton className="mb-3 h-10 w-48" />
+        <Skeleton className="mb-6 h-5 w-40" />
+        <div className="grid gap-3 sm:gap-4 lg:grid-cols-[minmax(0,1.38fr)_minmax(345px,1fr)]">
+          <Skeleton className="h-[420px] rounded-card sm:h-[480px]" />
+          <div className="grid grid-cols-2 grid-rows-[120px_1fr] gap-3 sm:gap-4">
+            <Skeleton className="rounded-card" />
+            <Skeleton className="rounded-card" />
+            <Skeleton className="col-span-2 min-h-64 rounded-card" />
+          </div>
+        </div>
+      </div>
     );
   }
 
@@ -497,7 +506,8 @@ export function DashboardContent({
 
   const esp = espAccount(accounts);
   const sale = esp && brokerageSale(esp, holdings, balances[esp.id] ?? 0, stockQuotes, fx);
-  const afterTax = sale && !pricesPending
+  const fxMissing = !plausibleFx(fx) && (accounts.some(a => a.currency !== baseCurrency) || holdings.length > 0 || creditCards.some(c => c.currency !== baseCurrency) || transactions.some(t => t.currency !== baseCurrency));
+  const afterTax = sale && !pricesPending && !fxMissing
     ? afterTaxNetWorth(sale, portfolioPricesMissing ? null : netWorthBase, baseCurrency, fx)
     : null;
 
@@ -548,13 +558,7 @@ export function DashboardContent({
   // Rent reminder
   const rentDay = settings?.rent_day ?? 28;
   const rentAmount = settings?.rent_amount ?? 2100;
-  const nextRentDate = (() => {
-    const thisMonth = new Date(today.getFullYear(), today.getMonth(), rentDay);
-    if (thisMonth > today) {
-      return thisMonth;
-    }
-    return new Date(today.getFullYear(), today.getMonth() + 1, rentDay);
-  })();
+  const nextRentDate = nextRentDue(today, rentDay);
   const daysUntilRent = Math.max(
     0,
     Math.ceil((nextRentDate.getTime() - today.getTime()) / (1000 * 60 * 60 * 24))
@@ -562,7 +566,7 @@ export function DashboardContent({
   const rentPaidThisMonth = monthTxs.some(
     (t) => t.type === "expense" && t.category?.toLowerCase() === "rent"
   );
-  const isRentDueSoon = daysUntilRent <= rentReminderDays && !rentPaidThisMonth;
+  const isRentDueSoon = daysUntilRent <= rentReminderDays && (!rentPaidThisMonth || nextRentDate.getMonth() !== today.getMonth());
   const budgetAmount = settings?.monthly_essentials_budget ?? 0;
   // Separate rent from budget tracking so the bar reflects day-to-day spending
   const monthRentBase = monthTxs
@@ -691,6 +695,17 @@ export function DashboardContent({
         action={demoMode ? <TakeTourButton /> : undefined}
       />
 
+      {fxMissing && (
+        <Notice tone="caution" icon={<AlertTriangle />} className="mb-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span>Exchange rates are unavailable. Totals that combine currencies may be inaccurate.</span>
+            <Button size="sm" variant="secondary" onClick={refreshFx} disabled={refreshingFx}>
+              {refreshingFx ? "Checking…" : "Retry rates"}
+            </Button>
+          </div>
+        </Notice>
+      )}
+
       <div className="overview-grid grid gap-3 sm:gap-4 lg:grid-cols-[minmax(0,1.38fr)_minmax(345px,1fr)]">
         <div data-tour="summary-stats" className="h-full min-w-0">
           <NetWorthHero
@@ -702,7 +717,7 @@ export function DashboardContent({
             } : undefined}
             netWorth={netWorthBase}
             baseCurrency={baseCurrency}
-            approximate={portfolioPricesMissing}
+            approximate={portfolioPricesMissing || fxMissing}
             pending={pricesPending}
             historyPending={historyPending}
             missingNote={!pricesPending && portfolioPricesMissing ? `Excludes ${investments.missingSymbols.join(", ")} until a price is available.` : undefined}
@@ -878,7 +893,16 @@ export function DashboardContent({
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-3">
               <span className="flex h-9 w-9 items-center justify-center rounded-[10px] bg-accent/10 text-accent"><Sparkles className="h-[18px] w-[18px]" /></span>
-              <h2 className="font-display text-headline text-text-primary">Insights</h2>
+              <div>
+                <h2 className="font-display text-headline text-text-primary">Insights</h2>
+                {insightsTime && (
+                  <p className="text-caption text-text-secondary">
+                    Updated <time dateTime={new Date(insightsTime).toISOString()}>
+                      {new Date(insightsTime).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}
+                    </time>
+                  </p>
+                )}
+              </div>
             </div>
             <Button variant="secondary" size="sm" onClick={fetchAiInsights} disabled={aiInsightsLoading}>
               {aiInsightsLoading ? "Analyzing…" : insightsFailed ? "Retry" : "Refresh"}
@@ -890,7 +914,7 @@ export function DashboardContent({
             </p>
           )}
           {aiInsights ? (
-            <p className="mt-3 whitespace-pre-line [overflow-wrap:anywhere] text-body leading-relaxed text-text-secondary">
+            <p className="mt-3 max-w-[78ch] whitespace-pre-line [overflow-wrap:anywhere] text-body leading-relaxed text-text-secondary">
               {aiInsights.split(/(\$?\d[\d,]*\.?\d*%?|\bCA\$[\d,]+\.?\d*|\b\d+%)/g).map((part, i) =>
                 /^\$?\d[\d,]*\.?\d*%?$|^CA\$[\d,]+\.?\d*$|^\d+%$/.test(part)
                   ? <span key={i} className="font-semibold text-text-primary">{part}</span>

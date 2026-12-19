@@ -180,6 +180,10 @@ export function SettingsContent() {
         paycheck_frequency: paycheckFreq,
       });
       await refresh();
+      try {
+        localStorage.removeItem("money:ai-greeting:v3");
+        localStorage.removeItem("money:ai-insights:v3");
+      } catch { /* Storage may be disabled. */ }
       setSaved(true);
       setTimeout(() => setSaved(false), 2000);
     } finally {
@@ -193,8 +197,25 @@ export function SettingsContent() {
   };
 
   const esp = espAccount(accounts);
+  const sections = [
+    ...(esp ? [["esp", "ESP tax"]] : []),
+    ["appearance", "Appearance"], ["currency", "Currency"],
+    ["personalization", "AI greeting preferences"], ["expense-categories", "Expense categories"],
+    ["subscription-categories", "Subscription categories"], ["reminders", "Reminder timing"],
+    ["rent", "Rent settings"], ["budget", "Budget & paycheck"],
+    ["dismissed", "Dismissed recurring charges"],
+  ];
   useEffect(() => {
-    if (!loading && location.hash === "#settings-esp") document.getElementById("settings-esp")?.scrollIntoView();
+    if (loading) return;
+    const reveal = () => {
+      if (!location.hash.startsWith("#settings-")) return;
+      const target = document.getElementById(location.hash.slice(1));
+      if (target instanceof HTMLDetailsElement) target.open = true;
+      target?.scrollIntoView({ block: "start" });
+    };
+    reveal();
+    window.addEventListener("hashchange", reveal);
+    return () => window.removeEventListener("hashchange", reveal);
   }, [loading]);
 
   if (loading) {
@@ -216,8 +237,27 @@ export function SettingsContent() {
         }
       />
 
-      <nav aria-label="Settings sections" className="money-settings-nav">{esp && <a href="#settings-esp">ESP tax</a>}<a href="#settings-appearance" onClick={() => { const target = document.getElementById("settings-appearance"); if (target instanceof HTMLDetailsElement) target.open = true; }}>Appearance</a><a href="#settings-currency" onClick={() => { const target = document.getElementById("settings-currency"); if (target instanceof HTMLDetailsElement) target.open = true; }}>Currency</a><a href="#settings-personalization" onClick={() => { const target = document.getElementById("settings-personalization"); if (target instanceof HTMLDetailsElement) target.open = true; }}>AI greeting preferences</a><a href="#settings-expense-categories" onClick={() => { const target = document.getElementById("settings-expense-categories"); if (target instanceof HTMLDetailsElement) target.open = true; }}>Expense categories</a><a href="#settings-reminders" onClick={() => { const target = document.getElementById("settings-reminders"); if (target instanceof HTMLDetailsElement) target.open = true; }}>Reminder timing</a><a href="#settings-budget" onClick={() => { const target = document.getElementById("settings-budget"); if (target instanceof HTMLDetailsElement) target.open = true; }}>Budget & paycheck</a></nav>
-      <div className="space-y-8">
+      <nav aria-label="Settings sections" className="money-settings-nav">
+        <select className="money-input" aria-label="Jump to a settings section" value=""
+          onChange={(event) => {
+            const id = event.target.value;
+            if (!id) return;
+            const target = document.getElementById(id);
+            if (target instanceof HTMLDetailsElement) target.open = true;
+            if (location.hash === "#" + id) target?.scrollIntoView({ block: "start" });
+            else location.hash = id;
+          }}>
+          <option value="" disabled>Jump to a section…</option>
+          {sections.map(([id, title]) => <option key={id} value={`settings-${id}`}>{title}</option>)}
+        </select>
+        {sections.map(([id, title]) => (
+          <a key={id} href={`#settings-${id}`} onClick={() => {
+            const target = document.getElementById(`settings-${id}`);
+            if (target instanceof HTMLDetailsElement) target.open = true;
+          }}>{title}</a>
+        ))}
+      </nav>
+      <div className="settings-sections space-y-4">
         {esp && (
           <section id="settings-esp" className="money-surface p-5 sm:p-6">
             <h2 className="font-display text-headline">ESP tax · Ontario 2026</h2>
@@ -302,8 +342,9 @@ export function SettingsContent() {
                   </button>
                 ))}
               </div>
-              <input
-                type="text"
+              <textarea
+                rows={3}
+                aria-label="Custom greeting style"
                 value={greetingTone}
                 onChange={(e) => setGreetingTone(e.target.value as GreetingTone)}
                 placeholder="e.g., friendly and casual, use Egyptian slang"
@@ -368,7 +409,7 @@ export function SettingsContent() {
         </details>
 
         {/* Subscription Categories */}
-        <details className="money-settings-group rounded-2xl border border-border-subtle bg-bg-secondary p-6"><summary><h2 className="text-base font-semibold text-text-primary">Subscription categories</h2></summary>
+        <details id="settings-subscription-categories" className="money-settings-group rounded-2xl border border-border-subtle bg-bg-secondary p-6"><summary><h2 className="text-base font-semibold text-text-primary">Subscription categories</h2></summary>
           <div className="space-y-3">
             <div className="flex flex-wrap gap-2">
               {subscriptionCategories.map((categoryName) => (
@@ -462,7 +503,7 @@ export function SettingsContent() {
         </details>
 
         {/* Rent Settings */}
-        <details className="money-settings-group rounded-2xl border border-border-subtle bg-bg-secondary p-6"><summary><h2 className="text-base font-semibold text-text-primary">Rent settings</h2></summary>
+        <details id="settings-rent" className="money-settings-group rounded-2xl border border-border-subtle bg-bg-secondary p-6"><summary><h2 className="text-base font-semibold text-text-primary">Rent settings</h2></summary>
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
               <label className="money-label" htmlFor="settings-field-6">
@@ -536,7 +577,7 @@ export function SettingsContent() {
         </details>
 
         {/* Dismissed Recurring Charges */}
-        <details className="money-settings-group rounded-2xl border border-border-subtle bg-bg-secondary p-6"><summary><h2 className="text-base font-semibold text-text-primary">Dismissed recurring charges</h2></summary>
+        <details id="settings-dismissed" className="money-settings-group rounded-2xl border border-border-subtle bg-bg-secondary p-6"><summary><h2 className="text-base font-semibold text-text-primary">Dismissed recurring charges</h2></summary>
           <p className="mb-4 text-[11px] text-text-secondary">
             Merchants you dismiss from detected subscriptions won&apos;t appear again. Restore them here to re-enable detection.
           </p>

@@ -23,6 +23,7 @@ export function BrokerageSummary({
   balances,
   holdings,
   quotes,
+  ratesPending,
   fx,
   showBalances,
   onSaved,
@@ -30,6 +31,7 @@ export function BrokerageSummary({
   accounts: Account[];
   balances: Record<string, number>;
   holdings: Holding[];
+  ratesPending: boolean;
   quotes: Record<string, Quote | undefined>;
   fx: FxRates;
   showBalances: boolean;
@@ -84,11 +86,11 @@ export function BrokerageSummary({
                 <span className="rounded-full bg-bg-elevated px-2 py-0.5 text-caption font-semibold tracking-wide text-text-secondary">{native}</span>
               </header>
               <p className={`mt-3 font-display font-semibold tracking-tight tabular-nums ${missing.length ? "text-title-2 text-text-tertiary" : "text-title-1 text-text-primary"}`}>
-                {missing.length ? "Awaiting prices" : m(total)}
+                {ratesPending ? "Checking rates…" : missing.length ? "Awaiting prices" : m(total)}
               </p>
               <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-2 text-footnote">
                 <dt className="text-text-secondary">Market value</dt>
-                <dd className="text-right tabular-nums text-text-primary">{missing.length ? "—" : m(securities)}</dd>
+                <dd className="text-right tabular-nums text-text-primary">{ratesPending || missing.length ? "—" : m(securities)}</dd>
                 <dt className="text-text-secondary">Uninvested cash</dt>
                 <dd className="text-right tabular-nums text-text-primary">
                   {cash.length ? cash.map(([c, v]) => m(v, c)).join(" + ") : "Not tracked"}
@@ -102,7 +104,7 @@ export function BrokerageSummary({
                     </dd>
                   </>
                 )}
-                {own.some((h) => !isCashSymbol(h.symbol)) && !missing.length && (
+                {own.some((h) => !isCashSymbol(h.symbol)) && !ratesPending && !missing.length && (
                   <>
                     <dt className="text-text-secondary">Gain</dt>
                     <dd className={`text-right tabular-nums ${securities - cost >= 0 ? "money-status-positive" : "money-status-negative"}`}>
@@ -126,7 +128,7 @@ export function BrokerageSummary({
                       {m(d.broker_value.amount, d.broker_value.currency)}
                       <span className="block text-[10px] text-text-secondary">
                         {d.broker_value.date}
-                        {!missing.length && Math.abs(brokerDiff) >= 0.01 && ` · dashboard ${showBalances ? formatMoney(Math.abs(brokerDiff), native) : "•••"} ${brokerDiff > 0 ? "higher" : "lower"}`}
+                        {!ratesPending && !missing.length && Math.abs(brokerDiff) >= 0.01 && ` · dashboard ${showBalances ? formatMoney(Math.abs(brokerDiff), native) : "•••"} ${brokerDiff > 0 ? "higher" : "lower"}`}
                       </span>
                     </dd>
                   </>
@@ -140,7 +142,7 @@ export function BrokerageSummary({
                     ? "Cash only"
                     : `${stale ? "Stale price · " : ""}${[...sources].join(" + ")}${latest ? `, last trade ${formatQuoteTime(latest)}` : ""}`}
               </p>
-              {showBalances && !registered(acct) && sale.securities.length > 0 && (!esp || esp.id === acct.id || d?.ontario_sale_2026) && (
+              {!ratesPending && showBalances && !registered(acct) && sale.securities.length > 0 && (!esp || esp.id === acct.id || d?.ontario_sale_2026) && (
                 <SaleEstimate account={acct} sale={sale} employee={esp?.id === acct.id} onSaved={onSaved} />
               )}
             </article>

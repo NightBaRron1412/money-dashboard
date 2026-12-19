@@ -29,7 +29,7 @@ let pendingRates: Promise<FxRates | null> | null = null;
 
 function requestRates() {
   if (!pendingRates) {
-    pendingRates = fetch("/api/stocks?symbols=USDCAD=X,USDEGP=X")
+    pendingRates = fetch("/api/stocks?symbols=USDCAD=X,USDEGP=X", { signal: AbortSignal.timeout(10000) })
       .then(response => response.json())
       .then(data => {
         const rates = {

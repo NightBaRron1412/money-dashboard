@@ -18,7 +18,7 @@
 
   /* Ink */
   --text-primary: #1d1d1f;
-  --text-secondary: #6e6e73;
+  --text-secondary: #575e63;
   --text-tertiary: #86868b;
   --text-on-accent: #ffffff;
 
@@ -26,12 +26,12 @@
   --border-strong: rgba(0, 0, 0, 0.16);
 
   /* One accent for anything you can act on. The legacy names point at it. */
-  --accent: #0066cc;
+  --accent: #006c56;
   --accent-blue: var(--accent);
   --accent-purple: var(--accent);
   --accent-pink: #b25000;
   /* Solid fills behind white text: deep enough for 4.5:1 in both themes */
-  --accent-fill: #0066cc;
+  --accent-fill: #006c56;
 
   /* Status: only where there is news */
   --status-positive: #1a7f37;
@@ -110,16 +110,16 @@
   --surface-raised: #2c2c2e;
 
   --text-primary: #f5f5f7;
-  --text-secondary: #a1a1a6;
+  --text-secondary: #b4b9bf;
   --text-tertiary: #7c7c80;
   --text-on-accent: #ffffff;
 
   --border-subtle: rgba(255, 255, 255, 0.1);
   --border-strong: rgba(255, 255, 255, 0.2);
 
-  --accent: #2997ff;
+  --accent: #60dec0;
   --accent-pink: #ff9f0a;
-  --accent-fill: #0071e3;
+  --accent-fill: #00745c;
 
   --status-positive: #30d158;
   --status-positive-soft: rgba(48, 209, 88, 0.14);
@@ -690,6 +690,8 @@ input[type="date"]::-webkit-calendar-picker-indicator {
 .money-chat-panel { height: calc(100dvh - 270px); min-height: 300px; }
 @media (max-width: 639px) {
  .money-chat-panel { height: calc(100dvh - 290px - env(safe-area-inset-bottom)); min-height: 260px; }
+}
+@container workspace (width < 850px) {
  .money-ledger-list { display: block; min-width: 0 !important; }
  .money-ledger-list thead { display: none; }
  .money-ledger-list tbody { display: block; }
@@ -706,7 +708,7 @@ input[type="date"]::-webkit-calendar-picker-indicator {
  .money-content .overflow-x-auto:has(> .money-ledger-list)::before { display: none; }
  .money-ledger-list [data-field=merchant] > div, .money-ledger-list [data-field=merchant] > span { max-width: 100%; }
 }
-@media (max-width:639px) {
+@container workspace (width < 850px) {
  .money-subscription-list [data-field=merchant] { grid-column: 1 / -1; }
  .money-subscription-list [data-field=merchant] > div { flex-wrap: wrap; }
  .money-subscription-list [data-field=amount] { grid-row: 2; }
@@ -718,7 +720,7 @@ input[type="date"]::-webkit-calendar-picker-indicator {
 
 /* Shared form controls for new surfaces (inbox, balance details). */
 .money-label { display: block; margin-bottom: 6px; font-size: 12px; font-weight: 500; color: var(--text-secondary); }
-.money-input { display: block; min-height: 44px; border: 1px solid transparent; border-radius: 12px; background: var(--bg-elevated); color: var(--text-primary); padding: 10px 13px; font-size: 15px; outline: none; }
+.money-input { display: block; min-height: 44px; border: 1px solid transparent; border-radius: 12px; background-color: var(--bg-elevated); color: var(--text-primary); padding: 10px 13px; font-size: 15px; outline: none; }
 /* Zero specificity, so a width utility on the input (w-28, w-auto) wins. */
 :where(.money-input) { width: 100%; }
 .money-input:focus { border-color: var(--accent); background: var(--bg-secondary); }
@@ -735,7 +737,7 @@ input[type="date"]::-webkit-calendar-picker-indicator {
 @media (max-width: 639px) { .money-stat-value { font-size: clamp(0.95rem, 4.7vw, 1.35rem); margin-top: 8px; } }
 
 /* Phone ledger rows: two lines. Line 1 merchant + amount; line 2 date · category · account + actions. */
-@media (max-width: 639px) {
+@container workspace (width < 850px) {
   .money-ledger-list tbody tr { display: flex; flex-wrap: wrap; align-items: center; column-gap: 8px; row-gap: 4px; padding: 12px 16px; }
   .money-ledger-list tbody tr::before { content: ""; order: 3; flex-basis: 100%; height: 0; }
   /* Rows are cards here: the row's own border divides them; per-cell table borders would break into segments. */
@@ -1242,4 +1244,188 @@ input[type="date"]::-webkit-calendar-picker-indicator {
 
 @container (width < 450px) {
   .worth-change > span:last-child { font-size: .75rem; }
+}
+
+/* Consistent hierarchy and readable totals in both compact and full workspaces. */
+.money-content { container: workspace / inline-size; }
+.money-content :is(input, textarea, select, button, summary, [href]) {
+  scroll-margin-block: 88px calc(104px + env(safe-area-inset-bottom));
+}
+.money-sidebar a[aria-current="page"] > span:first-child {
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+.money-page-header { align-items: center; }
+.money-page-header p { margin-top: 6px; }
+.money-page-actions button { transition: scale 160ms var(--ease-out), filter 160ms; }
+.money-page-actions button:active { scale: .965; }
+.money-content :is(.money-filter-search,.money-input):focus-visible {
+  box-shadow: 0 0 0 5px color-mix(in srgb, var(--accent) 10%, transparent);
+  outline-offset: 0 !important;
+}
+.money-stat, .report-totals > * { min-width: 0; container-type: inline-size; }
+.money-stat-value, .report-totals .font-display {
+  font-size: clamp(.875rem, 11cqi, 1.875rem);
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.money-stat-label { font-weight: 550; }
+.money-stat, .report-totals > :first-child > div {
+  animation: money-arrive 340ms var(--ease-out) backwards;
+}
+.money-stat:nth-child(2) { animation-delay: 45ms; }
+.money-stat:nth-child(3) { animation-delay: 90ms; }
+.money-stat:nth-child(4) { animation-delay: 135ms; }
+.money-stat:first-child, .report-totals > :first-child > div {
+  background: linear-gradient(115deg, color-mix(in srgb, #36bd96 17%, var(--bg-secondary)), color-mix(in srgb, #36bd96 6%, var(--bg-secondary)));
+}
+.money-stat:nth-child(2), .report-totals > :nth-child(2) > div {
+  background: linear-gradient(115deg, color-mix(in srgb, #9397ef 15%, var(--bg-secondary)), color-mix(in srgb, #9397ef 6%, var(--bg-secondary)));
+}
+.report-totals > * > div { height: 100%; }
+@container workspace (width < 840px) {
+  .report-totals, .grid:has(> .money-stat:nth-child(4)) { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .money-page-header { flex-wrap: wrap; }
+  .money-page-actions { max-width: 100%; }
+  .money-page-actions > .flex { flex-wrap: wrap; }
+}
+@container workspace (width < 490px) {
+  .money-stat, .report-totals > * > div { padding: 14px; }
+  .money-stat-value { margin-top: 6px; }
+  .money-page-header p { font-size: 14px; margin-top: 0; }
+  .money-page-header { margin-bottom: 16px; gap: 10px; }
+  .money-settings-group { padding-inline: 16px; }
+  .money-content .money-settings-nav { margin-bottom: 16px; }
+}
+@media (max-width: 639px) {
+  .money-expense-summary .money-stat { background: transparent; }
+}
+@container workspace (width < 850px) {
+  .money-content .money-ledger-list button { min-height: 44px; min-width: 44px; }
+  .money-content select[aria-label="Sort transactions"] { display: block; }
+  .money-ledger-list [data-field=account] { flex-basis: 92px; }
+  .money-ledger-list [data-field=account] > .truncate { white-space: normal; overflow-wrap: anywhere; }
+  .money-ledger-list [data-field=category] { max-width: 100%; overflow-wrap: anywhere; }
+  .money-content .money-ledger-list button:has(> svg:only-child) { display: inline-grid; place-items: center; }
+  .money-form-dialog { scroll-padding-block: 70px 104px; }
+}
+.money-settings-nav .money-input { display: none; }
+.money-settings-group, #settings-esp { scroll-margin-top: 82px; }
+.money-settings-group[open] > :not(summary), .money-disclosure[open] > :not(summary) {
+  animation: money-arrive 220ms var(--ease-out);
+}
+@container workspace (width < 900px) {
+  .money-settings-nav .money-input { display: block; min-width: 0; background-color: var(--bg-secondary); box-shadow: var(--elevation-1); }
+  .money-settings-nav a { display: none; }
+}
+
+/* Keep sorting, values and row actions together when a table won't fit. */
+.ledger-frame { container: ledger / inline-size; }
+.ledger-order { display: none; }
+main .ledger-frame.overflow-x-auto:has(> table)::before { display: none; }
+@container ledger (width < 855px) {
+  .ledger-order {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 14px;
+    background: var(--bg-secondary);
+    font-size: 13px;
+    color: var(--text-secondary);
+    border-bottom: 1px solid var(--border-subtle);
+  }
+  .ledger-order select, .ledger-order button {
+    background-color: var(--bg-elevated);
+    min-height: 44px;
+    border-radius: 12px;
+    color: var(--text-primary);
+  }
+  .ledger-order select { min-width: 0; flex: 1; padding-inline: 12px 32px; font-size: 16px; }
+  .ledger-order button, .compact-table button { display: inline-grid; place-items: center; width: 44px; min-height: 44px; }
+  .compact-table, .compact-table tbody { display: block; min-width: 0; }
+  .compact-table thead { display: none; }
+  .compact-table tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0,1fr) minmax(0,1fr);
+    gap: 9px 14px;
+    padding: 14px 16px;
+    align-items: center;
+    background: var(--bg-secondary);
+  }
+  main table.compact-table tbody tr td {
+    display: block;
+    min-width: 0;
+    max-width: none;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    border: 0;
+    padding: 0;
+    font-size: 14px;
+  }
+  .compact-table .truncate { white-space: normal; max-width: none; }
+  .compact-table [data-label]::before {
+    content: attr(data-label);
+    display: block;
+    font: 500 12px/1.5 var(--font-text);
+    color: var(--text-secondary);
+  }
+  .compact-table :is([data-label="Actions"],[data-label="Symbol"],[data-label="Date"],[data-label="Amount"],[data-label="Notes"],[data-label="Note"])::before { content: none; }
+  .compact-table [data-label="Actions"] { grid-column: 2; grid-row: 1; margin: -6px -6px -6px 0; }
+  .compact-table [data-label="Symbol"], .transfers-table [data-label="Date"] { grid-column: 1; grid-row: 1; }
+  .compact-table [data-label="Symbol"] .font-mono { font-size: 16px; }
+  .compact-table :is([data-label="Shares"],[data-label="Day change"],[data-label="Currency"],[data-label="Notes"]) { text-align: left; }
+  .holdings-table [data-label="Price"] { grid-area: 2 / 2; }
+  .holdings-table [data-label="Value"] { grid-area: 3 / 2; }
+  .holdings-table [data-label="Total gain"] { grid-area: 3 / 1; text-align: left; }
+  .holdings-table [data-label="Day change"] { grid-area: 4 / 1 / auto / -1; }
+  .transfers-table [data-label="To"] { text-align: right; }
+  .transfers-table [data-label="Amount"] { grid-area: 3 / 2; }
+  .dividends-table [data-label="Amount"] { grid-area: 2 / 2; }
+}
+
+
+select.money-input { padding-inline-end: 36px; }
+textarea.money-input { resize: vertical; }
+.compact-table [data-label="Actions"] button { transition: background-color 160ms, scale 140ms; }
+.compact-table [data-label="Actions"] button:active { scale: .92; }
+@container ledger (width < 855px) {
+  .dividends-table [data-label="Currency"] { display: none; }
+  .dividends-table [data-label="Notes"] { grid-column: 1 / -1; }
+  .dividends-table [data-label="Notes"]:empty { display: none; }
+  .transfers-table [data-label="From"], .transfers-table [data-label="To"] { align-self: start; }
+  .compact-table [data-label="Day change"]::before { display: inline; margin-right: 8px; }
+  .compact-table [data-label="Day change"] { border-top: 1px solid var(--border-subtle); }
+}
+
+/* Keep every report period readable without scrolling sideways. */
+@container workspace (width < 630px) {
+  main .period-breakdown.overflow-x-auto:has(> table)::before { display: none; }
+  .period-breakdown :is(table, tbody) { display: block; min-width: 0; }
+  .period-breakdown thead { display: none; }
+  .period-breakdown tbody tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0,1fr));
+    gap: 10px 14px;
+    padding: 16px;
+  }
+  main .period-breakdown tbody tr td {
+    padding: 0;
+    border: none;
+    font-size: 14px;
+    line-height: 1.4;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .period-breakdown [data-label="Period"] {
+    grid-column: 1 / -1;
+    font-weight: 650;
+    color: var(--text-primary);
+  }
+  .period-breakdown :is([data-label="Income"],[data-label="Saved"]) { text-align: left; }
+  .period-breakdown td:not([data-label="Period"])::before {
+    display: block;
+    content: attr(data-label);
+    color: var(--text-secondary);
+    font-size: 12px;
+    font-weight: 450;
+  }
 }
