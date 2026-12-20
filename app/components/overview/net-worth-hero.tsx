@@ -4,6 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { ArrowDownRight, ArrowUpRight, BarChart3, LineChart, ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { WorthBreakdown } from "./worth-breakdown";
 import { CompanyMark } from "../company-mark";
 import { Money, SegmentedControl, Skeleton, Surface, TrendChart, type TrendPoint } from "../ds";
 import { useBalanceVisibility } from "../../balance-visibility-provider";
@@ -101,6 +102,7 @@ export function NetWorthHero({
   reportsHref: string;
 }) {
   const { showBalances } = useBalanceVisibility();
+  const [details, setDetails] = React.useState<React.ComponentProps<typeof WorthBreakdown>["data"] | null>(null);
   const [bars, setBars] = React.useState(false);
   const [range, setRange] = React.useState<Range>("3M");
   const [pinned, setPinned] = React.useState<number | null>(null);
@@ -139,13 +141,10 @@ export function NetWorthHero({
   const showRanges = !pending && hasHistory;
   const shown = hasChart && scrub != null ? points[scrub] : null;
   const prev = shown && scrub != null && scrub > 0 ? points[scrub - 1] : null;
-  // While scrubbing, say what moved the line since the previous point.
-  const why = React.useMemo(() => {
-    if (!shown || !prev) return null;
-    const change = shown.value - prev.value;
-    const { drivers, other } = explainChange({
-      from: prev.label,
-      to: shown.label,
+  const explain = React.useCallback((from: string, to: string, change: number) => {
+    return explainChange({
+      from: from,
+      to: to,
       change,
       toBase: (amount, from) => convertCurrency(amount, from, baseCurrency, fx),
       transactions: ledger.transactions,
@@ -154,13 +153,20 @@ export function NetWorthHero({
       investingAccountIds: new Set(ledger.accounts.filter((a) => a.type === "investing").map((a) => a.id)),
       holdings: full ? { days: fullDays, bySymbol: full.bySymbol } : undefined,
     });
+  }, [baseCurrency, fx, ledger, full, fullDays]);
+
+  // While scrubbing, say what moved the line since the previous point.
+  const why = React.useMemo(() => {
+    if (!shown || !prev) return null;
+    const change = shown.value - prev.value;
+    const { drivers, other } = explain(prev.label, shown.label, change);
     const items = drivers.slice(0, 2);
     const rest = drivers.slice(2).reduce((s, d) => s + d.amount, 0) + other;
     const gap = (Date.parse(`${shown.label}T00:00:00Z`) - Date.parse(`${prev.label}T00:00:00Z`)) / 86_400_000;
     const when = gap <= 1 ? "that day" : `since ${shortDate(prev.label).replace(/, \d{4}$/, "")}`;
     const priced = drivers.some((d) => d.kind === "price");
     return { change, items, rest, when, priced };
-  }, [shown, prev, baseCurrency, fx, ledger, full, fullDays]);
+  }, [shown, prev, explain]);
   const value = shown ? shown.value : netWorth;
   const first = hasChart ? points[0].value : 0;
   const change = hasChart ? value - first : 0;
@@ -200,11 +206,18 @@ export function NetWorthHero({
         </div>
         <div className="worth-change mt-2 flex min-h-[22px] flex-wrap items-center gap-x-2 gap-y-1 text-subhead">
           {hasChart && showBalances ? (
-            <span className={cn("inline-flex items-center gap-1 font-semibold tabular-nums", up ? "text-positive" : "text-negative")}>
+            <button type="button" aria-label="Explain net worth change" aria-haspopup="dialog"
+              onClick={() => {
+                const from = points[0].label;
+                const to = (shown ?? points[points.length - 1]).label;
+                setDetails({ start: shortDate(from), end: shortDate(to), change, ...explain(from, to, change) });
+              }}
+              className={cn("worth-explain inline-flex items-center gap-1 font-semibold tabular-nums", up ? "text-positive" : "text-negative")}>
               {up ? <ArrowUpRight className="h-4 w-4" aria-hidden /> : <ArrowDownRight className="h-4 w-4" aria-hidden />}
               <Money value={change} currency={baseCurrency} signed animate={false} />
               {pct != null ? <span>({up ? "+" : ""}{pct.toFixed(1)}%)</span> : null}
-            </span>
+              <ChevronRight size={14} aria-hidden />
+            </button>
           ) : null}
           <span className="text-text-tertiary">
             {shown ? "Since " + shortDate(points[0].label).replace(/, \d{4}$/, "") : hasChart ? RANGE_WORDS[range].replace("the past ", "Past ") : "Cash + investments − credit cards"}
@@ -336,6 +349,7 @@ export function NetWorthHero({
           </Link>
         </div>
       </div>
+      {details && showBalances && <WorthBreakdown data={details} close={() => setDetails(null)} currency={baseCurrency} />}
     </Surface>
   );
 }

@@ -126,8 +126,15 @@ function createCache() {
       return { ...empty, ...Object.fromEntries(keys.map(key => [key, latest.get(key)])) };
     },
     async invalidate(keys?: readonly Resource[]) {
-      if (keys) keys.forEach(key => entries.delete(key));
-      else entries.clear();
+      const dirty = new Set(keys ?? entries.keys());
+      if (dirty.has("transactions") || dirty.has("expenseHistory")) {
+        dirty.add("transactions");
+        dirty.add("expenseHistory");
+      }
+      for (const key of dirty) {
+        entries.delete(key);
+        latest.delete(key);
+      }
       await Promise.all([...listeners].map(listener => listener()));
     },
     read(key: Resource) {
@@ -137,8 +144,16 @@ function createCache() {
       const entry = { value, expires: Infinity };
       entries.set(key, entry);
       value.then(result => {
-        if (entries.get(key) === entry) latest.set(key, result);
+        if (entries.get(key) !== entry) return;
+        latest.set(key, result);
         entry.expires = Date.now() + 30_000;
+        // Both queries use the same ordering. Reuse a complete ledger on a
+        // subsequent visit to Expenses without extending its freshness window.
+        if (key === "transactions") {
+          const expenses = (result as Transaction[]).filter(tx => tx.type === "expense");
+          latest.set("expenseHistory", expenses);
+          entries.set("expenseHistory", { value: Promise.resolve(expenses), expires: entry.expires });
+        }
       }, () => {
         if (entries.get(key) === entry) entries.delete(key);
       });
