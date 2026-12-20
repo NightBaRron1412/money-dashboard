@@ -15,6 +15,7 @@ import {
   EmptyState,
   todayEST,
   PageSkeleton,
+  PageLoadError,
 } from "../components/money-ui";
 import {
   Target,
@@ -48,7 +49,7 @@ import { convertCurrency } from "@/lib/money/fx";
 import { valueBalances } from "@/lib/money/net-worth";
 
 export function GoalsContent() {
-  const { accounts, goals, goalAccounts, plans, balances, holdings, transactions, settings, loading, refresh } =
+  const { accounts, goals, goalAccounts, plans, balances, holdings, transactions, settings, loading, error: loadError, refresh } =
     useMoneyData({ scope: "goals" });
   const { fx, ready: fxReady } = useMoneyFx();
   const { showBalances } = useBalanceVisibility();
@@ -414,6 +415,7 @@ export function GoalsContent() {
   };
 
   // Wait for live rates too, so goal totals never start at 1:1 and then jump.
+  if (loadError) return <PageLoadError retry={refresh} />;
   if (loading || !fxReady) {
     return (
       <PageSkeleton />

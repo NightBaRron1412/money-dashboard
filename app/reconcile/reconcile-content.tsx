@@ -12,6 +12,7 @@ import { useMoneyData } from "../hooks/use-money-data";
 import { useBalanceVisibility } from "../balance-visibility-provider";
 import { formatMoney, HIDDEN_BALANCE, PageHeader, todayEST,
   PageSkeleton,
+  PageLoadError,
 } from "../components/money-ui";
 
 const REASONS = ["Bank fee", "Interest earned", "Unrecorded cash", "FX or rounding", "Opening balance fix", "Other"];
@@ -19,7 +20,7 @@ const REASONS = ["Bank fee", "Interest earned", "Unrecorded cash", "FX or roundi
 export function ReconcileContent() {
   const pathname = usePathname();
   const base = pathname.startsWith("/demo") ? "/demo" : "";
-  const { accounts, transactions, creditCardPayments, balances, loading, refresh } = useMoneyData({ scope: "reconcile" });
+  const { accounts, transactions, creditCardPayments, balances, loading, error: loadError, refresh } = useMoneyData({ scope: "reconcile" });
   const { showBalances } = useBalanceVisibility();
   const today = todayEST();
 
@@ -101,6 +102,7 @@ export function ReconcileContent() {
     }
   };
 
+  if (loadError) return <PageLoadError retry={refresh} />;
   if (loading) {
     return <PageSkeleton />;
   }

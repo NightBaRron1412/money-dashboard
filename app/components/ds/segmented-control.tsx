@@ -1,5 +1,6 @@
 "use client";
 
+import { useMotionPreference } from "../../motion-provider";
 import * as React from "react";
 import { LayoutGroup, motion } from "motion/react";
 import { cn } from "@/lib/utils";
@@ -30,6 +31,7 @@ export function SegmentedControl<T extends string>({
   block?: boolean;
   className?: string;
 }) {
+  const { motionEnabled } = useMotionPreference();
   const id = React.useId();
   const refs = React.useRef<(HTMLButtonElement | null)[]>([]);
   const enabled = options.filter((o) => !o.disabled);
@@ -79,7 +81,7 @@ export function SegmentedControl<T extends string>({
               {selected ? (
                 <motion.span
                   layoutId="thumb"
-                  transition={spring.default}
+                  transition={motionEnabled ? spring.default : { duration: 0 }}
                   className="absolute inset-0 -z-10 rounded-[9px] bg-bg-secondary shadow-[0_1px_3px_rgba(0,0,0,0.12),0_0_0_0.5px_rgba(0,0,0,0.04)] dark:bg-[#636366]"
                 />
               ) : null}

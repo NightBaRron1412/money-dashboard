@@ -1,7 +1,8 @@
 "use client";
 
+import { useMotionPreference } from "../../motion-provider";
 import * as React from "react";
-import { motion, useReducedMotion } from "motion/react";
+import { motion } from "motion/react";
 import { cn } from "@/lib/utils";
 import { ease } from "@/lib/design/motion";
 
@@ -29,7 +30,7 @@ export function ProgressRing({
   className?: string;
   children?: React.ReactNode;
 }) {
-  const reduce = useReducedMotion();
+  const { motionEnabled } = useMotionPreference();
   const clamped = Math.min(1, Math.max(0, Number.isFinite(value) ? value : 0));
   const r = (size - stroke) / 2;
   return (
@@ -49,9 +50,9 @@ export function ProgressRing({
           stroke={color}
           strokeWidth={stroke}
           strokeLinecap="round"
-          initial={{ pathLength: reduce ? clamped : 0 }}
+          initial={{ pathLength: !motionEnabled ? clamped : 0 }}
           animate={{ pathLength: clamped }}
-          transition={{ duration: reduce ? 0 : 0.9, ease: ease.out }}
+          transition={{ duration: !motionEnabled ? 0 : 0.9, ease: ease.out }}
           style={{ opacity: clamped === 0 ? 0 : 1 }}
         />
       </svg>

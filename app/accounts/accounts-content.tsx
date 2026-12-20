@@ -20,6 +20,7 @@ import {
   StatCard,
   todayEST,
   PageSkeleton,
+  PageLoadError,
   Skeleton,
 } from "../components/money-ui";
 import {
@@ -74,7 +75,7 @@ import { cn } from "@/lib/utils";
 export function AccountsContent() {
   const pathname = usePathname();
   const stocksHref = pathname.startsWith("/demo") ? "/demo/stocks" : "/stocks";
-  const { accounts, transactions, balances, holdings, creditCards, creditCardCharges, creditCardPayments, settings, loading, refresh } = useMoneyData({ scope: "accounts" });
+  const { accounts, transactions, balances, holdings, creditCards, creditCardCharges, creditCardPayments, settings, loading, error: loadError, refresh } = useMoneyData({ scope: "accounts" });
   // Mirror server-provided order locally so drag-end can update optimistically.
   useEffect(() => { setOrderedAccounts(accounts); }, [accounts]);
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
@@ -485,6 +486,7 @@ export function AccountsContent() {
     await refresh();
   };
 
+  if (loadError) return <PageLoadError retry={refresh} />;
   if (loading || !fxReady) {
     return (
       <PageSkeleton />

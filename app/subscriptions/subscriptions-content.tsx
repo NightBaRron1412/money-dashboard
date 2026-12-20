@@ -21,6 +21,7 @@ import {
   StatCard,
   todayEST,
   PageSkeleton,
+  PageLoadError,
 } from "../components/money-ui";
 import {
   CreditCard,
@@ -104,7 +105,7 @@ const DEMO_DETECTED_SUBS: DetectedSubscription[] = [
 export function SubscriptionsContent() {
   const pathname = usePathname();
   const isDemoMode = pathname.startsWith("/demo");
-  const { subscriptions, accounts, creditCards, transactions, creditCardCharges, settings, loading, refresh } = useMoneyData({ scope: "subscriptions" });
+  const { subscriptions, accounts, creditCards, transactions, creditCardCharges, settings, loading, error: loadError, refresh } = useMoneyData({ scope: "subscriptions" });
   const { fx, ready: fxReady } = useMoneyFx();
   const { showBalances } = useBalanceVisibility();
   const baseCurrency: CurrencyCode = settings?.base_currency ?? "CAD";
@@ -503,6 +504,7 @@ export function SubscriptionsContent() {
   };
 
   /* Render */
+  if (loadError) return <PageLoadError retry={refresh} />;
   if (loading || !fxReady) {
     return (
       <PageSkeleton />
@@ -586,9 +588,9 @@ export function SubscriptionsContent() {
                 <button
                   onClick={() => openPaymentModal(sub)}
                   className="rounded-lg p-1 text-text-secondary hover:bg-positive/10 hover:text-positive"
-                  title="Mark as paid"
+                  aria-label="Mark as paid" title="Mark as paid"
                 >
-                  <Check className="h-4 w-4" />
+                  <Check className="h-4 w-4" /><span className="subscription-pay-label">Mark paid</span>
                 </button>
               )}
               <button
@@ -708,12 +710,12 @@ export function SubscriptionsContent() {
             {detectedSubs.map((d) => (
               <div
                 key={d.merchant}
-                className="flex items-center justify-between gap-3 rounded-tile bg-bg-elevated px-4 py-3"
+                className="detected-bill flex items-center justify-between gap-3 rounded-tile bg-bg-elevated px-4 py-3"
               >
                 <div>
-                  <p className="text-sm font-medium text-text-primary"><CompanyMark name={d.merchant} size={20} /> {d.merchant}</p>
+                  <p className="flex items-center gap-2 text-sm font-medium text-text-primary"><CompanyMark name={d.merchant} size={26} initial /> {d.merchant}</p>
                   <p className="text-xs text-text-secondary">
-                    ~{formatMoney(d.avgAmount, d.currency as CurrencyCode)} / {d.frequency} &middot; {d.occurrences} occurrences &middot; {d.confidence}% confidence
+                    {showBalances ? "≈" + formatMoney(d.avgAmount, d.currency as CurrencyCode) : HIDDEN_BALANCE} / {d.frequency} &middot; {d.occurrences} occurrences &middot; {d.confidence}% confidence
                   </p>
                 </div>
                 <div className="flex items-center gap-2">
