@@ -524,7 +524,7 @@ export function SubscriptionsContent() {
         <td className="px-4 py-3" data-field="merchant">
           {(
             <div className="flex max-w-[240px] flex-wrap items-center gap-1.5">
-              <span className="inline-flex min-w-0 items-center gap-2 font-medium text-text-primary" title={sub.name}><CompanyMark name={sub.name} size={26} /><span className="min-w-0 break-words">{sub.name}</span></span>
+              <span className="inline-flex min-w-0 items-center gap-2 font-medium text-text-primary" title={sub.name}><CompanyMark name={sub.name} size={26} initial /><span className="min-w-0 break-words">{sub.name}</span></span>
               {sub.category && (
                 <span className="shrink-0 rounded-full bg-accent-purple/20 px-2 py-0.5 text-[10px] font-medium text-accent-purple brightness-125">
                   {sub.category}

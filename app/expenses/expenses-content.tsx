@@ -670,7 +670,7 @@ export function ExpensesContent() {
       ) : (
         <div className="overflow-x-auto rounded-2xl border border-border-subtle">
           <PagedList remember={JSON.stringify(["transactions", filterBankId, filterMonth, filterCategory, search, sortKey, sortDir])} count={sortedExpenses.length} label="transactions">{limit => (
-          <table className="money-ledger-list w-full min-w-[600px] text-sm [&_th]:whitespace-nowrap [&_td]:whitespace-nowrap">
+          <table className="money-ledger-list expense-history w-full min-w-[600px] text-sm [&_th]:whitespace-nowrap [&_td]:whitespace-nowrap">
             <thead>
               <tr className="border-b border-border-subtle bg-bg-secondary">
                 <th className="px-4 py-3 text-left text-xs font-medium text-text-secondary cursor-pointer select-none hover:text-text-primary" onClick={() => toggleSort("date")}>
@@ -708,6 +708,12 @@ export function ExpensesContent() {
                 const linkedCard = linkedCharge
                   ? creditCards.find((c) => c.id === linkedCharge.card_id)
                   : null;
+                // The payment source already appears in the account column.
+                const cardPrefix = linkedCard && !acct ? `CC: ${linkedCard.name}` : null;
+                const note = cardPrefix && tx.notes === cardPrefix ? null
+                  : cardPrefix && tx.notes?.startsWith(cardPrefix + " — ")
+                    ? tx.notes.slice(cardPrefix.length + 3)
+                    : tx.notes;
                 const accountDisplay = acct?.name || (linkedCard ? `${linkedCard.name} (card)` : null) || "—";
 
                 return (
@@ -745,31 +751,34 @@ export function ExpensesContent() {
                     </td>
                     <td className="px-4 py-3 text-text-secondary max-w-[180px]" data-field="merchant">
                       {(
-                        <div className="max-w-[200px]">
-                          <span className="block truncate text-text-primary" title={tx.merchant || undefined}><CompanyMark name={tx.merchant} size={20} />{tx.merchant || "—"}</span>
-                          {tx.notes && (
-                            <span className="block truncate text-[10px] text-text-secondary/70" title={tx.notes}>{tx.notes}</span>
-                          )}
-                          {tx.is_recurring && (
-                            <span className="mt-0.5 inline-flex items-center gap-0.5 rounded bg-accent-purple/20 px-1.5 py-0.5 text-[10px] font-semibold text-accent-purple brightness-125" title={tx.recurrence || "recurring"}>
-                              <Repeat className="h-2.5 w-2.5" /> {tx.recurrence}
-                            </span>
-                          )}
-                          {(tx.refunded_amount ?? 0) > 0 && <span className="mt-1 block text-xs text-accent-blue">Refunded {formatMoney(tx.refunded_amount!, tx.currency)} · Net {formatMoney(tx.amount - tx.refunded_amount!, tx.currency)}</span>}
-                          {(tx.personal_share_percent ?? 100) < 100 && <span className="mt-1 block whitespace-normal text-xs text-accent-blue">Shared{tx.shared_with ? ` with ${tx.shared_with}` : ""} · {tx.personal_share_percent}% yours</span>}
-                          {tx.exclude_from_monthly && (
-                            <span className="mt-0.5 inline-flex items-center gap-0.5 rounded bg-caution/20 px-1.5 py-0.5 text-[10px] font-semibold text-caution" title="Excluded from monthly totals">
-                              Excluded
-                            </span>
-                          )}
-                          {tx.goal_id && (() => {
-                            const g = goals.find((g) => g.id === tx.goal_id);
-                            return g ? (
-                              <span className="mt-0.5 inline-flex items-center gap-0.5 rounded bg-positive/20 px-1.5 py-0.5 text-[10px] font-semibold text-positive" title={`Counted against goal: ${g.name}`}>
-                                ↳ {g.name}
+                        <div className="flex max-w-[210px] items-start gap-2">
+                          <CompanyMark name={tx.merchant} size={26} initial />
+                          <div className="min-w-0 flex-1">
+                            <span className="block truncate text-text-primary" title={tx.merchant || undefined}>{tx.merchant || "—"}</span>
+                            {note && (
+                              <span className="mt-0.5 block truncate text-xs text-text-secondary" title={tx.notes ?? undefined}>{note}</span>
+                            )}
+                            {tx.is_recurring && (
+                              <span className="mt-0.5 inline-flex items-center gap-0.5 rounded bg-accent-purple/20 px-1.5 py-0.5 text-[10px] font-semibold text-accent-purple brightness-125" title={tx.recurrence || "recurring"}>
+                                <Repeat className="h-2.5 w-2.5" /> {tx.recurrence}
                               </span>
-                            ) : null;
-                          })()}
+                            )}
+                            {(tx.refunded_amount ?? 0) > 0 && <span className="mt-1 block text-xs text-accent-blue">Refunded {formatMoney(tx.refunded_amount!, tx.currency)} · Net {formatMoney(tx.amount - tx.refunded_amount!, tx.currency)}</span>}
+                            {(tx.personal_share_percent ?? 100) < 100 && <span className="mt-1 block whitespace-normal text-xs text-accent-blue">Shared{tx.shared_with ? ` with ${tx.shared_with}` : ""} · {tx.personal_share_percent}% yours</span>}
+                            {tx.exclude_from_monthly && (
+                              <span className="mt-0.5 inline-flex items-center gap-0.5 rounded bg-caution/20 px-1.5 py-0.5 text-[10px] font-semibold text-caution" title="Excluded from monthly totals">
+                                Excluded
+                              </span>
+                            )}
+                            {tx.goal_id && (() => {
+                              const g = goals.find((g) => g.id === tx.goal_id);
+                              return g ? (
+                                <span className="mt-0.5 inline-flex items-center gap-0.5 rounded bg-positive/20 px-1.5 py-0.5 text-[10px] font-semibold text-positive" title={`Counted against goal: ${g.name}`}>
+                                  ↳ {g.name}
+                                </span>
+                              ) : null;
+                            })()}
+                          </div>
                         </div>
                       )}
                     </td>
@@ -812,13 +821,12 @@ export function ExpensesContent() {
             </tbody>
           </table>
           )}</PagedList>
-
         </div>
       )}
 
       {/* Category breakdown */}
       {categoryBreakdown.length > 0 && (
-        <details data-tour="category-breakdown" className="money-disclosure !mt-0 !mb-5">
+        <details data-tour="category-breakdown" className="money-disclosure expense-breakdown">
           <summary>
             Your spending by category
           </summary>

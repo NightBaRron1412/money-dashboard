@@ -1058,14 +1058,17 @@ export function CreditCardsContent() {
                     >
                       <td className="px-4 py-3 text-text-secondary" data-field="merchant">
                         {(
-                          <span className="block max-w-[180px]">
-                            <span className="block truncate" title={charge.merchant || undefined}><CompanyMark name={charge.merchant} size={20} />{charge.merchant || "—"}</span>
-                            {charge.notes && <span className="block truncate text-[10px] text-text-secondary/70" title={charge.notes}>{charge.notes}</span>}
-                            {linkedTransaction && (linkedTransaction.personal_share_percent ?? 100) < 100 && <span className="mt-1 block whitespace-normal text-xs text-accent-blue">Shared{linkedTransaction.shared_with ? ` with ${linkedTransaction.shared_with}` : ""} · {linkedTransaction.personal_share_percent}% yours</span>}
-                            {(linkedTransaction?.refunded_amount ?? 0) > 0 && <span className="mt-1 block text-xs text-accent-blue">Refunded {formatMoney(linkedTransaction!.refunded_amount!, linkedTransaction!.currency)}</span>}
-                            {linkedTransaction?.exclude_from_monthly && <span className="inline-flex rounded bg-caution/20 px-1.5 py-0.5 text-[10px] font-semibold text-caution">Excluded</span>}
+                          <div className="flex max-w-[210px] items-start gap-2">
+                            <CompanyMark name={charge.merchant} size={26} initial />
+                            <span className="block min-w-0 flex-1">
+                              <span className="block truncate" title={charge.merchant || undefined}>{charge.merchant || "—"}</span>
+                              {charge.notes && <span className="block truncate text-xs text-text-secondary" title={charge.notes}>{charge.notes}</span>}
+                              {linkedTransaction && (linkedTransaction.personal_share_percent ?? 100) < 100 && <span className="mt-1 block whitespace-normal text-xs text-accent-blue">Shared{linkedTransaction.shared_with ? ` with ${linkedTransaction.shared_with}` : ""} · {linkedTransaction.personal_share_percent}% yours</span>}
+                              {(linkedTransaction?.refunded_amount ?? 0) > 0 && <span className="mt-1 block text-xs text-accent-blue">Refunded {formatMoney(linkedTransaction!.refunded_amount!, linkedTransaction!.currency)}</span>}
+                              {linkedTransaction?.exclude_from_monthly && <span className="inline-flex rounded bg-caution/20 px-1.5 py-0.5 text-[10px] font-semibold text-caution">Excluded</span>}
 
-                          </span>
+                            </span>
+                          </div>
                         )}
                       </td>
                       <td className="px-4 py-3 text-text-primary" data-field="date">
