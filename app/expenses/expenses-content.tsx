@@ -10,7 +10,7 @@ import { toast } from "sonner";
 import { MonthlyExclusion } from "../components/monthly-exclusion";
 
 import { useEffect, useMemo, useState, useCallback } from "react";
-import { monthlyAmount } from "@/lib/money/transaction-filters";
+import { displayNote, monthlyAmount } from "@/lib/money/transaction-filters";
 import { ExpenseShare } from "../components/expense-share";
 import { GoalOption, OptionGroup, RecurringOption } from "../components/option-rows";
 import { AmountField, DateField, FormFooter } from "../components/form-fields";
@@ -101,6 +101,7 @@ function ExpensePreview() {
 
 export function ExpensesContent() {
   const { accounts, creditCards, creditCardCharges, expenseHistory: transactions, settings, goals, loading, error, refresh } = useMoneyData({ scope: "expenses" });
+  const chargesById = useMemo(() => new Map(creditCardCharges.map(c => [c.id, c])), [creditCardCharges]);
   const merchantHistory = useMemo(() => {
     const linkedChargeIds = new Set(transactions.map(t => t.linked_charge_id).filter(Boolean));
     const transactionIds = new Set(transactions.map(t => t.id));
@@ -208,7 +209,8 @@ export function ExpensesContent() {
     let txs = accountExpenses;
     if (filterCategory) txs = txs.filter((t) => t.category === filterCategory);
     if (filterMonth) txs = txs.filter((t) => t.date.startsWith(filterMonth));
-    if (search.trim()) txs = txs.filter(t => [t.merchant, t.category, t.notes, t.date].some(value => value?.toLowerCase().includes(search.trim().toLowerCase())));
+    const query = search.trim().toLowerCase();
+    if (query) txs = txs.filter(t => [t.merchant, t.category, t.notes, t.date].some(value => value?.toLowerCase().includes(query)));
     return txs;
   }, [accountExpenses, filterCategory, filterMonth, search]);
 
@@ -387,10 +389,9 @@ export function ExpensesContent() {
   const handleDuplicate = async (tx: { date: string; amount: number; currency: CurrencyCode; category: string | null; account_id: string | null; merchant: string | null; is_recurring: boolean; recurrence: RecurrenceFrequency | null; linked_charge_id: string | null; exclude_from_monthly: boolean; personal_share_percent?: number; shared_with?: string | null; goal_id: string | null }) => {
     setSaving(true);
     try {
-      const isCC = !!tx.linked_charge_id;
-      if (isCC) {
+      if (tx.linked_charge_id) {
         // Find the original charge to get card info
-        const charge = creditCardCharges.find((c) => c.id === tx.linked_charge_id);
+        const charge = chargesById.get(tx.linked_charge_id);
         const card = charge ? creditCards.find((c) => c.id === charge.card_id) : null;
         if (charge && card) {
           await createLinkedCreditCardCharge(
@@ -450,7 +451,7 @@ export function ExpensesContent() {
     setEditGoalId(tx.goal_id || "");
     // Pre-select the source: real account or `cc:<cardId>` if it's a linked CC charge
     if (tx.linked_charge_id) {
-      const charge = creditCardCharges.find((c) => c.id === tx.linked_charge_id);
+      const charge = chargesById.get(tx.linked_charge_id);
       setEditAccountId(charge ? `cc:${charge.card_id}` : "");
     } else {
       setEditAccountId(tx.account_id || "");
@@ -469,7 +470,7 @@ export function ExpensesContent() {
       const isCCNow = editAccountId.startsWith("cc:");
       const newCardId = isCCNow ? editAccountId.slice(3) : null;
       const currentCharge = tx.linked_charge_id
-        ? creditCardCharges.find((c) => c.id === tx.linked_charge_id)
+        ? chargesById.get(tx.linked_charge_id)
         : null;
       const currentCardId = currentCharge?.card_id ?? null;
       const sameSource = isCCNow
@@ -670,7 +671,7 @@ export function ExpensesContent() {
       ) : (
         <div className="overflow-x-auto rounded-2xl border border-border-subtle">
           <PagedList remember={JSON.stringify(["transactions", filterBankId, filterMonth, filterCategory, search, sortKey, sortDir])} count={sortedExpenses.length} label="transactions">{limit => (
-          <table className="money-ledger-list expense-history w-full min-w-[600px] text-sm [&_th]:whitespace-nowrap [&_td]:whitespace-nowrap">
+          <table className="money-ledger-list expense-history transaction-history w-full min-w-[600px] text-sm [&_th]:whitespace-nowrap [&_td]:whitespace-nowrap">
             <thead>
               <tr className="border-b border-border-subtle bg-bg-secondary">
                 <th className="px-4 py-3 text-left text-xs font-medium text-text-secondary cursor-pointer select-none hover:text-text-primary" onClick={() => toggleSort("date")}>
@@ -703,17 +704,12 @@ export function ExpensesContent() {
                 const acct = accounts.find((a) => a.id === tx.account_id);
                 // Resolve credit card name for CC-linked transactions
                 const linkedCharge = tx.linked_charge_id
-                  ? creditCardCharges.find((c) => c.id === tx.linked_charge_id)
+                  ? chargesById.get(tx.linked_charge_id)
                   : null;
                 const linkedCard = linkedCharge
                   ? creditCards.find((c) => c.id === linkedCharge.card_id)
                   : null;
-                // The payment source already appears in the account column.
-                const cardPrefix = linkedCard && !acct ? `CC: ${linkedCard.name}` : null;
-                const note = cardPrefix && tx.notes === cardPrefix ? null
-                  : cardPrefix && tx.notes?.startsWith(cardPrefix + " — ")
-                    ? tx.notes.slice(cardPrefix.length + 3)
-                    : tx.notes;
+                const note = displayNote(tx.notes, !acct ? linkedCard?.name : null);
                 const accountDisplay = acct?.name || (linkedCard ? `${linkedCard.name} (card)` : null) || "—";
 
                 return (

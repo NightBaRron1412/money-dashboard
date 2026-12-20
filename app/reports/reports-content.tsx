@@ -14,6 +14,7 @@ import {
   EmptyState,
   nowEST,
   PageSkeleton,
+  PageLoadError,
 } from "../components/money-ui";
 import { BarChart3, ChevronRight } from "lucide-react";
 import { useBalanceVisibility } from "../balance-visibility-provider";
@@ -44,7 +45,7 @@ const MONTH_NAMES = [
 type View = "month" | "year" | "all";
 
 export function ReportsContent() {
-  const { transactions, settings, loading } = useMoneyData({ scope: "reports" });
+  const { transactions, settings, loading, error: loadError, refresh } = useMoneyData({ scope: "reports" });
   const { fx, ready: fxReady } = useMoneyFx();
   const { showBalances } = useBalanceVisibility();
   const baseCurrency: CurrencyCode = settings?.base_currency ?? "CAD";
@@ -193,6 +194,7 @@ export function ReportsContent() {
   /* ---------------------------------------------------------------- */
   /*  Render                                                          */
   /* ---------------------------------------------------------------- */
+  if (loadError) return <PageLoadError retry={refresh} />;
   if (loading || !fxReady) {
     return (
       <PageSkeleton />

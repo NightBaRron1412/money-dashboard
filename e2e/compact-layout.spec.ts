@@ -46,3 +46,30 @@ test("monthly report rows fit a phone without horizontal scrolling", async ({pag
   await expect(frame.locator("tbody tr").first()).toBeVisible();
   expect(await frame.evaluate(el => el.scrollWidth)).toBeLessThanOrEqual(await frame.evaluate(el => el.clientWidth));
 });
+
+for (const section of ["credit-cards", "income", "subscriptions"]) {
+  test(section + " keeps amounts, names and actions separate on compact screens", async ({ page }) => {
+    await page.goto("/demo/" + section);
+    const rows = page.locator(".money-ledger-list tbody tr");
+    await expect(rows.first()).toBeVisible();
+    if (section === "credit-cards") {
+      const source = page.locator(".card-tools p").first();
+      await expect(source).toContainText("Pays from");
+      expect(await source.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+    }
+    if (section === "subscriptions") {
+      await expect(rows.first().getByText("Mark paid")).toBeVisible();
+    }
+    for (const width of [320, 390]) {
+      await page.setViewportSize({ width, height: 844 });
+      const fits = await rows.evaluateAll(entries => entries.every(row => {
+        const cells = Array.from(row.querySelectorAll("td"), cell => cell.getBoundingClientRect());
+        return row.scrollWidth <= row.clientWidth + 1 && cells.every((a, i) => cells.slice(i + 1).every(b =>
+          Math.min(a.right, b.right) - Math.max(a.left, b.left) <= 1 ||
+          Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) <= 1
+        ));
+      }));
+      expect(fits).toBe(true);
+    }
+  });
+}

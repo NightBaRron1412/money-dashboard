@@ -23,6 +23,7 @@ import {
   StatCard,
   todayEST,
   PageSkeleton,
+  PageLoadError,
 } from "../components/money-ui";
 import { Button, IconButton, Notice, SegmentedControl, chartColor } from "../components/ds";
 import {
@@ -98,7 +99,7 @@ const CHART_CURSOR = "var(--bg-elevated)";
 /*  Component                                                         */
 /* ------------------------------------------------------------------ */
 export function StocksContent() {
-  const { accounts, balances, holdings, dividends, loading, refresh } = useMoneyData({ scope: "stocks" });
+  const { accounts, balances, holdings, dividends, loading, error: loadError, refresh } = useMoneyData({ scope: "stocks" });
   const { fx, ready: fxReady } = useMoneyFx();
   const { showBalances } = useBalanceVisibility();
 
@@ -522,6 +523,7 @@ export function StocksContent() {
   /* ---------- Render ---------- */
 
   // Contributions and account cash are available before market quotes arrive.
+  if (loadError) return <PageLoadError retry={refresh} />;
   if (loading) {
     return (
       <PageSkeleton />

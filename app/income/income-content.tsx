@@ -1,5 +1,7 @@
 "use client";
 
+import { CompanyMark } from "../components/company-mark";
+
 import { PagedList } from "../components/paged-list";
 import { TransactionEditDialog, EditField } from "../components/transaction-edit-dialog";
 import { useAddIntent } from "../hooks/use-add-intent";
@@ -23,6 +25,7 @@ import {
   StatCard,
   todayEST,
   PageSkeleton,
+  PageLoadError,
 } from "../components/money-ui";
 import {
   Plus,
@@ -135,7 +138,7 @@ const normalizePlanAllocations = (
 };
 
 export function IncomeContent() {
-  const { accounts, transactions, creditCardPayments, plans, settings, loading, refresh } =
+  const { accounts, transactions, creditCardPayments, plans, settings, loading, error: loadError, refresh } =
     useMoneyData({ scope: "income" });
   const { fx, ready: fxReady } = useMoneyFx();
   const { showBalances } = useBalanceVisibility();
@@ -191,6 +194,7 @@ export function IncomeContent() {
     sortKey === col ? (sortDir === "asc" ? <ArrowUp className="ml-1 inline h-3 w-3" /> : <ArrowDown className="ml-1 inline h-3 w-3" />) : null;
 
   const incomeTransactions = transactions.filter((t) => t.type === "income");
+  const transactionsById = useMemo(() => new Map(transactions.map(tx => [tx.id, tx])), [transactions]);
   const filteredIncomeTransactions = useMemo(() => {
     return incomeTransactions.filter(t => (!filterBankId || t.account_id === filterBankId) && (!search.trim() || [t.merchant, t.category, t.notes, t.date].some(value => value?.toLowerCase().includes(search.trim().toLowerCase()))));
   }, [incomeTransactions, filterBankId, search]);
@@ -501,6 +505,7 @@ export function IncomeContent() {
     }
   };
 
+  if (loadError) return <PageLoadError retry={refresh} />;
   if (loading || !fxReady) {
     return (
       <PageSkeleton />
@@ -619,7 +624,7 @@ export function IncomeContent() {
       ) : (
         <div className="overflow-x-auto rounded-2xl border border-border-subtle">
           <PagedList key={JSON.stringify(["income entries", filterBankId, search, sortKey, sortDir])} count={sortedIncome.length} label="income entries">{limit => (
-          <table className="money-ledger-list w-full min-w-[700px] text-sm [&_th]:whitespace-nowrap [&_td]:whitespace-nowrap">
+          <table className="money-ledger-list transaction-history income-history w-full min-w-[700px] text-sm [&_th]:whitespace-nowrap [&_td]:whitespace-nowrap">
             <thead>
               <tr className="border-b border-border-subtle bg-bg-secondary">
                 <th className="px-4 py-3 text-left text-xs font-medium text-text-secondary cursor-pointer select-none hover:text-text-primary" onClick={() => toggleSort("date")}>
@@ -687,26 +692,29 @@ export function IncomeContent() {
                     </td>
                     <td className="px-4 py-3 text-text-secondary max-w-[180px]" data-field="merchant">
                       {(
-                        <span className="inline-flex max-w-[180px] items-center gap-1.5" title={tx.merchant || tx.notes || undefined}>
-                          <span className="truncate">{tx.merchant || tx.notes || "-"}</span>
-                          {tx.is_recurring && (
-                            <span className="inline-flex shrink-0 items-center gap-0.5 rounded bg-accent-purple/20 px-1.5 py-0.5 text-[10px] font-semibold text-accent-purple brightness-125" title={tx.recurrence || "recurring"}>
-                              <Repeat className="h-2.5 w-2.5" /> {tx.recurrence}
-                            </span>
-                          )}
-                          {tx.refund_of_transaction_id && <span className="block text-xs text-accent-blue">Refund for {transactions.find(t=>t.id===tx.refund_of_transaction_id)?.merchant || "linked expense"}</span>}
-                          {tx.exclude_from_monthly && !tx.refund_of_transaction_id && (
-                            <span className="inline-flex shrink-0 rounded bg-caution/20 px-1.5 py-0.5 text-[10px] font-semibold text-caution" title="Excluded from reports, summaries, and forecasts">
-                              Excluded
-                            </span>
-                          )}
+                        <span className="flex max-w-[210px] items-start gap-2">
+                          <CompanyMark name={tx.merchant} size={26} initial />
+                          <span className="flex min-w-0 flex-col items-start gap-1" title={tx.merchant || tx.notes || undefined}>
+                            <span className="max-w-full truncate text-text-primary">{tx.merchant || tx.notes || "-"}</span>
+                            {tx.is_recurring && (
+                              <span className="inline-flex shrink-0 items-center gap-0.5 rounded bg-accent-purple/20 px-1.5 py-0.5 text-[10px] font-semibold text-accent-purple brightness-125" title={tx.recurrence || "recurring"}>
+                                <Repeat className="h-2.5 w-2.5" /> {tx.recurrence}
+                              </span>
+                            )}
+                            {tx.refund_of_transaction_id && <span className="block text-xs text-accent-blue">Refund for {transactionsById.get(tx.refund_of_transaction_id)?.merchant || "linked expense"}</span>}
+                            {tx.exclude_from_monthly && !tx.refund_of_transaction_id && (
+                              <span className="inline-flex shrink-0 rounded bg-caution/20 px-1.5 py-0.5 text-[10px] font-semibold text-caution" title="Excluded from reports, summaries, and forecasts">
+                                Excluded
+                              </span>
+                            )}
+                          </span>
                         </span>
                       )}
                     </td>
                     <td className="px-4 py-3" data-field="note">
-                      {isTriplePaycheck ? (
+                      {tx.category !== "Paycheck" ? null : isTriplePaycheck ? (
                         <span className="inline-flex items-center gap-1 rounded-lg border border-caution/30 bg-caution/12 px-2 py-0.5 text-xs font-medium text-caution">
-                          <Star className="h-3 w-3" /> 3 paychecks
+                          <Star className="h-3 w-3" /> {monthCounts[monthKey]} paychecks
                         </span>
                       ) : (
                         <span className="text-text-secondary text-xs">

@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import { useMoneyData } from "../hooks/use-money-data";
 import { PageHeader, formatMoney, HIDDEN_BALANCE,
   PageSkeleton,
+  PageLoadError,
 } from "../components/money-ui";
 import {
   Loader2,
@@ -78,7 +79,7 @@ const normalizeCategories = (raw: string[]) => {
 
 export function SettingsContent() {
   const demo = usePathname().startsWith("/demo");
-  const { settings, plans, accounts, goals, holdings, loading, refresh } = useMoneyData({ scope: "settings" });
+  const { settings, plans, accounts, goals, holdings, loading, error: loadError, refresh } = useMoneyData({ scope: "settings" });
   const { showBalances } = useBalanceVisibility();
   const baseCurrency: CurrencyCode = settings?.base_currency ?? "CAD";
   const m = (v: number) => showBalances ? formatMoney(v, baseCurrency) : HIDDEN_BALANCE;
@@ -222,6 +223,7 @@ export function SettingsContent() {
     return () => window.removeEventListener("hashchange", reveal);
   }, [loading]);
 
+  if (loadError) return <PageLoadError retry={refresh} />;
   if (loading) {
     return (
       <PageSkeleton />

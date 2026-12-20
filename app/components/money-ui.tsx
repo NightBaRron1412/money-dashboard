@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils";
 import type { CurrencyCode } from "@/lib/money/database.types";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Dialog, DialogContent, DialogTitle } from "./ui/dialog";
-import { ChevronDown, X } from "lucide-react";
+import { ChevronDown, CloudOff, RotateCw, X } from "lucide-react";
 
 /* ------------------------------------------------------------------ */
 /*  Stat Card                                                         */
@@ -288,6 +288,32 @@ export function PhoneCollapse({ title, summary, children }: { title: string; sum
 /* ------------------------------------------------------------------ */
 export function Skeleton({ className }: { className?: string }) {
   return <span aria-hidden className={cn("ds-skeleton block rounded-lg", className)} />;
+}
+
+export function PageLoadError({ retry }: { retry: () => Promise<void> }) {
+  const [pending, setPending] = useState(false);
+  return (
+    <div role="alert" aria-busy={pending}>
+      <EmptyState
+        icon={<CloudOff className="h-6 w-6" aria-hidden />}
+        title="Couldn’t load your data"
+        description="Check your connection and try again."
+        action={
+          <button
+            className="money-primary-action inline-flex min-h-11 items-center gap-2 rounded-full px-5"
+            disabled={pending}
+            onClick={async () => {
+              setPending(true);
+              try { await retry(); } finally { setPending(false); }
+            }}
+          >
+            <RotateCw className={cn("h-4 w-4", pending && "animate-spin")} aria-hidden />
+            {pending ? "Retrying…" : "Try again"}
+          </button>
+        }
+      />
+    </div>
+  );
 }
 
 /** Page placeholder shaped like the real page: title, figures, then rows. */

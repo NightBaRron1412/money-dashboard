@@ -1,5 +1,6 @@
 "use client";
 
+import { displayNote } from "@/lib/money/transaction-filters";
 import { CompanyMark } from "../components/company-mark";
 
 import { PagedList } from "../components/paged-list";
@@ -27,6 +28,7 @@ import {
   StatCard,
   todayEST,
   PageSkeleton,
+  PageLoadError,
 } from "../components/money-ui";
 import {
   CreditCard as CreditCardIcon,
@@ -115,8 +117,22 @@ export function CreditCardsContent() {
     settings,
     balances,
     loading,
+    error: loadError,
     refresh,
   } = useMoneyData({ scope: "cards" });
+  // Keep the first matching transaction, including records linked in only one direction.
+  const transactionForCharge = useMemo(() => {
+    const byId = new Map(transactions.map((tx, index) => [tx.id, index]));
+    const byCharge = new Map<string, number>();
+    transactions.forEach((tx, index) => {
+      if (tx.linked_charge_id && !byCharge.has(tx.linked_charge_id)) byCharge.set(tx.linked_charge_id, index);
+    });
+    return (charge: (typeof creditCardCharges)[number]) => {
+      const direct = byId.get(charge.linked_transaction_id ?? "") ?? Infinity;
+      const reverse = byCharge.get(charge.id) ?? Infinity;
+      return transactions[Math.min(direct, reverse)];
+    };
+  }, [transactions]);
   const merchantHistory = useMemo(() => {
     const linkedChargeIds = new Set(transactions.map(t => t.linked_charge_id).filter(Boolean));
     const transactionIds = new Set(transactions.map(t => t.id));
@@ -588,7 +604,7 @@ export function CreditCardsContent() {
 
   const startEditCharge = (charge: CreditCardCharge) => {
     setEditingChargeId(charge.id);
-    const linked = transactions.find(t => t.id === charge.linked_transaction_id || t.linked_charge_id === charge.id);
+    const linked = transactionForCharge(charge);
     setEditChargeExcluded(linked?.exclude_from_monthly ?? false);
     setEditChargeGoalId(linked?.goal_id || "");
     setEditSharePercent(linked?.personal_share_percent ?? 100);
@@ -735,6 +751,7 @@ export function CreditCardsContent() {
     }
   };
 
+  if (loadError) return <PageLoadError retry={refresh} />;
   if (loading || !fxReady) {
     return (
       <PageSkeleton />
@@ -807,7 +824,7 @@ export function CreditCardsContent() {
       ) : (
         <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
           <SortableContext items={orderedCards.map((c) => c.id)} strategy={rectSortingStrategy}>
-        <div className="mt-8 grid gap-4 lg:grid-cols-2 xl:grid-cols-3">
+        <div className="credit-card-grid mt-8 grid gap-4">
           {orderedCards.map((card) => {
             const bal = cardBalances[card.id] || 0;
             const linkedAcct = accounts.find(
@@ -822,30 +839,18 @@ export function CreditCardsContent() {
                 {({ Handle }) => (
               <Surface padding="sm" className={cn("flex h-full flex-col", card.archived && "opacity-60")}>
                 <div
-                  className="relative flex aspect-[1.75] max-h-[200px] w-full flex-col justify-between overflow-hidden rounded-[16px] p-4 text-white shadow-e2"
+                  className="card-face relative flex min-h-[148px] gap-4 w-full flex-col justify-between overflow-hidden rounded-[16px] p-4 text-white shadow-e2"
                   style={{
                     backgroundColor: faceColor,
-                    backgroundImage: `radial-gradient(120% 140% at 100% 0%, rgba(255,255,255,0.28), transparent 55%), linear-gradient(135deg, ${faceColor}, color-mix(in srgb, ${faceColor} 62%, black))`,
+                    backgroundImage: `radial-gradient(100% 120% at 100% 0%, rgba(255,255,255,0.16), transparent 65%), linear-gradient(125deg, color-mix(in srgb, ${faceColor} 66%, black), color-mix(in srgb, ${faceColor} 88%, black) 60%, color-mix(in srgb, ${faceColor} 50%, black))`,
                   }}
                 >
-                  <div className="flex items-start justify-between gap-2">
-                    <CompanyMark name={card.name} kind="account" size={32} />
+                  <div className="flex items-center gap-3">
+                    <CompanyMark name={card.name} kind="account" size={32} initial />
                     <div className="min-w-0 flex-1">
-                      <h3 className="truncate text-headline font-semibold">
+                      <h3 className="min-w-0 text-headline font-semibold [overflow-wrap:anywhere]">
                         {card.name}
                       </h3>
-                      <p className="truncate text-caption text-white/75">
-                        {linkedAcct ? `Pays from ${linkedAcct.name}` : "No linked account"}
-                      </p>
-                    </div>
-                    <div className="-mr-1.5 -mt-1.5 flex shrink-0 items-center text-white/80 [&_button]:text-white/80 [&_button:hover]:bg-white/15 [&_button:hover]:text-white">
-                      <Handle />
-                      <IconButton size="sm" label={`Edit ${card.name}`} onClick={() => openEditCard(card)}>
-                        <Pencil />
-                      </IconButton>
-                      <IconButton size="sm" label={`Delete ${card.name}`} onClick={() => handleDeleteCard(card.id, card.name)}>
-                        <Trash2 />
-                      </IconButton>
                     </div>
                   </div>
                   <div className="flex items-end justify-between gap-3">
@@ -862,7 +867,21 @@ export function CreditCardsContent() {
                   </div>
                 </div>
 
-                <div className="mt-4 flex-1 px-1">
+                <div className="card-tools mt-2 flex items-center justify-between gap-2 px-1">
+                  <p className="min-w-0 text-footnote text-text-secondary [overflow-wrap:anywhere]">
+                    {linkedAcct ? `Pays from ${linkedAcct.name}` : "No linked account"}
+                  </p>
+                  <div className="-mr-1 flex shrink-0 items-center gap-1">
+                    <Handle />
+                    <IconButton size="sm" label={`Edit ${card.name}`} onClick={() => openEditCard(card)}>
+                      <Pencil />
+                    </IconButton>
+                    <IconButton size="sm" label={`Delete ${card.name}`} onClick={() => handleDeleteCard(card.id, card.name)}>
+                      <Trash2 />
+                    </IconButton>
+                  </div>
+                </div>
+                <div className="mt-2 flex-1 px-1">
                   {card.credit_limit > 0 && (
                     <div>
                       <div className="mb-1.5 flex items-center justify-between text-footnote">
@@ -949,9 +968,10 @@ export function CreditCardsContent() {
             <ShoppingCart className="h-4 w-4 text-accent-purple" />
             Recent charges
           </h2>
-          <div className="mb-3 flex flex-wrap items-center gap-3">
+          <div className="activity-filters mb-3 flex flex-wrap items-center gap-3">
             <Filter className="h-4 w-4 text-text-secondary" />
             <select
+              aria-label="Filter purchases by card"
               value={filterChargeCard}
               onChange={(e) => setFilterChargeCard(e.target.value)}
               className="rounded-xl border border-border-subtle bg-bg-elevated px-3 py-2 text-xs text-text-primary outline-none focus:border-accent-purple"
@@ -962,6 +982,7 @@ export function CreditCardsContent() {
               ))}
             </select>
             <select
+              aria-label="Filter purchases by category"
               value={filterChargeCategory}
               onChange={(e) => setFilterChargeCategory(e.target.value)}
               className="rounded-xl border border-border-subtle bg-bg-elevated px-3 py-2 text-xs text-text-primary outline-none focus:border-accent-purple"
@@ -999,7 +1020,7 @@ export function CreditCardsContent() {
           ) : (
           <div className="overflow-x-auto rounded-2xl border border-border-subtle">
             <PagedList key={JSON.stringify(["purchases", filterChargeCard, filterChargeCategory, filterChargeMonth, sortKey, sortDir])} count={sortedCharges.length} label="purchases">{limit => (
-          <table className="money-ledger-list w-full min-w-[500px] text-sm [&_th]:whitespace-nowrap [&_td]:whitespace-nowrap">
+          <table className="money-ledger-list card-activity w-full min-w-[500px] text-sm [&_th]:whitespace-nowrap [&_td]:whitespace-nowrap">
               <thead>
                 <tr className="border-b border-border-subtle bg-bg-secondary">
                   <th
@@ -1049,7 +1070,8 @@ export function CreditCardsContent() {
                   const card = creditCards.find(
                     (c) => c.id === charge.card_id
                   );
-                  const linkedTransaction = transactions.find(t => t.id === charge.linked_transaction_id || t.linked_charge_id === charge.id);
+                  const linkedTransaction = transactionForCharge(charge);
+                  const note = displayNote(charge.notes, card?.name);
 
                   return (
                     <tr
@@ -1061,8 +1083,8 @@ export function CreditCardsContent() {
                           <div className="flex max-w-[210px] items-start gap-2">
                             <CompanyMark name={charge.merchant} size={26} initial />
                             <span className="block min-w-0 flex-1">
-                              <span className="block truncate" title={charge.merchant || undefined}>{charge.merchant || "—"}</span>
-                              {charge.notes && <span className="block truncate text-xs text-text-secondary" title={charge.notes}>{charge.notes}</span>}
+                              <span className="block truncate text-text-primary" title={charge.merchant || undefined}>{charge.merchant || "—"}</span>
+                              {note && <span className="block truncate text-xs text-text-secondary" title={note}>{note}</span>}
                               {linkedTransaction && (linkedTransaction.personal_share_percent ?? 100) < 100 && <span className="mt-1 block whitespace-normal text-xs text-accent-blue">Shared{linkedTransaction.shared_with ? ` with ${linkedTransaction.shared_with}` : ""} · {linkedTransaction.personal_share_percent}% yours</span>}
                               {(linkedTransaction?.refunded_amount ?? 0) > 0 && <span className="mt-1 block text-xs text-accent-blue">Refunded {formatMoney(linkedTransaction!.refunded_amount!, linkedTransaction!.currency)}</span>}
                               {linkedTransaction?.exclude_from_monthly && <span className="inline-flex rounded bg-caution/20 px-1.5 py-0.5 text-[10px] font-semibold text-caution">Excluded</span>}
@@ -1133,14 +1155,15 @@ export function CreditCardsContent() {
 
       {/* Recent payments table */}
       {creditCardPayments.length > 0 && (
-        <section>
+        <section className="mt-8">
           <h2 className="mb-3 flex items-center gap-2 text-base font-semibold text-text-primary">
             <DollarSign className="h-4 w-4 text-positive" />
             Payment history
           </h2>
-          <div className="mb-3 flex flex-wrap items-center gap-3">
+          <div className="activity-filters mb-3 flex flex-wrap items-center gap-3">
             <Filter className="h-4 w-4 text-text-secondary" />
             <select
+              aria-label="Filter payments by card"
               value={filterPayCard}
               onChange={(e) => setFilterPayCard(e.target.value)}
               className="rounded-xl border border-border-subtle bg-bg-elevated px-3 py-2 text-xs text-text-primary outline-none focus:border-accent-purple"
@@ -1151,6 +1174,7 @@ export function CreditCardsContent() {
               ))}
             </select>
             <select
+              aria-label="Filter payments by source"
               value={filterPayAccount}
               onChange={(e) => setFilterPayAccount(e.target.value)}
               className="rounded-xl border border-border-subtle bg-bg-elevated px-3 py-2 text-xs text-text-primary outline-none focus:border-accent-purple"
@@ -1165,6 +1189,7 @@ export function CreditCardsContent() {
               <option value="other">Other adjustment</option>
             </select>
             <select
+              aria-label="Filter payments by month"
               value={filterPayMonth}
               onChange={(e) => setFilterPayMonth(e.target.value)}
               className="rounded-xl border border-border-subtle bg-bg-elevated px-3 py-2 text-xs text-text-primary outline-none focus:border-accent-purple"
@@ -1190,7 +1215,7 @@ export function CreditCardsContent() {
           ) : (
           <div className="overflow-x-auto rounded-2xl border border-border-subtle">
             <PagedList key={JSON.stringify(["payments", filterPayCard, filterPayAccount, filterPayMonth])} count={filteredPayments.length} label="payments">{limit => (
-          <table className="money-ledger-list w-full min-w-[500px] text-sm [&_th]:whitespace-nowrap [&_td]:whitespace-nowrap">
+          <table className="money-ledger-list card-activity w-full min-w-[500px] text-sm [&_th]:whitespace-nowrap [&_td]:whitespace-nowrap">
               <thead>
                 <tr className="border-b border-border-subtle bg-bg-secondary">
                   <th className="px-4 py-3 text-left text-xs font-medium text-text-secondary">
@@ -1234,7 +1259,10 @@ export function CreditCardsContent() {
                         {format(new Date(payment.date + "T00:00:00"), "MMM d, yyyy")}
                       </td>
                       <td className="px-4 py-3 text-text-primary" data-field="merchant">
-                        <span className="block max-w-[130px] truncate" title={card?.name || undefined}>{card?.name || "—"}</span>
+                        <span className="flex max-w-[180px] items-start gap-2">
+                          <CompanyMark name={card?.name} kind="account" size={26} initial />
+                          <span className="min-w-0 truncate" title={card?.name || undefined}>{card?.name || "—"}</span>
+                        </span>
                       </td>
                       <td className="px-4 py-3 text-text-secondary" data-field="account">
                         {payment.account_id ? (

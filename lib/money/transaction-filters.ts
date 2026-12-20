@@ -17,3 +17,12 @@ export function monthlyAmount(transaction: { amount: number; type?: string; excl
   const share = transaction.type === "expense" && Number.isFinite(rawShare) ? Math.max(0, Math.min(100, rawShare)) : 100;
   return Math.round(((transaction.type === "expense" ? Math.max(0, transaction.amount - (transaction.refunded_amount ?? 0)) : transaction.amount) * share / 100 + Number.EPSILON) * 100) / 100;
 }
+
+/** Suppress the generated card prefix only when the same card is already visible. */
+export function displayNote(note?: string | null, cardName?: string | null) {
+  if (!note || !cardName) return note;
+  const prefix = "CC: " + cardName;
+  if (note === prefix) return null;
+  const separator = prefix + " — ";
+  return note.startsWith(separator) ? note.slice(separator.length) : note;
+}

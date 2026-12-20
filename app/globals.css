@@ -994,13 +994,13 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  width: 100%;
-  padding: 14px 18px;
-  border-top: 1px solid var(--border-subtle);
+  flex: 1;
+  min-width: 0;
+  padding: 14px 16px;
   font-weight: 600;
   color: var(--accent);
 }
-.money-more-rows span { font-size: 12px; color: var(--text-secondary); }
+.money-more-rows .row-count { font-size: 12px; color: var(--text-secondary); }
 @media (max-width: 639px) {
   .money-expense-summary {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1493,30 +1493,114 @@ textarea.money-input { resize: vertical; }
 .money-disclosure.expense-breakdown { margin-block: 20px; }
 @container workspace (width < 850px) {
   .money-disclosure.expense-breakdown { margin-top: 16px; }
-  .expense-history tbody tr {
+  .transaction-history tbody tr {
     display: grid;
     grid-template-columns: max-content minmax(0, 1fr) auto;
     gap: 2px 8px;
     align-items: start;
     padding-block: 14px;
   }
-  .expense-history tbody tr::before, .expense-history [data-field=account]::before { content: none; }
-  .expense-history [data-field=merchant] { grid-column: 1 / 3; max-width: none; }
-  .expense-history [data-field=amount] { grid-column: 3; white-space: nowrap; }
-  .expense-history [data-field=category] { grid-area: 2 / 2; }
-  .expense-history [data-field=account] { grid-area: 3 / 1 / 4 / 3; }
-  .expense-history [data-field=account] > .truncate { max-width: none; }
-  .expense-history [data-field=actions] { grid-area: 2 / 3 / 4 / 4; margin: 0 -8px 0 0; }
-  .expense-history [data-field=balance] { grid-row: 4; }
-  .expense-history :is([data-field=merchant],[data-field=amount]) { padding-bottom: 4px; }
+  .transaction-history tbody tr::before, .transaction-history [data-field=account]::before { content: none; }
+  .transaction-history [data-field=merchant] { grid-column: 1 / 3; max-width: none; }
+  .transaction-history [data-field=amount] { grid-column: 3; white-space: nowrap; }
+  .transaction-history [data-field=category] { grid-area: 2 / 2; }
+  .transaction-history [data-field=account] { grid-area: 3 / 1 / 4 / 3; }
+  .transaction-history [data-field=account] > .truncate { max-width: none; }
+  .transaction-history [data-field=actions] { grid-area: 2 / 3 / 4 / 4; margin: 0 -8px 0 0; }
+  .transaction-history [data-field=balance] { grid-row: 4; }
+  .transaction-history :is([data-field=merchant],[data-field=amount]) { padding-bottom: 4px; }
 }
 @container workspace (width < 350px) {
-  .expense-history tbody tr { grid-template-columns: minmax(0, 1fr) auto; padding-inline: 12px; }
-  .expense-history [data-field=merchant] { grid-column: 1; }
-  .expense-history [data-field=amount] { grid-column: 2; }
-  .expense-history [data-field=category] { grid-area: 3 / 1; }
-  .expense-history [data-field=category]::before { content: none; }
-  .expense-history [data-field=account] { grid-area: 4 / 1 / 5 / 3; }
-  .expense-history [data-field=actions] { grid-column: 2; }
-  .expense-history [data-field=balance] { grid-row: 5; }
+  .transaction-history tbody tr { grid-template-columns: minmax(0, 1fr) auto; padding-inline: 12px; }
+  .transaction-history [data-field=merchant] { grid-column: 1; }
+  .transaction-history [data-field=amount] { grid-column: 2; }
+  .transaction-history [data-field=category] { grid-area: 3 / 1; }
+  .transaction-history [data-field=category]::before { content: none; }
+  .transaction-history [data-field=account] { grid-area: 4 / 1 / 5 / 3; }
+  .transaction-history [data-field=actions] { grid-column: 2; }
+  .transaction-history [data-field=balance] { grid-row: 5; }
+}
+
+/* Give the issuer, amount and payment source independent space. */
+.card-face { isolation: isolate; container-type: inline-size; }
+.card-face::before, .card-face::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  z-index: -1;
+  width: 85%;
+  aspect-ratio: 1;
+  right: -32%;
+  top: -65%;
+  border-radius: 50%;
+  border: 1px solid rgb(255 255 255 / .14);
+  box-shadow: 0 0 0 18px rgb(255 255 255 / .035), 0 0 0 36px rgb(255 255 255 / .025);
+}
+.card-face::after { right: -42%; top: -45%; }
+.card-face .font-display { font-size: clamp(17px, 7.5cqi, 28px); }
+.card-tools button { display: grid; place-items: center; }
+.history-footer { position: relative; display: flex; align-items: stretch; }
+.history-progress { position: absolute; inset: 0 0 auto; height: 2px; background: var(--border-subtle); }
+.history-progress > div { height: 100%; background: var(--accent); transform-origin: left; transition: transform 320ms var(--ease-out); }
+.history-collapse { display: grid; place-items: center; min-width: 48px; color: var(--text-secondary); border-right: 1px solid var(--border-subtle); }
+.history-footer button { transition: background-color 150ms; }
+.history-footer button:active { background: var(--bg-elevated); }
+.subscription-pay-label { display: none; }
+@media (hover: hover) {
+  .history-footer button:hover { background: var(--bg-elevated); }
+  .money-ledger-list tbody tr { transition: background-color 140ms; }
+}
+@container workspace (width < 850px) {
+  .income-history [data-field=note] { grid-column: 1 / -1; grid-row: auto; }
+  .card-activity tbody tr, .money-subscription-list tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 5px 10px;
+    align-items: start;
+    padding-block: 16px 10px;
+  }
+  .card-activity tbody tr::before, .money-subscription-list tbody tr::before,
+  .card-activity :is([data-field=category],[data-field=account])::before { content: none; }
+  .card-activity [data-field=merchant] { max-width: none; }
+  .card-activity [data-field=category] { grid-area: 2 / 2; justify-self: end; }
+  .card-activity [data-field=account] { grid-area: 3 / 1 / 4 / -1; white-space: normal; }
+  .card-activity [data-field=account] > .truncate { max-width: none; }
+  .card-activity [data-field=actions] { grid-area: 5 / 1 / 6 / -1; margin: 0 -8px 0 0; }
+  .card-activity [data-field=balance] { grid-row: 4; text-align: left; }
+  .money-subscription-list [data-field=merchant] > div > span { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+  .money-subscription-list [data-field=merchant] { margin-bottom: 6px; }
+  .money-subscription-list [data-field=note] { text-align: right; color: var(--text-secondary); }
+  .money-subscription-list [data-field=actions] { margin: 2px -6px 0 0; }
+  .money-subscription-list [data-field=actions] > div { flex-wrap: wrap; }
+  .money-subscription-list button[title="Mark as paid"] {
+    display: inline-flex;
+    gap: 6px;
+    align-items: center;
+    justify-content: center;
+    padding-inline: 10px;
+    margin-right: auto;
+    border-radius: 14px;
+    background: color-mix(in srgb, var(--accent) 10%, transparent);
+    color: var(--accent);
+  }
+  .subscription-pay-label { display: inline; font-size: 13px; font-weight: 600; }
+}
+.income-history [data-field=note]:empty { padding-block: 0; }
+.detected-bill > :first-child { min-width: 0; overflow-wrap: anywhere; }
+.detected-bill p + p { margin-top: 5px; line-height: 1.5; }
+@container workspace (width < 390px) {
+  .detected-bill { flex-direction: column; align-items: stretch; gap: 6px; }
+  .detected-bill > :last-child { justify-content: space-between; }
+}
+.credit-card-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); }
+.credit-card-grid > :only-child { width: 100%; max-width: 520px; }
+.activity-filters select { max-width: 100%; padding-inline-end: 34px; text-overflow: ellipsis; }
+@container workspace (width < 640px) {
+  .activity-filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .activity-filters > svg { display: none; }
+  .activity-filters select { min-width: 0; width: 100%; padding-inline: 10px 30px; }
+  .activity-filters select:first-of-type, .activity-filters button { grid-column: 1 / -1; }
+}
+@container workspace (width < 350px) {
+  .activity-filters select { grid-column: 1 / -1; }
 }

@@ -1,7 +1,8 @@
 "use client";
 
+import { useMotionPreference } from "../../motion-provider";
 import * as React from "react";
-import { motion, useReducedMotion } from "motion/react";
+import { motion } from "motion/react";
 import { ease } from "@/lib/design/motion";
 
 /**
@@ -10,7 +11,7 @@ import { ease } from "@/lib/design/motion";
  * Never re-animates on filter, sort, or refetch: keys that persist keep their place.
  */
 export function Stagger({ children, className, itemClassName }: { children: React.ReactNode; className?: string; itemClassName?: string }) {
-  const reduce = useReducedMotion();
+  const { motionEnabled } = useMotionPreference();
   // Children present at mount stagger in; anything added later just appears.
   const [mounted, setMounted] = React.useState(false);
   React.useEffect(() => setMounted(true), []);
@@ -21,9 +22,9 @@ export function Stagger({ children, className, itemClassName }: { children: Reac
         <motion.div
           key={(React.isValidElement(child) && child.key) || i}
           className={itemClassName}
-          initial={!mounted && !reduce ? { y: 3 } : false}
+          initial={!mounted && motionEnabled ? { y: 3 } : false}
           animate={{ y: 0 }}
-          transition={{ duration: 0.16, ease: ease.out }}
+          transition={{ duration: motionEnabled ? 0.2 : 0, delay: !mounted && motionEnabled ? Math.min(i, 4) * 0.025 : 0, ease: ease.out }}
         >
           {child}
         </motion.div>

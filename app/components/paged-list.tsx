@@ -1,5 +1,6 @@
 "use client";
 
+import { ChevronDown, ChevronUp } from "lucide-react";
 import { useRef, useState, type ReactNode } from "react";
 
 import { useWorkspaceState } from "../hooks/use-money-data";
@@ -24,39 +25,49 @@ export function PagedList({
   const setLimit = (next: number) =>
     remember ? save({ key: remember, limit: next }) : setLocal(next);
   const start = useRef<HTMLDivElement>(null);
+  const visible = Math.min(limit, count);
+  const more = visible < count;
+  const collapse = () => {
+    setLimit(STEP);
+    start.current?.focus({ preventScroll: true });
+    start.current?.scrollIntoView({ block: "start" });
+  };
+
   return (
     <>
-      <div ref={start} className="scroll-mt-24" />
+      <div ref={start} tabIndex={-1} className="scroll-mt-24 outline-none" />
       {children(limit)}
       {count > STEP && (
-        <div className="flex items-center border-t border-border-subtle">
-          {limit > STEP && limit < count && (
+        <div className="history-footer">
+          <div aria-hidden="true" className="history-progress">
+            <div style={{ transform: `scaleX(${visible / count})` }} />
+          </div>
+          {limit > STEP && more && (
             <button
               type="button"
-              className="min-h-11 shrink-0 pl-4 text-sm text-text-secondary"
-              onClick={() => {
-                setLimit(STEP);
-                start.current?.scrollIntoView({ block: "start" });
-              }}
+              className="history-collapse"
+              aria-label={`Show fewer ${label}`}
+              onClick={collapse}
             >
-              Show less
+              <ChevronUp size={18} aria-hidden="true" />
             </button>
           )}
           <button
             type="button"
             className="money-more-rows gap-2 text-left text-sm"
-            aria-label={limit < count ? `Show more ${label}` : `Show fewer ${label}`}
-            onClick={() => {
-              if (limit < count) setLimit(limit + STEP);
-              else {
-                setLimit(STEP);
-                start.current?.scrollIntoView({ block: "start" });
-              }
-            }}
+            aria-label={more ? `Show more ${label}` : `Show fewer ${label}`}
+            onClick={() => (more ? setLimit(limit + STEP) : collapse())}
           >
-            {limit < count ? "Show more" : "Show less"}
-            <span aria-live="polite">
-              {Math.min(count, limit)} of {count}
+            <span className="inline-flex items-center gap-1">
+              {more ? "Show more" : "Show less"}
+              {more ? (
+                <ChevronDown size={16} aria-hidden="true" />
+              ) : (
+                <ChevronUp size={16} aria-hidden="true" />
+              )}
+            </span>
+            <span className="row-count tabular-nums" aria-live="polite" aria-atomic="true">
+              {visible} of {count}
             </span>
           </button>
         </div>
