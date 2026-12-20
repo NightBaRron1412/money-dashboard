@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { ArrowDownRight, ArrowUpRight, BarChart3, LineChart } from "lucide-react";
+import { ArrowDownRight, ArrowUpRight, BarChart3, LineChart, ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { CompanyMark } from "../company-mark";
 import { Money, SegmentedControl, Skeleton, Surface, TrendChart, type TrendPoint } from "../ds";
@@ -46,7 +46,7 @@ function usePriceHistory(holdings: Holding[], enabled: boolean) {
   React.useEffect(() => {
     if (!enabled || !symbols) return;
     let cancelled = false;
-    fetch(`/api/stocks/history?symbols=${encodeURIComponent(symbols)}&range=1y`)
+    fetch(`/api/stocks/history?symbols=${encodeURIComponent(symbols)}&range=1y`, { signal: AbortSignal.timeout(15000) })
       .then((res) => (res.ok ? res.json() : null))
       .then((json) => {
         if (!cancelled && json?.results) setHistory({ for: symbols, data: json.results });
@@ -103,7 +103,9 @@ export function NetWorthHero({
   const { showBalances } = useBalanceVisibility();
   const [bars, setBars] = React.useState(false);
   const [range, setRange] = React.useState<Range>("3M");
-  const [scrub, setScrub] = React.useState<number | null>(null);
+  const [pinned, setPinned] = React.useState<number | null>(null);
+  const [hover, setScrub] = React.useState<number | null>(null);
+  const scrub = pinned ?? hover;
   const priceHistory = usePriceHistory(ledger.holdings, !pending);
 
   // One year of back-calculated daily values; each range is a slice of it.
@@ -166,7 +168,7 @@ export function NetWorthHero({
   const up = change >= 0;
 
   const chartLabel = hasChart && showBalances
-    ? `Net worth over ${RANGE_WORDS[range]}, ${up ? "up" : "down"} ${pct != null ? `${Math.abs(pct).toFixed(1)}%` : ""}. Use arrow keys to read each day.`
+    ? `Net worth over ${RANGE_WORDS[range]}, ${up ? "up" : "down"} ${pct != null ? `${Math.abs(pct).toFixed(1)}%` : ""}. Use arrow keys to read each day, Enter to pin and Escape to clear.`
     : "Net worth";
 
   return (
@@ -181,7 +183,7 @@ export function NetWorthHero({
                 return (
                   <button key={String(mode)} type="button" aria-pressed={bars === mode}
                     aria-label={mode ? "Bar chart" : "Line chart"}
-                    onClick={() => { setBars(mode); setScrub(null); }}>
+                    onClick={() => { setBars(mode); setScrub(null); setPinned(null); }}>
                     <Icon size={18} aria-hidden />
                   </button>
                 );
@@ -193,7 +195,7 @@ export function NetWorthHero({
           {pending ? (
             <Skeleton className="h-[1em] w-64 max-w-full rounded-tile" />
           ) : (
-            <Money value={value} currency={baseCurrency} approximate={approximate && !shown} />
+            <Money value={value} currency={baseCurrency} animate={shown ? "instant" : true} approximate={approximate && !shown} />
           )}
         </div>
         <div className="worth-change mt-2 flex min-h-[22px] flex-wrap items-center gap-x-2 gap-y-1 text-subhead">
@@ -233,7 +235,7 @@ export function NetWorthHero({
                 </div>
               )}
               {hasChart && <p className="text-footnote text-text-tertiary">
-                {anchored ? "Snapshots + ledger" : "Ledger estimate"} · Drag to explore
+                {anchored ? "Snapshots + ledger" : "Ledger estimate"} · Tap or drag to explore
               </p>}
             </div>
             {/* Share the same space so selecting a day never moves the chart. */}
@@ -267,6 +269,11 @@ export function NetWorthHero({
             )}
           </div>
         )}
+        {full?.heldFlat.length ? (
+          <p className="mt-2 text-caption text-text-secondary [overflow-wrap:anywhere]">
+            Price history unavailable for {full.heldFlat.join(", ")}. The chart uses today’s price throughout for these holdings.
+          </p>
+        ) : null}
         {missingNote ? <p className="mt-2 text-footnote text-caution">{missingNote}</p> : null}
       </div>
 
@@ -280,16 +287,28 @@ export function NetWorthHero({
             data={points}
             height={150}
             onScrub={setScrub}
+            onPin={setPinned}
+            pinned={pinned}
             label={chartLabel}
             formatValue={showBalances ? (v) => (bars ? formatMoney : formatMoneyCompact)(v, baseCurrency) : undefined}
             color={points[points.length - 1].value >= first ? "var(--status-positive)" : "var(--status-negative)"}
             className="rounded-none"
           />
-          <div className="flex justify-between px-[7px] pb-1 pt-1.5 text-caption tabular-nums text-text-tertiary" aria-hidden>
-            <span>{axisDate(points[0].label, range)}</span>
-            <span>{axisDate(points[Math.floor((points.length - 1) / 2)].label, range)}</span>
-            <span>Today</span>
-          </div>
+          {pinned != null && shown ? (
+            <div className="worth-navigation" role="group" aria-label="Selected day"
+              onKeyDown={e => { if (e.key === "Escape") setPinned(null); }}>
+              <button type="button" aria-label="Previous day" disabled={pinned === 0} onClick={() => setPinned(pinned - 1)}><ChevronLeft size={18} /></button>
+              <time dateTime={shown.label} aria-live="polite">{shortDate(shown.label)}</time>
+              <button type="button" aria-label="Next day" disabled={pinned === points.length - 1} onClick={() => setPinned(pinned + 1)}><ChevronRight size={18} /></button>
+              <button type="button" onClick={() => setPinned(null)}>Done</button>
+            </div>
+          ) : (
+            <div className="flex h-11 items-center justify-between px-[7px] text-caption tabular-nums text-text-tertiary" aria-hidden>
+              <span>{axisDate(points[0].label, range)}</span>
+              <span>{axisDate(points[Math.floor((points.length - 1) / 2)].label, range)}</span>
+              <span>Today</span>
+            </div>
+          )}
         </div>
       ) : showRanges ? (
         <div className="mt-auto flex h-[160px] items-center justify-center pt-5 text-subhead text-text-tertiary">
@@ -305,7 +324,7 @@ export function NetWorthHero({
             label="Chart range"
             size="sm"
             value={range}
-            onChange={(next) => { setRange(next); setScrub(null); }}
+            onChange={(next) => { setRange(next); setScrub(null); setPinned(null); }}
             options={(Object.keys(RANGE_DAYS) as Range[]).map((r) => ({ value: r, label: r }))}
           />
         ) : (

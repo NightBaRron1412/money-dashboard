@@ -27,8 +27,8 @@ export function Money({
   className?: string;
   /** Always show + or - (for changes and deltas). */
   signed?: boolean;
-  /** Roll digits on change. Turn off inside long lists. */
-  animate?: boolean;
+  /** False uses plain text for long lists. Instant preserves digit layout while scrubbing. */
+  animate?: boolean | "instant";
   /** Follows the hide-balances toggle. Turn off for non-sensitive figures. */
   private?: boolean;
   /** Prefix with ≈ for converted or estimated totals. */
@@ -58,7 +58,7 @@ export function Money({
                 locales="en-US"
                 format={{ style: "currency", currency, minimumFractionDigits: 2, maximumFractionDigits: 2 }}
                 plugins={[continuous]}
-                animated={motionEnabled}
+                animated={motionEnabled && animate === true}
                 respectMotionPreference={false}
               />
             </span>

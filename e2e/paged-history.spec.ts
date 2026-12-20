@@ -25,11 +25,11 @@ for (const [route, label] of [
     async function checkExpenseLayout() {
       if (route !== "expenses") return;
       const breakdown = page.locator('[data-tour="category-breakdown"]');
-      const gap = await breakdown.evaluate(
+      // WebKit rounds transformed coordinates during the page entrance animation.
+      await expect.poll(() => breakdown.evaluate(
         (el) =>
           el.getBoundingClientRect().top - el.previousElementSibling!.getBoundingClientRect().bottom
-      );
-      expect(gap).toBeGreaterThanOrEqual(16);
+      )).toBeGreaterThanOrEqual(16);
       const alignment = await rows.evaluateAll((entries) =>
         entries.map((row) => {
           const box = (field: string) =>

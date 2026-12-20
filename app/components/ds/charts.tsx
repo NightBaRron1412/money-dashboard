@@ -65,6 +65,8 @@ export function TrendChart({
   tooltip,
   color = "var(--accent)",
   onScrub,
+  pinned = null,
+  onPin,
   label,
   formatValue,
   className,
@@ -77,6 +79,8 @@ export function TrendChart({
   height?: number;
   color?: string;
   onScrub?: (index: number | null) => void;
+  pinned?: number | null;
+  onPin?: (index: number | null) => void;
   /** When given, the range's high and low are marked with faint guides and labels. */
   formatValue?: (value: number) => string;
   /** Accessible summary, for example "Net worth, September to today, up 22%". */
@@ -85,7 +89,8 @@ export function TrendChart({
 }) {
   const ref = React.useRef<HTMLDivElement>(null);
   const [width, setWidth] = React.useState(0);
-  const [active, setActive] = React.useState<number | null>(null);
+  const [hover, setActive] = React.useState<number | null>(null);
+  const active = pinned ?? hover;
   const gradientId = React.useId().replace(/:/g, "");
 
   React.useEffect(() => {
@@ -128,6 +133,10 @@ export function TrendChart({
   const path = React.useMemo(() => trendPath(points, smoothing), [points, smoothing]);
 
   const set = (index: number | null) => {
+    if (pinned != null && index != null) {
+      onPin?.(index);
+      return;
+    }
     setActive(index);
     onScrub?.(index);
   };
@@ -137,21 +146,27 @@ export function TrendChart({
   const length0 = data.length;
   React.useEffect(() => {
     if (active != null && active >= length0) {
+      onPin?.(null);
       setActive(null);
       onScrub?.(null);
     }
-  }, [active, length0, onScrub]);
+  }, [active, length0, onScrub, onPin]);
 
   // A finger only scrubs once it moves sideways, so a vertical swipe that
   // starts on the chart still scrolls the page without the number jumping.
   const touch = React.useRef<{ x: number; y: number; on: boolean } | null>(null);
   const onDown = (event: React.PointerEvent) => {
+    if (!event.isPrimary || event.button !== 0) return;
+    touch.current = { x: event.clientX, y: event.clientY, on: event.pointerType === "mouse" };
     if (event.pointerType === "mouse") fromPointer(event);
-    else touch.current = { x: event.clientX, y: event.clientY, on: false };
   };
   const onMove = (event: React.PointerEvent) => {
     const t = touch.current;
-    if (event.pointerType === "mouse" || !t) return fromPointer(event);
+    if (!event.isPrimary) return;
+    if (!t) {
+      if (event.pointerType === "mouse" && pinned == null) fromPointer(event);
+      return;
+    }
     if (!t.on) {
       const dx = Math.abs(event.clientX - t.x);
       const dy = Math.abs(event.clientY - t.y);
@@ -160,17 +175,23 @@ export function TrendChart({
     }
     fromPointer(event);
   };
-  const onEnd = () => {
+  const onEnd = (event: React.PointerEvent) => {
+    const t = touch.current;
     touch.current = null;
-    set(null);
+    if (t && onPin && (t.on || Math.hypot(event.clientX - t.x, event.clientY - t.y) < 6)) {
+      fromPointer(event, true);
+    }
+    if (onPin || event.pointerType !== "mouse") set(null);
   };
 
-  const fromPointer = (event: React.PointerEvent) => {
+  const fromPointer = (event: React.PointerEvent, pin = false) => {
     const box = ref.current?.getBoundingClientRect();
     if (!box || data.length < 2) return;
     const inset = 7;
     const x = Math.min(Math.max(event.clientX - box.left - inset, 0), box.width - inset * 2);
-    set(Math.round((x / (box.width - inset * 2)) * (data.length - 1)));
+    const index = Math.round((x / (box.width - inset * 2)) * (data.length - 1));
+    if (pin) onPin?.(index);
+    else set(index);
   };
 
   const onKeyDown = (event: React.KeyboardEvent) => {
@@ -180,7 +201,8 @@ export function TrendChart({
     else if (event.key === "ArrowRight") set(Math.min(last, current + 1));
     else if (event.key === "Home") set(0);
     else if (event.key === "End") set(last);
-    else if (event.key === "Escape") set(null);
+    else if (event.key === "Enter" && onPin) { onPin(current); set(null); }
+    else if (event.key === "Escape") { onPin?.(null); set(null); }
     else return;
     event.preventDefault();
   };
@@ -200,9 +222,9 @@ export function TrendChart({
       onKeyDown={onScrub ? onKeyDown : undefined}
       onPointerMove={onScrub ? onMove : undefined}
       onPointerDown={onScrub ? onDown : undefined}
-      onPointerLeave={onScrub ? (e) => e.pointerType === "mouse" && set(null) : undefined}
-      onPointerUp={onScrub ? (e) => e.pointerType !== "mouse" && onEnd() : undefined}
-      onPointerCancel={onScrub ? onEnd : undefined}
+      onPointerLeave={onScrub ? (e) => { if (e.pointerType === "mouse") { touch.current = null; set(null); } } : undefined}
+      onPointerUp={onScrub ? onEnd : undefined}
+      onPointerCancel={onScrub ? () => { touch.current = null; set(null); } : undefined}
       onBlur={onScrub ? () => set(null) : undefined}
       className={cn("relative w-full select-none rounded-tile outline-offset-4", onScrub && "cursor-crosshair touch-pan-y", className)}
       style={{ height }}

@@ -250,7 +250,7 @@ export function buildNetWorthHistory(input: NetWorthHistoryInput): NetWorthHisto
     const quote = quotes[sym];
     if (!(quote && quote.price > 0)) continue;
     const history = priceHistory[sym];
-    if (history && history.closes.length > 0) {
+    if (history && Array.isArray(history.closes) && history.closes.length > 0) {
       const currency = quoteCurrency(history.currency);
       priceSeries(days, history).forEach((price, i) => addHolding(sym, i, h.shares * toBase(price, currency)));
     } else {

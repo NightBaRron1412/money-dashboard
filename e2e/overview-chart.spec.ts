@@ -94,3 +94,56 @@ test("daily changes replace the current estimate without scrolling or shifting t
     await expect(estimate).toBeVisible();
   }
 });
+
+test("a selected day stays visible after release and can be stepped and dismissed", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("demo-tour-completed", "true"));
+  await page.route("**/api/stocks**", route => route.fulfill({ json: { results: {} } }));
+  await page.goto("/demo");
+  const hero = page.locator(".money-worth-surface");
+  const chart = hero.locator('[tabindex="0"][role="img"]');
+  await expect(hero.locator(".ds-trend-line")).toBeVisible();
+  if (test.info().project.use.hasTouch) await chart.tap();
+  else await chart.click();
+  const day = hero.locator(".worth-navigation time");
+  await expect(day).toBeVisible();
+  const first = await day.getAttribute("datetime");
+  await hero.getByRole("button", { name: "Previous day" }).click();
+  await expect(day).not.toHaveAttribute("datetime", first!);
+  await hero.getByRole("button", { name: "Next day" }).click();
+  await expect(day).toHaveAttribute("datetime", first!);
+  await hero.getByRole("button", { name: "Done" }).click();
+  await expect(hero.locator(".worth-tip")).toHaveCount(0);
+  await expect(hero.getByText("After-tax net worth")).toBeVisible();
+});
+
+test("category tiles open the selected month and override stale filters", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("demo-tour-completed", "true"));
+  await page.route("**/api/stocks**", route => route.fulfill({ json: { results: {} } }));
+  await page.goto("/demo/expenses");
+  await page.getByRole("searchbox", { name: "Search expenses" }).fill("no-match-xyz");
+  await page.locator('a[href="/demo"]:visible').first().click();
+  await page.getByRole("radio", {name: "Last month"}).click();
+  const tile = page.locator(".category-tile").first();
+  const href = await tile.getAttribute("href");
+  const params = new URL(href!, page.url()).searchParams;
+  await tile.click();
+  await expect(page.getByRole("searchbox", { name: "Search expenses" })).toHaveValue("");
+  await expect(page.locator('[aria-label="Filter by month"]')).toHaveValue(params.get("month")!);
+  await expect(page.locator('[aria-label="Filter by category"]')).toHaveValue(params.get("category")!);
+  await expect(page.locator(".expense-history tbody tr").first()).toBeVisible();
+});
+
+test("comparison opens its breakdown even if history has no closing prices", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("demo-tour-completed", "true"));
+  await page.route("**/api/stocks**", route => route.fulfill({ json: {
+    results: { "USDCAD=X": { price: 1.4 }, "USDEGP=X": { price: 50 }, AMD: { price: 100, currency: "USD" } },
+  } }));
+  await page.goto("/demo", {waitUntil: "domcontentloaded"});
+  await expect(page.getByText(/Price history unavailable for AMD/)).toBeVisible();
+  await page.getByRole("radio", {name:"Last month"}).click();
+  await page.locator(".spending-review").click();
+  const dialog = page.getByRole("dialog", {name:"Spending comparison"});
+  await expect(dialog.getByText("Changes by category")).toBeVisible();
+  await dialog.getByRole("link").first().click();
+  await expect(page.locator(".expense-history tbody tr").first()).toBeVisible();
+});
