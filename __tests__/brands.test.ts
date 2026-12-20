@@ -4,9 +4,19 @@ import { brandAsset } from "@/lib/money/brands";
 
 it("matches curated merchant, issuer and ticker names against local assets", () => {
   for (const [name, kind, file] of [
-    ["TD Main", "account", "td.com.png"],
-    ["WealthSimple TFSA", "account", "wealthsimple.com.png"],
-    ["E*Trade ESPP", "account", "etrade.com.png"],
+    ["TD Main", "account", "td.com.jpg"],
+    ["QNB USD", "account", "qnb.com.png"],
+    ["Wealthsimple Visa Infinite", "account", "wealthsimple.com.jpg"],
+    ["Marché Adonis", "merchant", "groupeadonis.ca.png"],
+    ["VISA Spotify", "merchant", "spotify.com.png"],
+    ["إِنستا باي", "account", "instapay.eg.jpg"],
+    ["بنك مصر", "account", "banquemisr.com.jpg"],
+    ["فودافون", "merchant", "vodafone.com.eg.jpg"],
+    ["ZSP.TO", "stock", "bmo.com.png"],
+    ["Amazon Web Services", "merchant", "aws.amazon.com.png"],
+    ["Adonis 101201 Scarborough", "merchant", "groupeadonis.ca.png"],
+    ["WealthSimple TFSA", "account", "wealthsimple.com.jpg"],
+    ["E*Trade ESPP", "account", "etrade.com.jpg"],
     ["Amazon Prime CA", "merchant", "amazon.ca.png"],
     ["Bell Internet", "merchant", "bell.ca.jpg"],
     ["Uber Eats", "merchant", "ubereats.com.png"],

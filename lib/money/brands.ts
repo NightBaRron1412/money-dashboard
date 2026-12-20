@@ -1,5 +1,6 @@
 // Curated local assets only. Never build a URL from an account or merchant string.
 const issuers: [RegExp, string][] = [
+  [/\bqnb\b/, "qnb.com"],
   [/\b(td|toronto dominion|tdcanadatrust)\b/, "td.com"],
   [/\b(rbc|royal bank)\b/, "rbc.com"],
   [/\b(bmo|bank of montreal)\b/, "bmo.com"],
@@ -10,7 +11,7 @@ const issuers: [RegExp, string][] = [
   [/\bcapital ?one\b/, "capitalone.ca"],
   [/\bmbna\b/, "mbna.ca"],
   [/\bpc (financial|mastercard)\b/, "pcfinancial.ca"],
-  [/\b(wealth ?simple|ws tfsa|ws rrsp)\b/, "wealthsimple.com"],
+  [/\b(wealth ?simple|ws (tfsa|rrsp|visa|cash))\b/, "wealthsimple.com"],
   [/\be ?trade\b/, "etrade.com"],
   [/\bquestrade\b/, "questrade.com"],
   [/\bdesjardins\b/, "desjardins.com"],
@@ -19,17 +20,55 @@ const issuers: [RegExp, string][] = [
   [/\bnational bank of canada\b/, "nationalbank.ca"],
   [/\b(nbe|national bank of egypt)\b/, "nbe.com.eg"],
   [/\bcib\b/, "cibeg.com"],
-  [/\bbanque misr\b/, "banquemisr.com"],
+  [/\bbanque misr\b|بنك مصر/, "banquemisr.com"],
+  [/\bwise\b/, "wise.com"],
+  [/\beq bank\b/, "eqbank.ca"],
+  [/\bkoho\b/, "koho.ca"],
+  [/\bchase\b/, "chase.com"],
+  [/\b(ibkr|interactive brokers)\b/, "ibkr.com"],
+  [/\bfidelity\b/, "fidelity.com"],
+  [/\bschwab\b/, "schwab.com"],
+  [/\bmorgan stanley\b/, "morganstanley.com"],
+  [/\binsta ?pay\b|انستا ?باي/, "instapay.eg"],
+];
+const networks: [RegExp, string][] = [
+  [/\bvisa\b/, "visa.com"],
+  [/\bmaster ?card\b/, "mastercard.com"],
 ];
 
 const merchants: [RegExp, string][] = [
+  [/\bperplexity\b/, "perplexity.ai"],
+  [/\bcanada post\b/, "canadapost.ca"],
+  [/\b(claude|anthropic)\b/, "claude.ai"],
+  [/\b(aws|amazon web services)\b/, "aws.amazon.com"],
+  [/\bcoursera\b/, "coursera.org"],
+  [/\bcircle k\b/, "circlek.com"],
+  [/\bpetro canada\b/, "petro-canada.ca"],
+  [/\bfarm boy\b/, "farmboy.ca"],
+  [/\bfood basics\b/, "foodbasics.ca"],
+  [/\bgo transit\b/, "gotransit.com"],
+  [/\bgreen p\b/, "greenp.com"],
+  [/\bhome depot\b/, "homedepot.ca"],
+  [/\bpizza pizza\b/, "pizzapizza.ca"],
+  [/\bskip ?the ?dishes\b/, "skipthedishes.com"],
+  [/\bsport chek\b/, "sportchek.ca"],
+  [/\bt ?t supermarket\b/, "tntsupermarket.com"],
+  [/\btwitch\b/, "twitch.tv"],
+  [/\bwestern union\b/, "westernunion.com"],
+  [/\bzoom\b/, "zoom.us"],
+  [/\bvodafone\b|فودافون/, "vodafone.com.eg"],
+  [/\btoronto hydro\b/, "torontohydro.com"],
+  [/\begypt ?air\b|مصر للطيران/, "egyptair.com"],
+  [/\b(real canadian superstore|rcss)\b/, "realcanadiansuperstore.ca"],
+  [/\b(carrefour)\b|كارفور/, "carrefour.com"],
+  [/\badonis\b/, "groupeadonis.ca"],
   [/\b(cra|canada revenue agency)\b/, "canada.ca"],
   [/\bpresto\b/, "prestocard.ca"],
   [/\bair canada\b/, "aircanada.com"],
   [/\bbest buy\b/, "bestbuy.ca"],
-  [/\bshoppers drug mart\b/, "shoppersdrugmart.ca"],
+  [/\bshoppers ?drug ?mart\b/, "shoppersdrugmart.ca"],
   [/\bhydro one\b/, "hydroone.com"],
-  [/\bno frills\b/, "nofrills.ca"],
+  [/\bno ?frills\b/, "nofrills.ca"],
   [/\bkoodo\b/, "koodomobile.com"],
   [/\bpublic mobile\b/, "publicmobile.ca"],
   [/\bfreedom mobile\b/, "freedommobile.ca"],
@@ -48,6 +87,15 @@ const merchants: [RegExp, string][] = [
   [/\bdoor ?dash\b/, "doordash.com"],
   [/\bnotion\b/, "notion.so"],
   ...[
+    "audible",
+    "shell",
+    "esso",
+    "indigo",
+    "kfc",
+    "staples",
+    "ttc",
+    "expedia",
+    "decathlon",
     "instacart",
     "metro",
     "bell",
@@ -60,6 +108,26 @@ const merchants: [RegExp, string][] = [
     "interac",
   ].map(brandRule("ca")),
   ...[
+    "westjet",
+    "lcbo",
+    "canva",
+    "cursor",
+    "ikea",
+    "linkedin",
+    "patreon",
+    "playstation",
+    "popeyes",
+    "remitly",
+    "udemy",
+    "vercel",
+    "supabase",
+    "samsung",
+    "subway",
+    "enbridge",
+    "dollarama",
+    "booking",
+    "crunchyroll",
+    "soundcloud",
     "cineplex",
     "freshco",
     "sobeys",
@@ -93,6 +161,16 @@ function brandRule(tld: string) {
 const ticker = new Map(
   Object.entries({
     "COMI.CA": "cibeg.com",
+    V: "visa.com",
+    MA: "mastercard.com",
+    MCD: "mcdonalds.com",
+    SBUX: "starbucks.ca",
+    PYPL: "paypal.com",
+    AXP: "americanexpress.com",
+    SPOT: "spotify.com",
+    ZSP: "bmo.com",
+    ZQQ: "bmo.com",
+    ZCN: "bmo.com",
     QQQ: "invesco.com",
     QQQM: "invesco.com",
     SPGI: "spglobal.com",
@@ -136,19 +214,55 @@ const ticker = new Map(
 export type MarkKind = "account" | "merchant" | "stock";
 export function brandAsset(name: string, kind: MarkKind) {
   const key = name
+    .normalize("NFKD")
+    .replace(/\p{M}/gu, "")
     .toLowerCase()
-    .replace(/[^a-z0-9]+/g, " ")
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
     .trim();
   const domain =
     kind === "stock"
       ? ticker.get(name.trim().toUpperCase().replace(/\.TO$/, ""))
-      : (issuers.find(([match]) => match.test(key))?.[1] ??
-        (kind === "merchant" ? merchants.find(([match]) => match.test(key))?.[1] : undefined));
+      : ((kind === "merchant" ? merchants.find(([match]) => match.test(key))?.[1] : undefined) ??
+        issuers.find(([match]) => match.test(key))?.[1] ??
+        networks.find(([match]) => match.test(key))?.[1]);
   if (!domain) return null;
-  const ext = ["canada.ca", "bell.ca", "disneyplus.com", "meta.com", "vanguard.com"].includes(
-    domain
-  )
-    ? "jpg"
-    : "png";
-  return "/brands/" + domain + "." + ext;
+  return "/brands/" + domain + (jpeg.has(domain) ? ".jpg" : ".png");
 }
+
+const jpeg = new Set([
+  "aircanada.com",
+  "americanexpress.com",
+  "audible.ca",
+  "banquemisr.com",
+  "bell.ca",
+  "canada.ca",
+  "canadian-tire.ca",
+  "canva.com",
+  "chase.com",
+  "costco.ca",
+  "disneyplus.com",
+  "doordash.com",
+  "egyptair.com",
+  "enbridge.com",
+  "etrade.com",
+  "fido.ca",
+  "freshco.com",
+  "instapay.eg",
+  "mbna.ca",
+  "meta.com",
+  "morganstanley.com",
+  "rbc.com",
+  "rogers.com",
+  "scotiabank.com",
+  "shoppersdrugmart.ca",
+  "sobeys.com",
+  "subway.com",
+  "td.com",
+  "timhortons.ca",
+  "torontohydro.com",
+  "uber.com",
+  "vanguard.com",
+  "vodafone.com.eg",
+  "walmart.ca",
+  "wealthsimple.com",
+]);

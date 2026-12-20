@@ -1466,7 +1466,15 @@ textarea.money-input { resize: vertical; }
 }
 .brand-mark:only-child { margin: 0; }
 .money-ledger-list .truncate > .brand-mark { margin-inline-end: 7px; }
-.money-ledger-list [data-field=merchant] .truncate:has(.brand-mark) {
+.brand-initial {
+  display: inline-grid;
+  place-items: center;
+  background: var(--bg-elevated);
+  color: var(--text-secondary);
+  font-weight: 600;
+  line-height: 1;
+}
+.money-ledger-list [data-field=merchant] .truncate {
   overflow-wrap: anywhere;
 }
 .worth-context { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(5.5rem, auto); }
@@ -1480,4 +1488,35 @@ textarea.money-input { resize: vertical; }
 @container (width < 365px) {
   .worth-date-prefix { display: none; }
   .worth-change { flex-direction: column; align-items: flex-start; }
+}
+
+.money-disclosure.expense-breakdown { margin-block: 20px; }
+@container workspace (width < 850px) {
+  .money-disclosure.expense-breakdown { margin-top: 16px; }
+  .expense-history tbody tr {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr) auto;
+    gap: 2px 8px;
+    align-items: start;
+    padding-block: 14px;
+  }
+  .expense-history tbody tr::before, .expense-history [data-field=account]::before { content: none; }
+  .expense-history [data-field=merchant] { grid-column: 1 / 3; max-width: none; }
+  .expense-history [data-field=amount] { grid-column: 3; white-space: nowrap; }
+  .expense-history [data-field=category] { grid-area: 2 / 2; }
+  .expense-history [data-field=account] { grid-area: 3 / 1 / 4 / 3; }
+  .expense-history [data-field=account] > .truncate { max-width: none; }
+  .expense-history [data-field=actions] { grid-area: 2 / 3 / 4 / 4; margin: 0 -8px 0 0; }
+  .expense-history [data-field=balance] { grid-row: 4; }
+  .expense-history :is([data-field=merchant],[data-field=amount]) { padding-bottom: 4px; }
+}
+@container workspace (width < 350px) {
+  .expense-history tbody tr { grid-template-columns: minmax(0, 1fr) auto; padding-inline: 12px; }
+  .expense-history [data-field=merchant] { grid-column: 1; }
+  .expense-history [data-field=amount] { grid-column: 2; }
+  .expense-history [data-field=category] { grid-area: 3 / 1; }
+  .expense-history [data-field=category]::before { content: none; }
+  .expense-history [data-field=account] { grid-area: 4 / 1 / 5 / 3; }
+  .expense-history [data-field=actions] { grid-column: 2; }
+  .expense-history [data-field=balance] { grid-row: 5; }
 }
