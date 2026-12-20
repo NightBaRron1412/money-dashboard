@@ -1,5 +1,7 @@
 "use client";
 
+import { CompanyMark } from "../components/company-mark";
+
 import { PagedList } from "../components/paged-list";
 import { TransactionEditDialog, EditField } from "../components/transaction-edit-dialog";
 import { AmountField, DateField } from "../components/form-fields";
@@ -993,8 +995,8 @@ export function StocksContent() {
                         >
                           <td data-label="Symbol" className="px-4 py-3">
                             <div>
-                              <span className="font-mono font-semibold text-text-primary">
-                                {h.sym}
+                              <span className="inline-flex items-center gap-2 font-mono font-semibold text-text-primary">
+                                <CompanyMark name={h.sym} kind="stock" />{h.sym}
                               </span>
                               {h.quote && (
                                 <p className="text-[10px] text-text-secondary truncate max-w-[120px]">

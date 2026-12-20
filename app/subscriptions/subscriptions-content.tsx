@@ -1,5 +1,7 @@
 "use client";
 
+import { CompanyMark } from "../components/company-mark";
+
 import { PagedList } from "../components/paged-list";
 
 import { useState, useMemo, useEffect, useCallback } from "react";
@@ -521,8 +523,8 @@ export function SubscriptionsContent() {
       >
         <td className="px-4 py-3" data-field="merchant">
           {(
-            <div className="flex max-w-[200px] items-center gap-1.5">
-              <span className="truncate font-medium text-text-primary" title={sub.name}>{sub.name}</span>
+            <div className="flex max-w-[240px] flex-wrap items-center gap-1.5">
+              <span className="inline-flex min-w-0 items-center gap-2 font-medium text-text-primary" title={sub.name}><CompanyMark name={sub.name} size={26} /><span className="min-w-0 break-words">{sub.name}</span></span>
               {sub.category && (
                 <span className="shrink-0 rounded-full bg-accent-purple/20 px-2 py-0.5 text-[10px] font-medium text-accent-purple brightness-125">
                   {sub.category}
@@ -709,7 +711,7 @@ export function SubscriptionsContent() {
                 className="flex items-center justify-between gap-3 rounded-tile bg-bg-elevated px-4 py-3"
               >
                 <div>
-                  <p className="text-sm font-medium text-text-primary">{d.merchant}</p>
+                  <p className="text-sm font-medium text-text-primary"><CompanyMark name={d.merchant} size={20} /> {d.merchant}</p>
                   <p className="text-xs text-text-secondary">
                     ~{formatMoney(d.avgAmount, d.currency as CurrencyCode)} / {d.frequency} &middot; {d.occurrences} occurrences &middot; {d.confidence}% confidence
                   </p>

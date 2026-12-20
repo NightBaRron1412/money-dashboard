@@ -1,5 +1,7 @@
 "use client";
 
+import { CompanyMark } from "../components/company-mark";
+
 import { PagedList } from "../components/paged-list";
 import { TransactionEditDialog, EditField } from "../components/transaction-edit-dialog";
 import { useAddIntent } from "../hooks/use-add-intent";
@@ -744,7 +746,7 @@ export function ExpensesContent() {
                     <td className="px-4 py-3 text-text-secondary max-w-[180px]" data-field="merchant">
                       {(
                         <div className="max-w-[200px]">
-                          <span className="block truncate text-text-primary" title={tx.merchant || undefined}>{tx.merchant || "—"}</span>
+                          <span className="block truncate text-text-primary" title={tx.merchant || undefined}><CompanyMark name={tx.merchant} size={20} />{tx.merchant || "—"}</span>
                           {tx.notes && (
                             <span className="block truncate text-[10px] text-text-secondary/70" title={tx.notes}>{tx.notes}</span>
                           )}
