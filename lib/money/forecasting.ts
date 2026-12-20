@@ -215,80 +215,60 @@ export interface SpendingAnomaly {
   category: string;
   currentMonthSpend: number;
   averageSpend: number;
-  ratio: number; // currentMonthSpend / averageSpend
+  months: number;
+  largest: { merchant: string | null; amount: number; date: string };
+  ratio: number;
   severity: "warning" | "alert";
 }
 
 export function detectSpendingAnomalies(
   transactions: Transaction[],
-  toBase?: (amount: number, currency: string) => number
+  toBase = (amount: number, _currency: string) => amount,
+  today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Toronto" }).format(new Date())
 ): SpendingAnomaly[] {
-  const convert = toBase ?? ((a: number) => a);
-  const now = new Date();
-  const currentMonth = now.toISOString().slice(0, 7);
+  const [year, month] = today.split("-").map(Number);
+  const start = new Date(Date.UTC(year, month - 4, 1)).toISOString().slice(0, 10);
+  const current = today.slice(0, 7);
+  const groups = new Map<string, {
+    prior: Map<string, number>;
+    total: number;
+    largest?: SpendingAnomaly["largest"];
+  }>();
 
-  const expenses = transactions.filter((t) => t.type === "expense" && t.category && !t.exclude_from_monthly);
-
-  const currentMonthExpenses = expenses.filter(
-    (t) => t.date.slice(0, 7) === currentMonth
-  );
-  const currentByCategory: Record<string, number> = {};
-  for (const t of currentMonthExpenses) {
-    currentByCategory[t.category!] =
-      (currentByCategory[t.category!] ?? 0) + convert(monthlyAmount(t), t.currency);
-  }
-
-  // Pin to day-1 before subtracting months — otherwise dates like May 29
-  // try to roll back to Feb 29, which JS silently shifts to Mar 1, skipping
-  // Feb entirely and double-counting March in the average window.
-  const prevMonths: string[] = [];
-  for (let i = 1; i <= 3; i++) {
-    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
-    prevMonths.push(d.toISOString().slice(0, 7));
-  }
-
-  const prevExpenses = expenses.filter((t) =>
-    prevMonths.includes(t.date.slice(0, 7))
-  );
-  // Track sum AND set of distinct months that contributed per category, so
-  // sparse categories (rent paid late, quarterly insurance, etc.) average
-  // against their actual occurrence count instead of always-3.
-  const prevByCategory: Record<string, number> = {};
-  const monthsWithCategory: Record<string, Set<string>> = {};
-  for (const t of prevExpenses) {
-    const cat = t.category!;
-    prevByCategory[cat] = (prevByCategory[cat] ?? 0) + convert(monthlyAmount(t), t.currency);
-    if (!monthsWithCategory[cat]) monthsWithCategory[cat] = new Set();
-    monthsWithCategory[cat].add(t.date.slice(0, 7));
-  }
-
-  const anomalies: SpendingAnomaly[] = [];
-
-  for (const [category, currentSpend] of Object.entries(currentByCategory)) {
-    const occurrences = monthsWithCategory[category]?.size ?? 0;
-    if (occurrences === 0) continue; // no prior data, can't compare
-    const avgSpend = (prevByCategory[category] ?? 0) / occurrences;
-    if (avgSpend < 10) continue; // ignore tiny categories
-
-    const ratio = currentSpend / avgSpend;
-    if (ratio >= 2) {
-      anomalies.push({
-        category,
-        currentMonthSpend: Math.round(currentSpend * 100) / 100,
-        averageSpend: Math.round(avgSpend * 100) / 100,
-        ratio: Math.round(ratio * 10) / 10,
-        severity: "alert",
-      });
-    } else if (ratio >= 1.5) {
-      anomalies.push({
-        category,
-        currentMonthSpend: Math.round(currentSpend * 100) / 100,
-        averageSpend: Math.round(avgSpend * 100) / 100,
-        ratio: Math.round(ratio * 10) / 10,
-        severity: "warning",
-      });
+  for (const t of transactions) {
+    if (t.type !== "expense" || !t.category || t.date < start || t.date > today) continue;
+    const amount = toBase(monthlyAmount(t), t.currency);
+    if (!Number.isFinite(amount) || amount <= 0) continue;
+    let group = groups.get(t.category);
+    if (!group) {
+      group = { prior: new Map(), total: 0 };
+      groups.set(t.category, group);
     }
+    const key = t.date.slice(0, 7);
+    if (key !== current) {
+      group.prior.set(key, (group.prior.get(key) ?? 0) + amount);
+      continue;
+    }
+    group.total += amount;
+    if (!group.largest || amount > group.largest.amount)
+      group.largest = { merchant: t.merchant, date: t.date, amount };
   }
 
-  return anomalies.sort((a, b) => b.ratio - a.ratio);
+  const alerts: SpendingAnomaly[] = [];
+  for (const [category, { prior, total, largest }] of groups) {
+    if (!prior.size || !largest) continue;
+    const average = [...prior.values()].reduce((sum, value) => sum + value, 0) / prior.size;
+    const ratio = total / average;
+    if (average < 10 || ratio < 1.5) continue;
+    alerts.push({
+      category,
+      currentMonthSpend: total,
+      averageSpend: average,
+      months: prior.size,
+      largest,
+      ratio: Math.round(ratio * 10) / 10,
+      severity: ratio >= 2 ? "alert" : "warning",
+    });
+  }
+  return alerts.sort((a, b) => b.currentMonthSpend - b.averageSpend - (a.currentMonthSpend - a.averageSpend));
 }

@@ -34,6 +34,7 @@ import {
   buttonStyles,
   chartColor,
 } from "./components/ds";
+import { SpendingAlerts } from "./components/overview/spending-alerts";
 import { SpendingReview, spendingHref } from "./components/overview/spending-review";
 import { ForecastPanel } from "./components/overview/forecast-panel";
 import { useHomeLayout } from "./components/overview/home-layout";
@@ -192,7 +193,8 @@ export function DashboardContent({
 
   // Fetch stock quotes for portfolio summary
   const [stockQuotes, setStockQuotes] = useState<Record<string, { price: number; change: number; changePercent: number; name: string; currency: string }>>({});
-  const goalProgress = computeGoalProgress(goals, goalAccounts, valueBalances({ accounts, balances, holdings, quotes: stockQuotes, convert: (n, from, to) => convertCurrency(n, from, to, fx) }), accounts, baseCurrency, fx);
+  const goalProgress = useMemo(() => computeGoalProgress(goals, goalAccounts, valueBalances({ accounts, balances, holdings, quotes: stockQuotes, convert: (n, from, to) => convertCurrency(n, from, to, fx) }), accounts, baseCurrency, fx),
+    [goals, goalAccounts, accounts, balances, holdings, stockQuotes, fx, baseCurrency]);
   const getGoalCurrentInBase = (goalId: string) =>
     Object.entries(goalProgress.goalAccountCurrentByGoalId[goalId] ?? {}).reduce(
       (sum, [accountId, amount]) => {
@@ -203,7 +205,7 @@ export function DashboardContent({
     );
 
   const uniqueSymbols = useMemo(
-    () => [...new Set(holdings.map((h) => h.symbol.toUpperCase()))],
+    () => [...new Set(holdings.filter(h => !isCashSymbol(h.symbol)).map((h) => h.symbol.toUpperCase()))],
     [holdings]
   );
   const symbolsQuery = useMemo(() => uniqueSymbols.join(","), [uniqueSymbols]);
@@ -329,13 +331,13 @@ export function DashboardContent({
     [accounts, transactions, holdings, dividends, creditCards, creditCardCharges, creditCardPayments, stockQuotes]
   );
 
-  const investments = computeInvestmentsBase({
+  const investments = useMemo(() => computeInvestmentsBase({
     accounts,
     balances,
     holdings,
     quotes: stockQuotes,
     toBase: (amount, from) => convertCurrency(amount, from, baseCurrency, fx),
-  });
+  }), [accounts, balances, holdings, stockQuotes, baseCurrency, fx]);
   const portfolioPricesMissing = investments.missingSymbols.length > 0;
   const portfolioMarketValueBase = investments.totalBase;
 
@@ -353,6 +355,7 @@ export function DashboardContent({
 
   const portfolioGainBase = investments.securitiesBase - portfolioCostBase;
 
+  const dayChangeMissing = holdings.some(h => h.shares > 0 && !isCashSymbol(h.symbol) && !Number.isFinite(stockQuotes[h.symbol.toUpperCase()]?.change));
   const portfolioDayChangeBase = holdings.reduce((sum, h) => {
     const sym = h.symbol.toUpperCase();
     if (sym === "CASH" || sym === "CASHCAD") return sum;
@@ -364,7 +367,7 @@ export function DashboardContent({
     return sum + convertCurrency(dayChange, quoteCurrency, baseCurrency, fx);
   }, 0);
 
-  const topHoldings = (() => {
+  const topHoldings = useMemo(() => {
     const grouped: Record<string, { sym: string; value: number; quote: (typeof stockQuotes)[string] | undefined }> = {};
     for (const h of holdings) {
       const sym = h.symbol.toUpperCase();
@@ -383,7 +386,7 @@ export function DashboardContent({
     return Object.values(grouped)
       .sort((a, b) => b.value - a.value)
       .slice(0, 5);
-  })();
+  }, [holdings, stockQuotes, baseCurrency, fx]);
 
 
   const today = nowEST();
@@ -392,11 +395,23 @@ export function DashboardContent({
   useEffect(() => {
     getCaptureDrafts().then((d) => setInboxCount(d.length)).catch(() => setInboxCount(0));
   }, []);
-  const { from, to } = getMonthRange(today);
+  const { from } = getMonthRange(today);
   const monthlyTransactions = useMemo(
     () => transactions.filter(isIncludedInMonthlyTotals),
     [transactions]
   );
+
+  const previousMonth = new Date(today.getFullYear(), today.getMonth() - 1, 1);
+  const { from: previousFrom, to: previousTo } = getMonthRange(previousMonth);
+  const { monthTxs, previousMonthTxs } = useMemo(() => {
+    const current: typeof monthlyTransactions = [];
+    const prior: typeof monthlyTransactions = [];
+    for (const t of monthlyTransactions) {
+      if (t.date >= from && t.date <= balanceDate) current.push(t);
+      else if (t.date >= previousFrom && t.date <= previousTo) prior.push(t);
+    }
+    return { monthTxs: current, previousMonthTxs: prior };
+  }, [monthlyTransactions, from, balanceDate, previousFrom, previousTo]);
 
   // Recurring transactions (deduplicated) — exclude anything managed by the subscriptions feature
   const recurringItems = useMemo(() => {
@@ -495,18 +510,13 @@ export function DashboardContent({
     }
   }
 
-  // AI: Spending anomaly detection
-  const [dismissedAnomalies, setDismissedAnomalies] = useState<Set<string>>(new Set());
   const spendingAnomalies = useMemo(
     () => detectSpendingAnomalies(
-      transactions,
-      (amount, currency) => convertCurrency(amount, currency as CurrencyCode, baseCurrency, fx)
+      monthlyTransactions,
+      (amount, currency) => convertCurrency(amount, currency as CurrencyCode, baseCurrency, fx),
+      balanceDate
     ),
-    [transactions, baseCurrency, fx]
-  );
-  const visibleAnomalies = useMemo(
-    () => spendingAnomalies.filter((a) => !dismissedAnomalies.has(a.category)),
-    [spendingAnomalies, dismissedAnomalies]
+    [monthlyTransactions, baseCurrency, fx, balanceDate]
   );
 
   // Project checking balances separately from investments.
@@ -577,14 +587,12 @@ export function DashboardContent({
   const esp = espAccount(accounts);
   const sale = esp && brokerageSale(esp, holdings, balances[esp.id] ?? 0, stockQuotes, fx);
   const fxMissing = !plausibleFx(fx) && (accounts.some(a => a.currency !== baseCurrency) || holdings.length > 0 || creditCards.some(c => c.currency !== baseCurrency) || transactions.some(t => t.currency !== baseCurrency));
+  const portfolioUnavailable = portfolioPricesMissing || fxMissing;
   const afterTax = sale && !pricesPending && !fxMissing
     ? afterTaxNetWorth(sale, portfolioPricesMissing ? null : netWorthBase, baseCurrency, fx)
     : null;
 
   // This month
-  const monthTxs = monthlyTransactions.filter(
-    (t) => t.date >= from && t.date <= to
-  );
   const monthIncomeBase = monthTxs
     .filter((t) => t.type === "income")
     .reduce((s, t) => s + convertCurrency(monthlyAmount(t), t.currency, baseCurrency, fx), 0);
@@ -592,9 +600,6 @@ export function DashboardContent({
     .filter((t) => t.type === "expense")
     .reduce((s, t) => s + convertCurrency(monthlyAmount(t), t.currency, baseCurrency, fx), 0);
   const monthSavingsRate = savingsRate(monthIncomeBase, monthExpensesBase);
-  const previousMonth = new Date(today.getFullYear(), today.getMonth() - 1, 1);
-  const { from: previousFrom, to: previousTo } = getMonthRange(previousMonth);
-  const previousMonthTxs = monthlyTransactions.filter((t) => t.date >= previousFrom && t.date <= previousTo);
   const previousMonthIncomeBase = previousMonthTxs
     .filter((t) => t.type === "income")
     .reduce((s, t) => s + convertCurrency(monthlyAmount(t), t.currency, baseCurrency, fx), 0);
@@ -812,7 +817,7 @@ export function DashboardContent({
             href={`${appBase}/stocks`}
             label="Investments"
             icon={<TrendingUp className="h-[18px] w-[18px]" />}
-            value={pricesPending ? <Skeleton className="h-7 w-32" /> : portfolioPricesMissing ? "Awaiting prices" : <Money value={portfolioMarketValueBase} currency={baseCurrency} />}
+            value={pricesPending ? <Skeleton className="h-7 w-32" /> : portfolioUnavailable ? "Awaiting prices" : <Money value={portfolioMarketValueBase} currency={baseCurrency} />}
             detail="Holdings + cash"
           />
           <Surface padding="none" className="overview-cashflow col-span-2 flex flex-col justify-between overflow-hidden">
@@ -881,27 +886,9 @@ export function DashboardContent({
         </nav>
       </section>
 
-      {/* Spending anomaly alerts */}
-      {visibleAnomalies.length > 0 && (
-        <div className="mt-6 space-y-2">
-          {visibleAnomalies.map((a) => (
-            <Notice key={a.category} tone={a.severity === "alert" ? "negative" : "caution"} icon={<AlertTriangle />} className="items-center pr-2">
-              <div className="flex items-center gap-3">
-                <span className="flex-1">
-                  <strong className="font-semibold">{a.category}</strong> spending is <strong className="font-semibold">{a.ratio}x</strong> your 3-month average
-                  {showBalances ? ` (${formatMoney(a.currentMonthSpend, baseCurrency)} vs avg ${formatMoney(a.averageSpend, baseCurrency)})` : ""}
-                </span>
-                <IconButton
-                  size="sm"
-                  label={`Dismiss ${a.category} alert`}
-                  onClick={() => setDismissedAnomalies((prev) => new Set([...prev, a.category]))}
-                >
-                  <X />
-                </IconButton>
-              </div>
-            </Notice>
-          ))}
-        </div>
+      {!fxMissing && (
+        <SpendingAlerts key={balanceDate.slice(0, 7)} alerts={spendingAnomalies} currency={baseCurrency}
+          month={balanceDate.slice(0, 7)} visible={showBalances} base={appBase} />
       )}
 
       {/* Rent reminder */}
@@ -1158,7 +1145,7 @@ export function DashboardContent({
         ),
         portfolio: () => (
           holdings.length > 0 && (
-            <PhoneCollapse title="Portfolio" summary={pricesPending ? <Skeleton className="h-4 w-24" /> : portfolioPricesMissing ? "Awaiting prices" : m(portfolioMarketValueBase)}>
+            <PhoneCollapse title="Portfolio" summary={pricesPending ? <Skeleton className="h-4 w-24" /> : portfolioUnavailable ? "Awaiting prices" : m(portfolioMarketValueBase)}>
               <section className="mt-10">
                 <SectionHeader
                   title="Portfolio"
@@ -1167,22 +1154,22 @@ export function DashboardContent({
                 <div className="grid gap-4 lg:grid-cols-3">
                   <StatTile
                     label="Value"
-                    value={pricesPending ? <Skeleton className="h-7 w-32" /> : portfolioPricesMissing ? "Unavailable" : <Money value={portfolioMarketValueBase} currency={baseCurrency} />}
+                    value={pricesPending ? <Skeleton className="h-7 w-32" /> : portfolioUnavailable ? "Unavailable" : <Money value={portfolioMarketValueBase} currency={baseCurrency} />}
                   />
                   <StatTile
                     label="Unrealized gain or loss"
-                    tone={pricesPending || portfolioPricesMissing ? undefined : portfolioGainBase >= 0 ? "positive" : "negative"}
-                    value={pricesPending ? <Skeleton className="h-7 w-32" /> : portfolioPricesMissing ? "Unavailable" : <Money value={portfolioGainBase} currency={baseCurrency} signed />}
-                    detail={!portfolioPricesMissing && showBalances && portfolioCostBase > 0 ? `${portfolioGainBase >= 0 ? "+" : ""}${((portfolioGainBase / portfolioCostBase) * 100).toFixed(1)}% on cost` : undefined}
+                    tone={pricesPending || portfolioUnavailable ? undefined : portfolioGainBase >= 0 ? "positive" : "negative"}
+                    value={pricesPending ? <Skeleton className="h-7 w-32" /> : portfolioUnavailable ? "Unavailable" : <Money value={portfolioGainBase} currency={baseCurrency} signed />}
+                    detail={!pricesPending && !portfolioUnavailable && showBalances && portfolioCostBase > 0 ? `${portfolioGainBase >= 0 ? "+" : ""}${((portfolioGainBase / portfolioCostBase) * 100).toFixed(1)}% on cost` : undefined}
                   />
                   <StatTile
                     label="Today"
-                    tone={pricesPending || portfolioPricesMissing ? undefined : portfolioDayChangeBase >= 0 ? "positive" : "negative"}
-                    value={pricesPending ? <Skeleton className="h-7 w-32" /> : portfolioPricesMissing ? "Unavailable" : <Money value={portfolioDayChangeBase} currency={baseCurrency} signed />}
+                    tone={pricesPending || portfolioUnavailable || dayChangeMissing ? undefined : portfolioDayChangeBase >= 0 ? "positive" : "negative"}
+                    value={pricesPending ? <Skeleton className="h-7 w-32" /> : portfolioUnavailable || dayChangeMissing ? "Unavailable" : <Money value={portfolioDayChangeBase} currency={baseCurrency} signed />}
                   />
                 </div>
                 {/* The full list lives on Investments; phones keep just the totals here. */}
-                {topHoldings.length > 0 && (
+                {!pricesPending && !fxMissing && topHoldings.length > 0 && (
                   <List className="mt-4 hidden sm:block">
                     {topHoldings.map((h) => (
                       <ListRow

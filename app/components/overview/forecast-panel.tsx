@@ -45,7 +45,7 @@ export function ForecastPanel({
           ]}
         />
       </div>
-      <Surface className="forecast-grid">
+      <Surface key={range} className="forecast-grid">
         <div>
           <p className="text-sm text-text-secondary">Estimated checking balance on {date}</p>
           <p className="my-2 font-display font-semibold tracking-tight">
