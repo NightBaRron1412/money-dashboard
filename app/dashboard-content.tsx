@@ -12,6 +12,7 @@ import {
   Modal,
   formatMoney,
   HIDDEN_BALANCE,
+  getCategoryColorHex,
   EmptyState,
   nowEST,
   todayEST,
@@ -33,6 +34,7 @@ import {
   buttonStyles,
   chartColor,
 } from "./components/ds";
+import { SpendingReview, spendingHref } from "./components/overview/spending-review";
 import { NetWorthHero } from "./components/overview/net-worth-hero";
 import { cn } from "@/lib/utils";
 import {
@@ -44,6 +46,8 @@ import {
   Inbox,
   Sparkles,
   CalendarClock,
+  ChevronRight,
+  Plus,
   Landmark,
 } from "lucide-react";
 import Link from "next/link";
@@ -740,6 +744,7 @@ export function DashboardContent({
   for (const { category, amount } of expenses) {
     categories.set(category, (categories.get(category) ?? 0) + amount);
   }
+  const selectedMonth = (period === "current" ? from : previousFrom).slice(0, 7);
   const topCategories = [...categories].sort((a, b) => b[1] - a[1]).slice(0, 4);
   const monthName = (period === "current" ? today : previousMonth).toLocaleDateString("en-US", { month: "long" });
 
@@ -819,7 +824,7 @@ export function DashboardContent({
               />
             </div>
             {flows.map(({ label, route, amount, color }) => (
-              <Link key={route} href={`${appBase}/${route}` as never}
+              <Link key={route} href={route === "expenses" ? spendingHref(appBase, selectedMonth) : `${appBase}/${route}` as never}
                 className="overview-flow flex flex-1 flex-col justify-center gap-2 px-4 py-3 hover:bg-bg-elevated">
                 <span className="flex flex-wrap items-center justify-between gap-1 text-subhead">
                   <span className="flex items-center gap-2 text-text-secondary">
@@ -837,6 +842,9 @@ export function DashboardContent({
                 )}
               </Link>
             ))}
+            {showBalances && !fxMissing && (
+              <SpendingReview entries={monthlyTransactions} today={balanceDate} period={period} currency={baseCurrency} fx={fx} base={appBase} />
+            )}
           </Surface>
         </div>
       </div>
@@ -908,7 +916,7 @@ export function DashboardContent({
           <Surface className="flex flex-col">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="font-display text-headline">Latest expenses</h2>
-              <Link className="py-2 text-footnote font-semibold text-accent" href={`${appBase}/expenses` as never}>View all →</Link>
+              <Link className="py-2 text-footnote font-semibold text-accent" href={spendingHref(appBase, selectedMonth)}>View all →</Link>
             </div>
             <ul className="flex flex-1 flex-col divide-y divide-border-subtle">
               {expenses.slice(0, 4).map((item) => (
@@ -927,13 +935,17 @@ export function DashboardContent({
                 </li>
               ))}
             </ul>
+            <Link href={`${appBase}/expenses?add=expense` as never} className="quick-expense">
+              <Plus size={16} aria-hidden /> Add expense
+            </Link>
           </Surface>
           <Surface className="flex flex-col">
             <h2 className="mb-3 py-1 font-display text-headline">Top categories in {monthName}</h2>
             <ul className="grid flex-1 grid-cols-2 gap-2">
-              {topCategories.map(([category, amount], i) => (
-                <li key={category} className="category-tile" style={{ "--category-color": chartColor([1, 2, 5, 0][i]) } as React.CSSProperties}>
-                  <p className="text-footnote text-text-secondary">{category}</p>
+              {topCategories.map(([category, amount]) => (
+                <li key={category} className="min-w-0">
+                  <Link href={spendingHref(appBase, selectedMonth, category)} className="category-tile h-full" style={{ "--category-color": getCategoryColorHex(category) } as React.CSSProperties}>
+                  <p className="flex items-center justify-between gap-1 text-footnote text-text-secondary">{category}<ChevronRight size={14} className="shrink-0" aria-hidden /></p>
                   <Money value={amount} currency={baseCurrency} animate={false} className="font-display font-semibold tracking-tight" />
                   {showBalances && spending > 0 && (
                     <div className="mt-2 flex items-center gap-2 text-caption tabular-nums text-text-secondary">
@@ -943,6 +955,7 @@ export function DashboardContent({
                       {Math.round(100 * amount / spending)}%
                     </div>
                   )}
+                  </Link>
                 </li>
               ))}
             </ul>

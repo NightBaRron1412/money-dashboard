@@ -1604,3 +1604,91 @@ textarea.money-input { resize: vertical; }
 @container workspace (width < 350px) {
   .activity-filters select { grid-column: 1 / -1; }
 }
+
+/* Keep the time axis and pinned day controls the same height. */
+.worth-navigation {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 44px;
+  color: white;
+  font-size: .8125rem;
+  font-variant-numeric: tabular-nums;
+  animation: money-arrive 180ms var(--ease-out);
+}
+.worth-navigation button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  background: radial-gradient(circle, #ffffff18 58%, transparent 60%);
+}
+.worth-navigation button:disabled { opacity: .4; }
+.worth-navigation time { min-width: 7rem; text-align: center; }
+.worth-navigation button:last-child {
+  margin-left: auto;
+  width: auto;
+  padding-inline: 10px;
+  color: var(--accent);
+  font-weight: 600;
+  background: transparent;
+}
+.money-worth-surface .worth-tip { max-width: 100%; }
+.spending-review {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 6px 14px 14px;
+  padding: 12px;
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--accent) 7%, var(--bg-secondary));
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.review-glyph {
+  display: grid;
+  align-content: center;
+  gap: 5px;
+  flex: 0 0 36px;
+  height: 36px;
+  padding-inline: 7px;
+  background: var(--bg-secondary);
+  border-radius: 11px;
+}
+.review-glyph span { min-width: 3px; height: 5px; border-radius: 8px; background: var(--accent); transition: width 320ms var(--ease-out); }
+.review-glyph span + span { background: var(--text-tertiary); }
+.review-detail { overflow-wrap: anywhere; }
+.review-bar { height: 100%; border-radius: 999px; transform-origin: left; animation: review-scale 360ms var(--ease-out) both; }
+@keyframes review-scale { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+.quick-expense, .active-expense-filters button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding-inline: 14px;
+  font-size: .875rem;
+  font-weight: 600;
+  border-radius: 14px;
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 8%, var(--bg-secondary));
+}
+.quick-expense { margin-top: 10px; }
+.spending-review, .quick-expense, .category-tile, .active-expense-filters button {
+  transition: scale 140ms, box-shadow 180ms, background-color 180ms;
+}
+:is(.spending-review,.quick-expense,.category-tile,.active-expense-filters button):active { scale: .98; }
+@media (hover: hover) {
+  :is(.spending-review,.quick-expense,.category-tile,.active-expense-filters button):hover {
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 28%, transparent);
+  }
+  .review-detail a:hover { color: var(--accent); }
+}
+.active-expense-filters { display: flex; flex-wrap: wrap; gap: 8px; margin: -4px 0 12px; }
+.active-expense-filters button { overflow-wrap: anywhere; border-radius: 999px; }
+.active-expense-filters svg { flex: none; }
+@container workspace (width >= 900px) {
+  .overview-note:has(nav:not(:empty)) { grid-template-columns: minmax(0, 1.38fr) minmax(300px, 1fr); align-items: center; }
+  .overview-note nav:not(:empty) { grid-column: 2; grid-row: 1 / 3; justify-content: flex-end; }
+}

@@ -128,13 +128,18 @@ export function ExpensesContent() {
   }, [showAdd]);
   const [saving, setSaving] = useState(false);
   const [filterCategory, setFilterCategory] = useWorkspaceState("expenses.filterCategory", "");
-  useEffect(() => {
-    const category = new URLSearchParams(window.location.search).get("category");
-    if (category) setFilterCategory(category);
-  }, [setFilterCategory]);
   const [filterMonth, setFilterMonth] = useSharedMonth();
   const [search, setSearch] = useWorkspaceState("expenses.search", "");
   const [filterBankId, setFilterBankId] = useWorkspaceState("expenses.filterBankId", "");
+
+  // A category drill-down must not inherit unrelated search or account filters.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (!params.has("category")) return;
+    setFilterCategory(params.get("category") || "");
+    setSearch("");
+    setFilterBankId("");
+  }, [setFilterCategory, setSearch, setFilterBankId]);
 
   // Inline edit state
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -207,7 +212,7 @@ export function ExpensesContent() {
 
   const expenseTransactions = useMemo(() => {
     let txs = accountExpenses;
-    if (filterCategory) txs = txs.filter((t) => t.category === filterCategory);
+    if (filterCategory) txs = txs.filter((t) => (t.category || "Other") === filterCategory);
     if (filterMonth) txs = txs.filter((t) => t.date.startsWith(filterMonth));
     const query = search.trim().toLowerCase();
     if (query) txs = txs.filter(t => [t.merchant, t.category, t.notes, t.date].some(value => value?.toLowerCase().includes(query)));
@@ -571,6 +576,16 @@ export function ExpensesContent() {
         <StatCard title="Total paid" value={m(totalExpensesBase)} subtitle={`${expenseTransactions.length} transactions`} />
         <div className="money-surface money-stat p-5 sm:p-6"><p className="money-stat-label">Your spending</p><strong data-testid="personal-spending" className="money-stat-value block">{m(expenseTransactions.reduce((sum, tx) => sum + convertCurrency(monthlyAmount(tx), tx.currency, baseCurrency, fx), 0))}</strong><p className="mt-1.5 text-xs leading-snug text-text-secondary">After refunds, shared and excluded amounts</p></div>
       </div>
+      {(filterMonth || filterCategory) && (
+        <div className="active-expense-filters" aria-label="Active filters" role="group">
+          {filterMonth && <button type="button" onClick={() => setFilterMonth("")} aria-label="Clear month filter">
+            {format(new Date(filterMonth + "-01T00:00:00"), "MMM yyyy")} <X size={14} aria-hidden />
+          </button>}
+          {filterCategory && <button type="button" onClick={() => setFilterCategory("")} aria-label="Clear category filter">
+            {filterCategory} <X size={14} aria-hidden />
+          </button>}
+        </div>
+      )}
       {/* Filters */}
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <input type="search" aria-label="Search expenses" placeholder="Search expenses…" value={search} onChange={event => setSearch(event.target.value)} className="money-filter-search min-w-0 flex-1" />
@@ -612,6 +627,7 @@ export function ExpensesContent() {
           className="rounded-xl border border-border-subtle bg-bg-elevated px-3 py-2 text-xs text-text-primary outline-none focus:border-accent-purple"
         >
           <option value="">All categories</option>
+          {filterCategory && !categories.includes(filterCategory) && <option value={filterCategory}>{filterCategory}</option>}
           {categories.map((c) => (
             <option key={c} value={c}>
               {c}
