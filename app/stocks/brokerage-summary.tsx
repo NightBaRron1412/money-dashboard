@@ -1,5 +1,7 @@
 "use client";
 
+import { CompanyMark } from "../components/company-mark";
+
 import { useEffect } from "react";
 import { AlertTriangle, Clock } from "lucide-react";
 import type { Account, CurrencyCode, Holding } from "@/lib/money/database.types";
@@ -84,8 +86,8 @@ export function BrokerageSummary({
 
           return (
             <article key={acct.id} id={esp?.id === acct.id ? "esp-sale" : undefined} className="money-surface scroll-mt-20 p-5 sm:p-6" aria-label={`${acct.name} summary`}>
-              <header className="flex items-baseline justify-between gap-3">
-                <h3 className="text-headline text-text-primary">{acct.name}</h3>
+              <header className="flex items-center justify-between gap-3">
+                <h3 className="flex min-w-0 items-center gap-2 text-headline text-text-primary"><CompanyMark name={acct.name} kind="account" size={32} /><span className="min-w-0 break-words">{acct.name}</span></h3>
                 <span className="rounded-full bg-bg-elevated px-2 py-0.5 text-caption font-semibold tracking-wide text-text-secondary">{native}</span>
               </header>
               <p className={`mt-3 font-display font-semibold tracking-tight tabular-nums ${missing.length ? "text-title-2 text-text-tertiary" : "text-title-1 text-text-primary"}`}>

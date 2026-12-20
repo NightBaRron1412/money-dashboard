@@ -4,6 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { ArrowDownRight, ArrowUpRight, BarChart3, LineChart } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { CompanyMark } from "../company-mark";
 import { Money, SegmentedControl, Skeleton, Surface, TrendChart, type TrendPoint } from "../ds";
 import { useBalanceVisibility } from "../../balance-visibility-provider";
 import { convertCurrency } from "@/lib/money/fx";
@@ -172,7 +173,7 @@ export function NetWorthHero({
     <Surface padding="none" className="money-worth-surface flex h-full flex-col overflow-hidden">
       <div className="px-5 pt-5 sm:px-7 sm:pt-7">
         <div className="flex items-center justify-between gap-2">
-          <p className="text-subhead font-medium text-text-secondary">Total net worth</p>
+          <p className="text-subhead font-medium text-text-secondary">{shown ? <><span className="worth-date-prefix">Net worth on </span>{shortDate(shown.label)}</> : "Total net worth"}</p>
           {hasChart && (
             <div className="worth-modes" role="group" aria-label="Net worth chart style">
               {[false, true].map((mode) => {
@@ -204,56 +205,73 @@ export function NetWorthHero({
             </span>
           ) : null}
           <span className="text-text-tertiary">
-            {shown ? shortDate(shown.label) : hasChart ? RANGE_WORDS[range].replace("the past ", "Past ") : "Cash + investments − credit cards"}
+            {shown ? "Since " + shortDate(points[0].label).replace(/, \d{4}$/, "") : hasChart ? RANGE_WORDS[range].replace("the past ", "Past ") : "Cash + investments − credit cards"}
           </span>
         </div>
-        {saleSummary && (
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 border-t border-border-subtle pt-2">
-            <dl>
-              <dt className="text-caption text-text-secondary">After-tax net worth</dt>
-              <dd className="mt-1 text-headline font-semibold tracking-tight text-text-primary">
-                {!showBalances ? "••••••" : saleSummary.afterTax == null ? "—" :
-                  <Money value={saleSummary.afterTax} currency={baseCurrency} />}
-              </dd>
-            </dl>
-            <Link className="flex min-h-11 items-center text-footnote text-accent hover:underline"
-              href={(saleSummary.setup ? saleSummary.settingsHref : saleSummary.stocksHref) as never}>
-              {saleSummary.setup ? "Set up estimate" : saleSummary.afterTax == null
-                ? "Waiting for prices or exchange rates" : "Sale estimate"} →
-            </Link>
-          </div>
-        )}
-        {/* Fixed height, so the chart never moves under a finger while scrubbing. */}
-        {hasChart ? (
-          <div className="mt-2 h-6 overflow-x-auto whitespace-nowrap text-footnote text-text-secondary" aria-live="polite">
-            {why && showBalances && Math.abs(why.change) >= 0.5 ? (
-              <p className="flex w-max gap-x-3">
-            <span className="font-medium text-text-primary">
-              {why.change >= 0 ? "Up" : "Down"} <Money value={Math.abs(why.change)} currency={baseCurrency} animate={false} /> {why.when}
-            </span>
-            {why.items.map((d, i) => (
-              <span key={i} className="shrink-0">
-                {d.label} <Money value={d.amount} currency={baseCurrency} signed animate={false} />
-              </span>
-            ))}
-            {Math.abs(why.rest) >= 0.5 ? (
-              <span>
-                {why.priced ? "Other" : why.items.length ? "Prices and other" : "Prices and snapshots"} <Money value={why.rest} currency={baseCurrency} signed animate={false} />
-              </span>
-            ) : null}
-              </p>
-            ) : (
-              <p className="text-text-tertiary">
-                {shown ? (prev ? "No change that day" : "Start of the range") : anchored ? "Snapshots + ledger · Drag to explore" : "Ledger estimate · Drag to explore"}
-              </p>
+        {(hasChart || saleSummary) && (
+          <div className="worth-context mt-3 grid min-w-0 border-t border-border-subtle pt-2">
+            <div className={cn("col-start-1 row-start-1 flex min-w-0 flex-col justify-center gap-2", shown && "invisible")}>
+              {saleSummary ? (
+                <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+                  <dl>
+                    <dt className="text-caption text-text-secondary">After-tax net worth</dt>
+                    <dd className="mt-1 text-headline font-semibold tracking-tight text-text-primary">
+                      {!showBalances ? "••••••" : saleSummary.afterTax == null ? "—" :
+                        <Money value={saleSummary.afterTax} currency={baseCurrency} />}
+                    </dd>
+                  </dl>
+                  <Link className="flex min-h-11 items-center text-footnote text-accent hover:underline"
+                    href={(saleSummary.setup ? saleSummary.settingsHref : saleSummary.stocksHref) as never}>
+                    {saleSummary.setup ? "Set up estimate" : saleSummary.afterTax == null
+                      ? "Waiting for prices or exchange rates" : "Sale estimate"} →
+                  </Link>
+                </div>
+              ) : hasChart && (
+                <div className="flex flex-wrap justify-between gap-1 text-subhead">
+                  <span className="text-text-secondary">Range start · {shortDate(points[0].label)}</span>
+                  <Money value={first} currency={baseCurrency} animate={false} />
+                </div>
+              )}
+              {hasChart && <p className="text-footnote text-text-tertiary">
+                {anchored ? "Snapshots + ledger" : "Ledger estimate"} · Drag to explore
+              </p>}
+            </div>
+            {/* Share the same space so selecting a day never moves the chart. */}
+            {shown && (
+              <div className="worth-day col-start-1 row-start-1 self-center text-footnote text-text-secondary" aria-live="polite">
+                {why && showBalances && Math.abs(why.change) >= 0.5 ? (
+                  <dl>
+                    <div className="font-semibold text-text-primary">
+                      <dt>Change {why.when}</dt>
+                      <dd><Money value={why.change} currency={baseCurrency} signed animate={false} /></dd>
+                    </div>
+                    {why.items.map((d, i) => (
+                      <div key={i}>
+                        <dt title={d.label}>
+                          <CompanyMark name={d.kind === "price" ? d.label.replace(/ shares$/, "") : d.label}
+                            kind={d.kind === "price" ? "stock" : "merchant"} size={16} />
+                          <span className="truncate">{d.label}</span>
+                        </dt>
+                        <dd><Money value={d.amount} currency={baseCurrency} signed animate={false} /></dd>
+                      </div>
+                    ))}
+                    {Math.abs(why.rest) >= 0.5 && (
+                      <div>
+                        <dt>{why.priced ? "Other" : why.items.length ? "Prices and other" : "Prices and snapshots"}</dt>
+                        <dd><Money value={why.rest} currency={baseCurrency} signed animate={false} /></dd>
+                      </div>
+                    )}
+                  </dl>
+                ) : <p>{!showBalances ? "Balances hidden" : prev ? "No significant change that day" : "Start of the range"}</p>}
+              </div>
             )}
           </div>
-        ) : null}
+        )}
         {missingNote ? <p className="mt-2 text-footnote text-caution">{missingNote}</p> : null}
       </div>
 
       {hasChart ? (
-        <div className="mt-auto px-3 pt-1 sm:px-5 sm:pt-3">
+        <div className="mt-auto px-3 pt-3 sm:px-5">
           <TrendChart
             key={range + bars}
             bars={bars}

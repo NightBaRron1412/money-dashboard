@@ -1,5 +1,7 @@
 "use client";
 
+import { CompanyMark } from "../components/company-mark";
+
 import { PagedList } from "../components/paged-list";
 import { TransactionEditDialog, EditField } from "../components/transaction-edit-dialog";
 import { useAddIntent } from "../hooks/use-add-intent";
@@ -569,13 +571,13 @@ export function AccountsContent() {
               >
                 <div className="money-account-heading flex items-start justify-between gap-2">
                   <div className="flex min-w-0 flex-1 items-center gap-3">
-                    <div className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-tile ${colorClasses.icon}`}>
+                    <CompanyMark name={acct.name} kind="account" size={40}><div className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-tile ${colorClasses.icon}`}>
                       {acct.type === "investing" ? (
                         <TrendingUp className="h-5 w-5" />
                       ) : (
                         <Wallet className="h-5 w-5" />
                       )}
-                    </div>
+                    </div></CompanyMark>
                     <div className="min-w-0">
                       <h3 className="flex items-center gap-2 text-headline text-text-primary">
                         <span className="min-w-0 break-words">{acct.name}</span>
@@ -876,7 +878,7 @@ export function AccountsContent() {
                             </span>
                           </td>
                           <td data-field="merchant" className="px-3 py-2.5 text-text-primary sm:px-4">
-                            <span className="block max-w-[200px] truncate" title={tx.merchant || tx.category || tx.notes || undefined}>{tx.merchant || tx.category || tx.notes || "—"}</span>
+                            <span className="block max-w-[200px] truncate" title={tx.merchant || tx.category || tx.notes || undefined}><CompanyMark name={tx.merchant} size={20} />{tx.merchant || tx.category || tx.notes || "—"}</span>
                           </td>
                           <td data-field="amount" className={`px-3 py-2.5 text-right font-medium sm:px-4 ${
                             isPositive ? "text-positive" : "text-negative"

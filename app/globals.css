@@ -1455,3 +1455,29 @@ textarea.money-input { resize: vertical; }
   .recurring-meta { grid-column: 1; grid-row: 2; }
   .recurring-actions { grid-column: 2; grid-row: 2; margin-right: -6px; }
 }
+
+.brand-mark {
+  display: inline-block;
+  flex: none;
+  border-radius: 28%;
+  vertical-align: middle;
+  background: #fff center / 78% no-repeat;
+  box-shadow: 0 0 0 1px rgb(128 128 128 / .13);
+}
+.brand-mark:only-child { margin: 0; }
+.money-ledger-list .truncate > .brand-mark { margin-inline-end: 7px; }
+.money-ledger-list [data-field=merchant] .truncate:has(.brand-mark) {
+  overflow-wrap: anywhere;
+}
+.worth-context { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(5.5rem, auto); }
+.worth-day { min-width: 0; line-height: 1.375rem; }
+.worth-day dl > div { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 8px; }
+.worth-day dt { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.worth-day dd { text-align: right; font-variant-numeric: tabular-nums; }
+@container (width < 360px) {
+  .worth-day { font-size: .75rem; }
+}
+@container (width < 365px) {
+  .worth-date-prefix { display: none; }
+  .worth-change { flex-direction: column; align-items: flex-start; }
+}

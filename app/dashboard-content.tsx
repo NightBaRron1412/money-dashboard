@@ -1,5 +1,7 @@
 "use client";
 
+import { CompanyMark } from "./components/company-mark";
+
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { DateField, FormFooter } from "./components/form-fields";
 import { format, parseISO } from "date-fns";
@@ -911,9 +913,9 @@ export function DashboardContent({
             <ul className="flex flex-1 flex-col divide-y divide-border-subtle">
               {expenses.slice(0, 4).map((item) => (
                 <li key={item.id} className="flex flex-1 items-center gap-3 py-2">
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-bg-elevated text-subhead font-semibold" aria-hidden>
+                  <CompanyMark name={item.merchant} size={36}><span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-bg-elevated text-subhead font-semibold" aria-hidden>
                     {Array.from(item.merchant || item.category)[0]?.toUpperCase()}
-                  </span>
+                  </span></CompanyMark>
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-subhead font-medium">{item.merchant || item.category}</p>
                     <p className="truncate text-footnote text-text-secondary">
@@ -1021,9 +1023,9 @@ export function DashboardContent({
                       key={acct.id}
                       href={`${appBase}/accounts`}
                       leading={
-                        <span className={cn("flex h-9 w-9 items-center justify-center rounded-[10px]", isInvesting ? "bg-positive/10 text-positive" : "bg-accent/10 text-accent")}>
+                        <CompanyMark name={acct.name} kind="account" size={36}><span className={cn("flex h-9 w-9 items-center justify-center rounded-[10px]", isInvesting ? "bg-positive/10 text-positive" : "bg-accent/10 text-accent")}>
                           {isInvesting ? <TrendingUp className="h-[18px] w-[18px]" /> : <Landmark className="h-[18px] w-[18px]" />}
-                        </span>
+                        </span></CompanyMark>
                       }
                       title={acct.name}
                       subtitle={sub}
@@ -1150,7 +1152,7 @@ export function DashboardContent({
                 value={pricesPending ? <Skeleton className="h-7 w-32" /> : portfolioPricesMissing ? "Unavailable" : <Money value={portfolioMarketValueBase} currency={baseCurrency} />}
               />
               <StatTile
-                label="Total gain or loss"
+                label="Unrealized gain or loss"
                 tone={pricesPending || portfolioPricesMissing ? undefined : portfolioGainBase >= 0 ? "positive" : "negative"}
                 value={pricesPending ? <Skeleton className="h-7 w-32" /> : portfolioPricesMissing ? "Unavailable" : <Money value={portfolioGainBase} currency={baseCurrency} signed />}
                 detail={!portfolioPricesMissing && showBalances && portfolioCostBase > 0 ? `${portfolioGainBase >= 0 ? "+" : ""}${((portfolioGainBase / portfolioCostBase) * 100).toFixed(1)}% on cost` : undefined}
@@ -1167,11 +1169,11 @@ export function DashboardContent({
                 {topHoldings.map((h) => (
                   <ListRow
                     key={h.sym}
-                    leading={<span className="flex h-9 min-w-9 items-center justify-center rounded-[10px] bg-bg-elevated px-1.5 text-caption font-bold text-text-secondary">{h.sym.slice(0, 4)}</span>}
+                    leading={<CompanyMark name={h.sym} kind="stock" size={36}><span className="flex h-9 min-w-9 items-center justify-center rounded-[10px] bg-bg-elevated px-1.5 text-caption font-bold text-text-secondary">{h.sym.slice(0, 4)}</span></CompanyMark>}
                     title={h.sym}
                     subtitle={h.quote?.name && h.quote.name !== h.sym ? h.quote.name : undefined}
                     trailing={!["CASH", "CASHCAD"].includes(h.sym) && !(h.quote?.price && h.quote.price > 0) ? "Awaiting price" : <Money value={h.value} currency={baseCurrency} animate={false} />}
-                    trailingSub={showBalances && h.quote ? (
+                    trailingSub={showBalances && h.quote && Number.isFinite(h.quote.changePercent) ? (
                       <span className={h.quote.changePercent >= 0 ? "text-positive" : "text-negative"}>
                         {h.quote.changePercent >= 0 ? "+" : ""}{h.quote.changePercent.toFixed(2)}%
                       </span>
@@ -1233,7 +1235,7 @@ export function DashboardContent({
             {recurringItems.map((item) => (
               <div key={item.id} className="ds-row recurring-row relative">
                 <span className="min-w-0 break-words text-body font-medium">
-                  {item.merchant || item.category || "Unknown"}
+                  <CompanyMark name={item.merchant} size={20} /> {item.merchant || item.category || "Unknown"}
                 </span>
                 <span className={cn("text-right text-body font-medium", item.type === "income" && "text-positive")}>
                   <Money value={item.amount} currency={item.currency} animate={false} />

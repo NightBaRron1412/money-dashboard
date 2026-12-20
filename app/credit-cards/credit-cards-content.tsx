@@ -1,5 +1,7 @@
 "use client";
 
+import { CompanyMark } from "../components/company-mark";
+
 import { PagedList } from "../components/paged-list";
 import { checkAliases, paymentCandidates } from "@/lib/money/account-resolution";
 import { TransactionEditDialog, EditField } from "../components/transaction-edit-dialog";
@@ -827,7 +829,8 @@ export function CreditCardsContent() {
                   }}
                 >
                   <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
+                    <CompanyMark name={card.name} kind="account" size={32} />
+                    <div className="min-w-0 flex-1">
                       <h3 className="truncate text-headline font-semibold">
                         {card.name}
                       </h3>
@@ -1056,7 +1059,7 @@ export function CreditCardsContent() {
                       <td className="px-4 py-3 text-text-secondary" data-field="merchant">
                         {(
                           <span className="block max-w-[180px]">
-                            <span className="block truncate" title={charge.merchant || undefined}>{charge.merchant || "—"}</span>
+                            <span className="block truncate" title={charge.merchant || undefined}><CompanyMark name={charge.merchant} size={20} />{charge.merchant || "—"}</span>
                             {charge.notes && <span className="block truncate text-[10px] text-text-secondary/70" title={charge.notes}>{charge.notes}</span>}
                             {linkedTransaction && (linkedTransaction.personal_share_percent ?? 100) < 100 && <span className="mt-1 block whitespace-normal text-xs text-accent-blue">Shared{linkedTransaction.shared_with ? ` with ${linkedTransaction.shared_with}` : ""} · {linkedTransaction.personal_share_percent}% yours</span>}
                             {(linkedTransaction?.refunded_amount ?? 0) > 0 && <span className="mt-1 block text-xs text-accent-blue">Refunded {formatMoney(linkedTransaction!.refunded_amount!, linkedTransaction!.currency)}</span>}
