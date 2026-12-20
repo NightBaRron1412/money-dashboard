@@ -35,6 +35,8 @@ import {
   chartColor,
 } from "./components/ds";
 import { SpendingReview, spendingHref } from "./components/overview/spending-review";
+import { ForecastPanel } from "./components/overview/forecast-panel";
+import { useHomeLayout } from "./components/overview/home-layout";
 import { NetWorthHero } from "./components/overview/net-worth-hero";
 import { cn } from "@/lib/utils";
 import {
@@ -86,6 +88,7 @@ export function DashboardContent({
   const { netWorthSnapshots, loading: historyPending } = useMoneyData({ demoMode, scope: "history" });
   const { fx, ready: fxReady, refresh: refreshFx, loading: refreshingFx } = useMoneyFx();
   const { showBalances } = useBalanceVisibility();
+  const home = useHomeLayout(demoMode);
   const [period, setPeriod] = useState<"current" | "previous">("current");
   const [chartsOpen, setChartsOpen] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -506,11 +509,11 @@ export function DashboardContent({
     [spendingAnomalies, dismissedAnomalies]
   );
 
-  // AI: Cash flow forecast (cashTotalBase computed below, so use 0 as placeholder while loading)
+  // Project checking balances separately from investments.
   const cashForecastInput = useMemo(() => {
     if (!settings || transactions.length === 0) return null;
     const cashTotal = accounts
-      .filter((a) => a.type === "checking")
+      .filter((a) => a.type === "checking" && !a.archived)
       .reduce((sum, a) => sum + convertCurrency(balances[a.id] || 0, a.currency, baseCurrency, fx), 0);
     return { transactions: monthlyTransactions, subscriptions, settings, cashTotal };
   }, [transactions.length, monthlyTransactions, subscriptions, settings, accounts, balances, baseCurrency, fx]);
@@ -760,7 +763,7 @@ export function DashboardContent({
       <PageHeader
         title="Overview"
         description={todayLabel}
-        action={demoMode ? <TakeTourButton /> : undefined}
+        action={<div className="overview-tools">{demoMode && <TakeTourButton />}{home.editor}</div>}
       />
 
       {fxMissing && (
@@ -911,392 +914,391 @@ export function DashboardContent({
         </Notice>
       )}
 
-      {expenses.length > 0 && (
-        <div key={period} className="overview-activity mt-4 grid gap-3 sm:gap-4 lg:grid-cols-[minmax(0,1.38fr)_minmax(345px,1fr)]">
-          <Surface className="flex flex-col">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="font-display text-headline">Latest expenses</h2>
-              <Link className="py-2 text-footnote font-semibold text-accent" href={spendingHref(appBase, selectedMonth)}>View all →</Link>
+      {home.render({
+        activity: () => (
+          expenses.length > 0 && (
+            <div key={period} className="overview-activity mt-4 grid gap-3 sm:gap-4 lg:grid-cols-[minmax(0,1.38fr)_minmax(345px,1fr)]">
+              <Surface className="flex flex-col">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h2 className="font-display text-headline">Latest expenses</h2>
+                  <Link className="py-2 text-footnote font-semibold text-accent" href={spendingHref(appBase, selectedMonth)}>View all →</Link>
+                </div>
+                <ul className="flex flex-1 flex-col divide-y divide-border-subtle">
+                  {expenses.slice(0, 4).map((item) => (
+                    <li key={item.id} className="flex flex-1 items-center gap-3 py-2">
+                      <CompanyMark name={item.merchant} size={36}><span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-bg-elevated text-subhead font-semibold" aria-hidden>
+                        {Array.from(item.merchant || item.category)[0]?.toUpperCase()}
+                      </span></CompanyMark>
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-subhead font-medium">{item.merchant || item.category}</p>
+                        <p className="truncate text-footnote text-text-secondary">
+                          {new Date(item.date + "T00:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" })}
+                          {item.merchant ? ` · ${item.category}` : ""}
+                        </p>
+                      </div>
+                      <Money value={item.amount} currency={baseCurrency} animate={false} className="text-subhead font-semibold" />
+                    </li>
+                  ))}
+                </ul>
+                <Link href={`${appBase}/expenses?add=expense` as never} className="quick-expense">
+                  <Plus size={16} aria-hidden /> Add expense
+                </Link>
+              </Surface>
+              <Surface className="flex flex-col">
+                <h2 className="mb-3 py-1 font-display text-headline">Top categories in {monthName}</h2>
+                <ul className="grid flex-1 grid-cols-2 gap-2">
+                  {topCategories.map(([category, amount]) => (
+                    <li key={category} className="min-w-0">
+                      <Link href={spendingHref(appBase, selectedMonth, category)} className="category-tile h-full" style={{ "--category-color": getCategoryColorHex(category) } as React.CSSProperties}>
+                      <p className="flex items-center justify-between gap-1 text-footnote text-text-secondary">{category}<ChevronRight size={14} className="shrink-0" aria-hidden /></p>
+                      <Money value={amount} currency={baseCurrency} animate={false} className="font-display font-semibold tracking-tight" />
+                      {showBalances && spending > 0 && (
+                        <div className="mt-2 flex items-center gap-2 text-caption tabular-nums text-text-secondary">
+                          <span className="flow-track h-1.5 flex-1 overflow-hidden rounded-full bg-black/10">
+                            <span className="block h-full rounded-full bg-[var(--category-color)]" style={{ width: `${100 * amount / spending}%` }} />
+                          </span>
+                          {Math.round(100 * amount / spending)}%
+                        </div>
+                      )}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </Surface>
             </div>
-            <ul className="flex flex-1 flex-col divide-y divide-border-subtle">
-              {expenses.slice(0, 4).map((item) => (
-                <li key={item.id} className="flex flex-1 items-center gap-3 py-2">
-                  <CompanyMark name={item.merchant} size={36}><span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-bg-elevated text-subhead font-semibold" aria-hidden>
-                    {Array.from(item.merchant || item.category)[0]?.toUpperCase()}
-                  </span></CompanyMark>
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-subhead font-medium">{item.merchant || item.category}</p>
-                    <p className="truncate text-footnote text-text-secondary">
-                      {new Date(item.date + "T00:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" })}
-                      {item.merchant ? ` · ${item.category}` : ""}
-                    </p>
+          )
+        ),
+        insights: () => (
+          showBalances && (aiInsights || aiInsightsLoading || insightsFailed) && (
+            <Surface data-tour="ai-insights" className="mt-4">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <span className="flex h-9 w-9 items-center justify-center rounded-[10px] bg-accent/10 text-accent"><Sparkles className="h-[18px] w-[18px]" /></span>
+                  <div>
+                    <h2 className="font-display text-headline text-text-primary">Insights</h2>
+                    {insightsTime && (
+                      <p className="text-caption text-text-secondary">
+                        Updated <time dateTime={new Date(insightsTime).toISOString()}>
+                          {new Date(insightsTime).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}
+                        </time>
+                      </p>
+                    )}
                   </div>
-                  <Money value={item.amount} currency={baseCurrency} animate={false} className="text-subhead font-semibold" />
-                </li>
+                </div>
+                <Button variant="secondary" size="sm" onClick={fetchAiInsights} disabled={aiInsightsLoading}>
+                  {aiInsightsLoading ? "Analyzing…" : insightsFailed ? "Retry" : "Refresh"}
+                </Button>
+              </div>
+              {insightsFailed && (
+                <p role="status" className="mt-3 text-footnote text-text-secondary">
+                  {aiInsights ? "Couldn’t refresh. Showing your previous insights." : "Couldn’t load insights. Please try again."}
+                </p>
+              )}
+              {aiInsights ? (
+                <p className="mt-3 max-w-[78ch] whitespace-pre-line [overflow-wrap:anywhere] text-body leading-relaxed text-text-secondary">
+                  {aiInsights.split(/(\$?\d[\d,]*\.?\d*%?|\bCA\$[\d,]+\.?\d*|\b\d+%)/g).map((part, i) =>
+                    /^\$?\d[\d,]*\.?\d*%?$|^CA\$[\d,]+\.?\d*$|^\d+%$/.test(part)
+                      ? <span key={i} className="font-semibold text-text-primary">{part}</span>
+                      : part
+                  )}
+                </p>
+              ) : aiInsightsLoading && (
+                <div className="mt-4 space-y-2.5" aria-label="Loading insights">
+                  <Skeleton className="h-3.5 w-[90%] rounded-full" />
+                  <Skeleton className="h-3.5 w-[75%] rounded-full" />
+                  <Skeleton className="h-3.5 w-[60%] rounded-full" />
+                </div>
+              )}
+            </Surface>
+          )
+        ),
+        accounts: () => (
+          <section className="mt-10">
+            <SectionHeader
+              title="Accounts"
+              action={<Link href={`${appBase}/accounts` as any} className="text-subhead font-medium text-accent hover:underline">Manage</Link>}
+            />
+            <div className="grid items-start gap-4 lg:grid-cols-2">
+              {accountGroups.map((group) => (
+                <div key={group.label} className="min-w-0">
+                  <p className="mb-2 px-1 text-footnote font-semibold text-text-tertiary">{group.label}</p>
+                  <List>
+                    {group.items.map((acct) => {
+                      const balance = balances[acct.id] ?? 0;
+                      const isInvesting = acct.type === "investing";
+                      const investmentCash = isInvesting ? Object.entries(getInvestmentCash(acct, balance, holdings)) : [];
+                      const investingText = investmentCash.map(([code, amount]) => formatMoney(amount, code as CurrencyCode)).join(" + ");
+                      const contributions = isInvesting ? acct.balance_details?.contributions : undefined;
+                      const sub = isInvesting
+                        ? showBalances && contributions
+                          ? `Uninvested cash · Contributions ${formatMoney(contributions.amount, contributions.currency)} as of ${contributions.date}`
+                          : "Uninvested cash"
+                        : showBalances && acct.currency !== baseCurrency
+                          ? `≈ ${formatMoney(convertCurrency(balance, acct.currency, baseCurrency, fx), baseCurrency)}`
+                          : "Bank account";
+                      return (
+                        <ListRow
+                          key={acct.id}
+                          href={`${appBase}/accounts`}
+                          leading={
+                            <CompanyMark name={acct.name} kind="account" size={36}><span className={cn("flex h-9 w-9 items-center justify-center rounded-[10px]", isInvesting ? "bg-positive/10 text-positive" : "bg-accent/10 text-accent")}>
+                              {isInvesting ? <TrendingUp className="h-[18px] w-[18px]" /> : <Landmark className="h-[18px] w-[18px]" />}
+                            </span></CompanyMark>
+                          }
+                          title={acct.name}
+                          subtitle={sub}
+                          trailing={
+                            isInvesting
+                              ? showBalances ? investingText || "Not tracked" : HIDDEN_BALANCE
+                              : <Money value={balance} currency={acct.currency} animate={false} />
+                          }
+                        />
+                      );
+                    })}
+                  </List>
+                </div>
               ))}
-            </ul>
-            <Link href={`${appBase}/expenses?add=expense` as never} className="quick-expense">
-              <Plus size={16} aria-hidden /> Add expense
-            </Link>
-          </Surface>
-          <Surface className="flex flex-col">
-            <h2 className="mb-3 py-1 font-display text-headline">Top categories in {monthName}</h2>
-            <ul className="grid flex-1 grid-cols-2 gap-2">
-              {topCategories.map(([category, amount]) => (
-                <li key={category} className="min-w-0">
-                  <Link href={spendingHref(appBase, selectedMonth, category)} className="category-tile h-full" style={{ "--category-color": getCategoryColorHex(category) } as React.CSSProperties}>
-                  <p className="flex items-center justify-between gap-1 text-footnote text-text-secondary">{category}<ChevronRight size={14} className="shrink-0" aria-hidden /></p>
-                  <Money value={amount} currency={baseCurrency} animate={false} className="font-display font-semibold tracking-tight" />
-                  {showBalances && spending > 0 && (
-                    <div className="mt-2 flex items-center gap-2 text-caption tabular-nums text-text-secondary">
-                      <span className="flow-track h-1.5 flex-1 overflow-hidden rounded-full bg-black/10">
-                        <span className="block h-full rounded-full bg-[var(--category-color)]" style={{ width: `${100 * amount / spending}%` }} />
-                      </span>
-                      {Math.round(100 * amount / spending)}%
+            </div>
+          </section>
+        ),
+        budget: () => (
+          (() => {
+            if (budgetAmount <= 0) return null;
+            const budgetPct = budgetExRent > 0 ? (monthExpensesExRent / budgetExRent) * 100 : 0;
+            const isNearBudget = budgetPct >= 80 && !isOverBudget;
+            const catMap: Record<string, number> = {};
+            for (const tx of monthTxs.filter((t) => t.type === "expense" && t.category?.toLowerCase() !== "rent")) {
+              const cat = tx.category || "Other";
+              catMap[cat] = (catMap[cat] || 0) + convertCurrency(monthlyAmount(tx), tx.currency, baseCurrency, fx);
+            }
+            const catBreakdown = Object.entries(catMap)
+              .sort(([, a], [, b]) => b - a)
+              .map(([name, amount]) => ({ name, amount }));
+            const barTone = isOverBudget ? "bg-negative" : isNearBudget ? "bg-caution" : "bg-positive";
+            return (
+              <section className="mt-10">
+                <SectionHeader title="Monthly budget" description="Excluding rent" />
+                <Surface>
+                  <div className="flex flex-wrap items-baseline justify-between gap-2">
+                    <p className="font-display text-title-2 text-text-primary">
+                      <Money value={monthExpensesExRent} currency={baseCurrency} />
+                      <span className="text-subhead font-normal text-text-tertiary"> of {m(budgetExRent)}</span>
+                    </p>
+                    {isOverBudget ? (
+                      <Badge tone="negative">Over by {m(monthExpensesExRent - budgetExRent)}</Badge>
+                    ) : isNearBudget ? (
+                      <Badge tone="caution">{m(budgetExRent - monthExpensesExRent)} left</Badge>
+                    ) : (
+                      <Badge tone="positive">{m(Math.max(0, budgetExRent - monthExpensesExRent))} left</Badge>
+                    )}
+                  </div>
+                  <div className="mt-4 h-2.5 overflow-hidden rounded-full bg-bg-elevated" role="progressbar" aria-label="Budget used" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(Math.min(budgetPct, 100))}>
+                    <div className={cn("h-full rounded-full transition-[width] duration-700 ease-out", barTone)} style={{ width: `${Math.min(budgetPct, 100)}%` }} />
+                  </div>
+                  {catBreakdown.length > 0 && (
+                    <div className="mt-4 flex flex-wrap gap-2">
+                      {catBreakdown.map(({ name, amount }, i) => (
+                        <span key={name} className="inline-flex items-center gap-1.5 rounded-full bg-bg-elevated px-2.5 py-1 text-footnote">
+                          <span className="h-2 w-2 rounded-full" style={{ background: chartColor(i) }} />
+                          <span className="text-text-secondary">{name}</span>
+                          <span className="font-semibold tabular-nums text-text-primary">{m(amount)}</span>
+                        </span>
+                      ))}
                     </div>
                   )}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </Surface>
-        </div>
-      )}
-
-      {/* AI Insights card */}
-      {showBalances && (aiInsights || aiInsightsLoading || insightsFailed) && (
-        <Surface data-tour="ai-insights" className="mt-4">
-          <div className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <span className="flex h-9 w-9 items-center justify-center rounded-[10px] bg-accent/10 text-accent"><Sparkles className="h-[18px] w-[18px]" /></span>
-              <div>
-                <h2 className="font-display text-headline text-text-primary">Insights</h2>
-                {insightsTime && (
-                  <p className="text-caption text-text-secondary">
-                    Updated <time dateTime={new Date(insightsTime).toISOString()}>
-                      {new Date(insightsTime).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}
-                    </time>
-                  </p>
-                )}
-              </div>
-            </div>
-            <Button variant="secondary" size="sm" onClick={fetchAiInsights} disabled={aiInsightsLoading}>
-              {aiInsightsLoading ? "Analyzing…" : insightsFailed ? "Retry" : "Refresh"}
-            </Button>
-          </div>
-          {insightsFailed && (
-            <p role="status" className="mt-3 text-footnote text-text-secondary">
-              {aiInsights ? "Couldn’t refresh. Showing your previous insights." : "Couldn’t load insights. Please try again."}
-            </p>
-          )}
-          {aiInsights ? (
-            <p className="mt-3 max-w-[78ch] whitespace-pre-line [overflow-wrap:anywhere] text-body leading-relaxed text-text-secondary">
-              {aiInsights.split(/(\$?\d[\d,]*\.?\d*%?|\bCA\$[\d,]+\.?\d*|\b\d+%)/g).map((part, i) =>
-                /^\$?\d[\d,]*\.?\d*%?$|^CA\$[\d,]+\.?\d*$|^\d+%$/.test(part)
-                  ? <span key={i} className="font-semibold text-text-primary">{part}</span>
-                  : part
-              )}
-            </p>
-          ) : aiInsightsLoading && (
-            <div className="mt-4 space-y-2.5" aria-label="Loading insights">
-              <Skeleton className="h-3.5 w-[90%] rounded-full" />
-              <Skeleton className="h-3.5 w-[75%] rounded-full" />
-              <Skeleton className="h-3.5 w-[60%] rounded-full" />
-            </div>
-          )}
-        </Surface>
-      )}
-
-      {/* Quick account balances */}
-      <section className="mt-10">
-        <SectionHeader
-          title="Accounts"
-          action={<Link href={`${appBase}/accounts` as any} className="text-subhead font-medium text-accent hover:underline">Manage</Link>}
-        />
-        <div className="grid items-start gap-4 lg:grid-cols-2">
-          {accountGroups.map((group) => (
-            <div key={group.label} className="min-w-0">
-              <p className="mb-2 px-1 text-footnote font-semibold text-text-tertiary">{group.label}</p>
-              <List>
-                {group.items.map((acct) => {
-                  const balance = balances[acct.id] ?? 0;
-                  const isInvesting = acct.type === "investing";
-                  const investmentCash = isInvesting ? Object.entries(getInvestmentCash(acct, balance, holdings)) : [];
-                  const investingText = investmentCash.map(([code, amount]) => formatMoney(amount, code as CurrencyCode)).join(" + ");
-                  const contributions = isInvesting ? acct.balance_details?.contributions : undefined;
-                  const sub = isInvesting
-                    ? showBalances && contributions
-                      ? `Uninvested cash · Contributions ${formatMoney(contributions.amount, contributions.currency)} as of ${contributions.date}`
-                      : "Uninvested cash"
-                    : showBalances && acct.currency !== baseCurrency
-                      ? `≈ ${formatMoney(convertCurrency(balance, acct.currency, baseCurrency, fx), baseCurrency)}`
-                      : "Bank account";
-                  return (
-                    <ListRow
-                      key={acct.id}
-                      href={`${appBase}/accounts`}
-                      leading={
-                        <CompanyMark name={acct.name} kind="account" size={36}><span className={cn("flex h-9 w-9 items-center justify-center rounded-[10px]", isInvesting ? "bg-positive/10 text-positive" : "bg-accent/10 text-accent")}>
-                          {isInvesting ? <TrendingUp className="h-[18px] w-[18px]" /> : <Landmark className="h-[18px] w-[18px]" />}
-                        </span></CompanyMark>
-                      }
-                      title={acct.name}
-                      subtitle={sub}
-                      trailing={
-                        isInvesting
-                          ? showBalances ? investingText || "Not tracked" : HIDDEN_BALANCE
-                          : <Money value={balance} currency={acct.currency} animate={false} />
-                      }
-                    />
-                  );
-                })}
-              </List>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      {/* Budget vs Actual (excluding rent) */}
-      {(() => {
-        if (budgetAmount <= 0) return null;
-        const budgetPct = budgetExRent > 0 ? (monthExpensesExRent / budgetExRent) * 100 : 0;
-        const isNearBudget = budgetPct >= 80 && !isOverBudget;
-        const catMap: Record<string, number> = {};
-        for (const tx of monthTxs.filter((t) => t.type === "expense" && t.category?.toLowerCase() !== "rent")) {
-          const cat = tx.category || "Other";
-          catMap[cat] = (catMap[cat] || 0) + convertCurrency(monthlyAmount(tx), tx.currency, baseCurrency, fx);
-        }
-        const catBreakdown = Object.entries(catMap)
-          .sort(([, a], [, b]) => b - a)
-          .map(([name, amount]) => ({ name, amount }));
-        const barTone = isOverBudget ? "bg-negative" : isNearBudget ? "bg-caution" : "bg-positive";
-        return (
-          <section className="mt-10">
-            <SectionHeader title="Monthly budget" description="Excluding rent" />
-            <Surface>
-              <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <p className="font-display text-title-2 text-text-primary">
-                  <Money value={monthExpensesExRent} currency={baseCurrency} />
-                  <span className="text-subhead font-normal text-text-tertiary"> of {m(budgetExRent)}</span>
-                </p>
-                {isOverBudget ? (
-                  <Badge tone="negative">Over by {m(monthExpensesExRent - budgetExRent)}</Badge>
-                ) : isNearBudget ? (
-                  <Badge tone="caution">{m(budgetExRent - monthExpensesExRent)} left</Badge>
-                ) : (
-                  <Badge tone="positive">{m(Math.max(0, budgetExRent - monthExpensesExRent))} left</Badge>
-                )}
-              </div>
-              <div className="mt-4 h-2.5 overflow-hidden rounded-full bg-bg-elevated" role="progressbar" aria-label="Budget used" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(Math.min(budgetPct, 100))}>
-                <div className={cn("h-full rounded-full transition-[width] duration-700 ease-out", barTone)} style={{ width: `${Math.min(budgetPct, 100)}%` }} />
-              </div>
-              {catBreakdown.length > 0 && (
-                <div className="mt-4 flex flex-wrap gap-2">
-                  {catBreakdown.map(({ name, amount }, i) => (
-                    <span key={name} className="inline-flex items-center gap-1.5 rounded-full bg-bg-elevated px-2.5 py-1 text-footnote">
-                      <span className="h-2 w-2 rounded-full" style={{ background: chartColor(i) }} />
-                      <span className="text-text-secondary">{name}</span>
-                      <span className="font-semibold tabular-nums text-text-primary">{m(amount)}</span>
-                    </span>
-                  ))}
+                  <div className="mt-4 flex items-center gap-2 border-t border-border-subtle pt-3 text-footnote">
+                    <span className="text-text-secondary">Rent</span>
+                    <span className="font-semibold tabular-nums text-text-primary">{m(rentAmount)}</span>
+                    {rentPaidThisMonth ? (
+                      <Badge tone="positive" className="ml-auto">Paid</Badge>
+                    ) : (
+                      <span className="ml-auto text-text-tertiary">Due {nextRentDate.toLocaleDateString("en-US", { month: "short", day: "numeric" })}</span>
+                    )}
+                  </div>
+                </Surface>
+              </section>
+            );
+          })()
+        ),
+        goals: () => (
+          goals.length > 0 && (
+            <PhoneCollapse title="Goals" summary={`${goals.length} active`}>
+              <section className="mt-10">
+                <SectionHeader
+                  title="Goals"
+                  action={<Link href={`${appBase}/goals` as any} className="text-subhead font-medium text-accent hover:underline">See all</Link>}
+                />
+                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                  {goals.map((goal) => {
+                    const currentAmt = getGoalCurrentInBase(goal.id);
+                    const target = goal.target_amount;
+                    const pct = target ? Math.min(100, (currentAmt / target) * 100) : 0;
+                    const done = !!target && currentAmt >= target;
+                    return (
+                      <Surface key={goal.id} padding="sm" className="sm:p-5">
+                        <div className="flex items-start justify-between gap-3">
+                          <p className="text-body font-semibold text-text-primary">{goal.name}</p>
+                          {target ? <span className={cn("text-footnote font-semibold tabular-nums", done ? "text-positive" : "text-text-secondary")}>{showBalances ? `${pct.toFixed(0)}%` : ""}</span> : null}
+                        </div>
+                        <p className="mt-1 text-footnote tabular-nums text-text-tertiary">
+                          {m(currentAmt)}{target ? ` of ${m(target)}` : " saved, no cap"}
+                        </p>
+                        {target ? (
+                          <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-bg-elevated">
+                            <div className={cn("h-full rounded-full transition-[width] duration-700 ease-out", done ? "bg-positive" : "bg-accent")} style={{ width: `${pct}%` }} />
+                          </div>
+                        ) : null}
+                      </Surface>
+                    );
+                  })}
                 </div>
-              )}
-              <div className="mt-4 flex items-center gap-2 border-t border-border-subtle pt-3 text-footnote">
-                <span className="text-text-secondary">Rent</span>
-                <span className="font-semibold tabular-nums text-text-primary">{m(rentAmount)}</span>
-                {rentPaidThisMonth ? (
-                  <Badge tone="positive" className="ml-auto">Paid</Badge>
-                ) : (
-                  <span className="ml-auto text-text-tertiary">Due {nextRentDate.toLocaleDateString("en-US", { month: "short", day: "numeric" })}</span>
-                )}
-              </div>
-            </Surface>
-          </section>
-        );
-      })()}
-
-      {/* Goal progress */}
-      {goals.length > 0 && (
-        <PhoneCollapse title="Goals" summary={`${goals.length} active`}>
-          <section className="mt-10">
-            <SectionHeader
-              title="Goals"
-              action={<Link href={`${appBase}/goals` as any} className="text-subhead font-medium text-accent hover:underline">See all</Link>}
-            />
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {goals.map((goal) => {
-                const currentAmt = getGoalCurrentInBase(goal.id);
-                const target = goal.target_amount;
-                const pct = target ? Math.min(100, (currentAmt / target) * 100) : 0;
-                const done = !!target && currentAmt >= target;
-                return (
-                  <Surface key={goal.id} padding="sm" className="sm:p-5">
-                    <div className="flex items-start justify-between gap-3">
-                      <p className="text-body font-semibold text-text-primary">{goal.name}</p>
-                      {target ? <span className={cn("text-footnote font-semibold tabular-nums", done ? "text-positive" : "text-text-secondary")}>{showBalances ? `${pct.toFixed(0)}%` : ""}</span> : null}
-                    </div>
-                    <p className="mt-1 text-footnote tabular-nums text-text-tertiary">
-                      {m(currentAmt)}{target ? ` of ${m(target)}` : " saved, no cap"}
-                    </p>
-                    {target ? (
-                      <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-bg-elevated">
-                        <div className={cn("h-full rounded-full transition-[width] duration-700 ease-out", done ? "bg-positive" : "bg-accent")} style={{ width: `${pct}%` }} />
-                      </div>
-                    ) : null}
-                  </Surface>
-                );
-              })}
-            </div>
-          </section>
-        </PhoneCollapse>
-      )}
-
-      {/* Portfolio summary */}
-      {holdings.length > 0 && (
-        <PhoneCollapse title="Portfolio" summary={pricesPending ? <Skeleton className="h-4 w-24" /> : portfolioPricesMissing ? "Awaiting prices" : m(portfolioMarketValueBase)}>
-          <section className="mt-10">
-            <SectionHeader
-              title="Portfolio"
-              action={<Link href={`${appBase}/stocks` as any} className="text-subhead font-medium text-accent hover:underline">See all</Link>}
-            />
-            <div className="grid gap-4 lg:grid-cols-3">
-              <StatTile
-                label="Value"
-                value={pricesPending ? <Skeleton className="h-7 w-32" /> : portfolioPricesMissing ? "Unavailable" : <Money value={portfolioMarketValueBase} currency={baseCurrency} />}
-              />
-              <StatTile
-                label="Unrealized gain or loss"
-                tone={pricesPending || portfolioPricesMissing ? undefined : portfolioGainBase >= 0 ? "positive" : "negative"}
-                value={pricesPending ? <Skeleton className="h-7 w-32" /> : portfolioPricesMissing ? "Unavailable" : <Money value={portfolioGainBase} currency={baseCurrency} signed />}
-                detail={!portfolioPricesMissing && showBalances && portfolioCostBase > 0 ? `${portfolioGainBase >= 0 ? "+" : ""}${((portfolioGainBase / portfolioCostBase) * 100).toFixed(1)}% on cost` : undefined}
-              />
-              <StatTile
-                label="Today"
-                tone={pricesPending || portfolioPricesMissing ? undefined : portfolioDayChangeBase >= 0 ? "positive" : "negative"}
-                value={pricesPending ? <Skeleton className="h-7 w-32" /> : portfolioPricesMissing ? "Unavailable" : <Money value={portfolioDayChangeBase} currency={baseCurrency} signed />}
-              />
-            </div>
-            {/* The full list lives on Investments; phones keep just the totals here. */}
-            {topHoldings.length > 0 && (
-              <List className="mt-4 hidden sm:block">
-                {topHoldings.map((h) => (
-                  <ListRow
-                    key={h.sym}
-                    leading={<CompanyMark name={h.sym} kind="stock" size={36}><span className="flex h-9 min-w-9 items-center justify-center rounded-[10px] bg-bg-elevated px-1.5 text-caption font-bold text-text-secondary">{h.sym.slice(0, 4)}</span></CompanyMark>}
-                    title={h.sym}
-                    subtitle={h.quote?.name && h.quote.name !== h.sym ? h.quote.name : undefined}
-                    trailing={!["CASH", "CASHCAD"].includes(h.sym) && !(h.quote?.price && h.quote.price > 0) ? "Awaiting price" : <Money value={h.value} currency={baseCurrency} animate={false} />}
-                    trailingSub={showBalances && h.quote && Number.isFinite(h.quote.changePercent) ? (
-                      <span className={h.quote.changePercent >= 0 ? "text-positive" : "text-negative"}>
-                        {h.quote.changePercent >= 0 ? "+" : ""}{h.quote.changePercent.toFixed(2)}%
-                      </span>
-                    ) : undefined}
+              </section>
+            </PhoneCollapse>
+          )
+        ),
+        portfolio: () => (
+          holdings.length > 0 && (
+            <PhoneCollapse title="Portfolio" summary={pricesPending ? <Skeleton className="h-4 w-24" /> : portfolioPricesMissing ? "Awaiting prices" : m(portfolioMarketValueBase)}>
+              <section className="mt-10">
+                <SectionHeader
+                  title="Portfolio"
+                  action={<Link href={`${appBase}/stocks` as any} className="text-subhead font-medium text-accent hover:underline">See all</Link>}
+                />
+                <div className="grid gap-4 lg:grid-cols-3">
+                  <StatTile
+                    label="Value"
+                    value={pricesPending ? <Skeleton className="h-7 w-32" /> : portfolioPricesMissing ? "Unavailable" : <Money value={portfolioMarketValueBase} currency={baseCurrency} />}
                   />
+                  <StatTile
+                    label="Unrealized gain or loss"
+                    tone={pricesPending || portfolioPricesMissing ? undefined : portfolioGainBase >= 0 ? "positive" : "negative"}
+                    value={pricesPending ? <Skeleton className="h-7 w-32" /> : portfolioPricesMissing ? "Unavailable" : <Money value={portfolioGainBase} currency={baseCurrency} signed />}
+                    detail={!portfolioPricesMissing && showBalances && portfolioCostBase > 0 ? `${portfolioGainBase >= 0 ? "+" : ""}${((portfolioGainBase / portfolioCostBase) * 100).toFixed(1)}% on cost` : undefined}
+                  />
+                  <StatTile
+                    label="Today"
+                    tone={pricesPending || portfolioPricesMissing ? undefined : portfolioDayChangeBase >= 0 ? "positive" : "negative"}
+                    value={pricesPending ? <Skeleton className="h-7 w-32" /> : portfolioPricesMissing ? "Unavailable" : <Money value={portfolioDayChangeBase} currency={baseCurrency} signed />}
+                  />
+                </div>
+                {/* The full list lives on Investments; phones keep just the totals here. */}
+                {topHoldings.length > 0 && (
+                  <List className="mt-4 hidden sm:block">
+                    {topHoldings.map((h) => (
+                      <ListRow
+                        key={h.sym}
+                        leading={<CompanyMark name={h.sym} kind="stock" size={36}><span className="flex h-9 min-w-9 items-center justify-center rounded-[10px] bg-bg-elevated px-1.5 text-caption font-bold text-text-secondary">{h.sym.slice(0, 4)}</span></CompanyMark>}
+                        title={h.sym}
+                        subtitle={h.quote?.name && h.quote.name !== h.sym ? h.quote.name : undefined}
+                        trailing={!["CASH", "CASHCAD"].includes(h.sym) && !(h.quote?.price && h.quote.price > 0) ? "Awaiting price" : <Money value={h.value} currency={baseCurrency} animate={false} />}
+                        trailingSub={showBalances && h.quote && Number.isFinite(h.quote.changePercent) ? (
+                          <span className={h.quote.changePercent >= 0 ? "text-positive" : "text-negative"}>
+                            {h.quote.changePercent >= 0 ? "+" : ""}{h.quote.changePercent.toFixed(2)}%
+                          </span>
+                        ) : undefined}
+                      />
+                    ))}
+                  </List>
+                )}
+              </section>
+            </PhoneCollapse>
+          )
+        ),
+        forecast: () => (
+          cashForecast && (
+            <PhoneCollapse title="90-day forecast" summary={showBalances && !fxMissing ? `${cashForecast.monthlyNet > 0 ? "+" : ""}${m(cashForecast.monthlyNet)}/mo` : undefined}>
+              <ForecastPanel forecast={cashForecast} currency={baseCurrency} fxMissing={fxMissing} />
+            </PhoneCollapse>
+          )
+        ),
+        recurring: () => (
+          recurringItems.length > 0 && (
+            <details className="money-disclosure recurring-list">
+              <summary>
+                <span>Recurring transactions</span>
+                <span className="text-footnote font-normal text-text-secondary">
+                  {recurringItems.filter(i => i.loggedThisPeriod).length} of {recurringItems.length} logged this period
+                </span>
+              </summary>
+              <List inset className="shadow-none ring-1 ring-border-subtle">
+                {recurringItems.map((item) => (
+                  <div key={item.id} className="ds-row recurring-row relative">
+                    <span className="min-w-0 break-words text-body font-medium">
+                      <CompanyMark name={item.merchant} size={20} /> {item.merchant || item.category || "Unknown"}
+                    </span>
+                    <span className={cn("text-right text-body font-medium", item.type === "income" && "text-positive")}>
+                      <Money value={item.amount} currency={item.currency} animate={false} />
+                    </span>
+                    <div className="recurring-meta flex flex-wrap items-center gap-x-2 gap-y-1 text-footnote text-text-secondary">
+                      <span>{item.type === "income" ? "Income" : "Expense"}{item.recurrence && ` · ${item.recurrence}`}</span>
+                      {item.loggedThisPeriod && <Badge tone="positive">Logged</Badge>}
+                    </div>
+                    <div className="recurring-actions flex items-center justify-end gap-1">
+                        <IconButton
+                          size="sm"
+                          label={`Log ${item.merchant || item.category || "this"}`}
+                          title="Choose date and log"
+                          disabled={saving}
+                          onClick={() => {
+                            setLogError("");
+                            setLoggedOn(todayEST());
+                            setPendingItem(item);
+                          }}
+                        >
+                          <Copy />
+                        </IconButton>
+                        <IconButton
+                          size="sm"
+                          label={`Stop treating ${item.merchant || item.category || "this"} as recurring`}
+                          title="Remove recurring flag"
+                          disabled={saving}
+                          onClick={async () => {
+                            setSaving(true);
+                            try {
+                              await updateTransaction(item.id, { is_recurring: false, recurrence: null });
+                              await refresh();
+                              toast.success("Removed from recurring");
+                            } catch {
+                              toast.error("Couldn’t update it");
+                            } finally {
+                              setSaving(false);
+                            }
+                          }}
+                        >
+                          <X />
+                        </IconButton>
+                    </div>
+                  </div>
                 ))}
               </List>
-            )}
-          </section>
-        </PhoneCollapse>
-      )}
-
-      {/* Cash flow forecast */}
-      {cashForecast && (
-        <PhoneCollapse title="90-day forecast" summary={`${cashForecast.monthlyNet >= 0 ? "+" : ""}${m(cashForecast.monthlyNet)}/mo`}>
-          <section className="mt-10">
-            <SectionHeader
-              title="Next 90 days"
-              description="Based on your average monthly income and spending"
-              action={<Badge tone={cashForecast.monthlyNet >= 0 ? "positive" : "negative"} dot>{cashForecast.monthlyNet >= 0 ? "Growing" : "Shrinking"}</Badge>}
-            />
-            <div className="grid gap-4 lg:grid-cols-3">
-              <StatTile label="Average monthly income" value={<Money value={cashForecast.monthlyIncome} currency={baseCurrency} />} />
-              <StatTile label="Average monthly spending" value={<Money value={cashForecast.monthlyExpenses} currency={baseCurrency} />} />
-              <StatTile
-                label="Monthly net"
-                tone={cashForecast.monthlyNet >= 0 ? "positive" : "negative"}
-                value={<Money value={cashForecast.monthlyNet} currency={baseCurrency} signed />}
-              />
+            </details>
+          )
+        ),
+        charts: () => (
+          <details className="money-disclosure" data-tour="charts" onToggle={event => setChartsOpen(event.currentTarget.open)}>
+            <summary>
+              Charts and trends
+              <span className="ml-auto text-footnote font-normal text-text-secondary">Your money over time</span>
+            </summary>
+            <div className="mb-4 flex justify-end">
+              <Link href={`${appBase}/reports` as any} className="text-subhead font-medium text-accent hover:underline">Open reports</Link>
             </div>
-            {cashForecast.points.some((p) => p.label) && (
-              <List className="mt-4">
-                {cashForecast.points
-                  .filter((p) => p.label)
-                  .map((p) => (
-                    <ListRow
-                      key={p.label}
-                      title={p.label}
-                      subtitle={p.date}
-                      trailing={<span className={p.balance < 0 ? "text-negative" : undefined}><Money value={p.balance} currency={baseCurrency} animate={false} /></span>}
-                    />
-                  ))}
-              </List>
-            )}
-          </section>
-        </PhoneCollapse>
-      )}
-
-      {/* Recurring Transactions */}
-      {recurringItems.length > 0 && (
-        <details className="money-disclosure recurring-list">
-          <summary>
-            <span>Recurring transactions</span>
-            <span className="text-footnote font-normal text-text-secondary">
-              {recurringItems.filter(i => i.loggedThisPeriod).length} of {recurringItems.length} logged this period
-            </span>
-          </summary>
-          <List inset className="shadow-none ring-1 ring-border-subtle">
-            {recurringItems.map((item) => (
-              <div key={item.id} className="ds-row recurring-row relative">
-                <span className="min-w-0 break-words text-body font-medium">
-                  <CompanyMark name={item.merchant} size={20} /> {item.merchant || item.category || "Unknown"}
-                </span>
-                <span className={cn("text-right text-body font-medium", item.type === "income" && "text-positive")}>
-                  <Money value={item.amount} currency={item.currency} animate={false} />
-                </span>
-                <div className="recurring-meta flex flex-wrap items-center gap-x-2 gap-y-1 text-footnote text-text-secondary">
-                  <span>{item.type === "income" ? "Income" : "Expense"}{item.recurrence && ` · ${item.recurrence}`}</span>
-                  {item.loggedThisPeriod && <Badge tone="positive">Logged</Badge>}
-                </div>
-                <div className="recurring-actions flex items-center justify-end gap-1">
-                    <IconButton
-                      size="sm"
-                      label={`Log ${item.merchant || item.category || "this"}`}
-                      title="Choose date and log"
-                      disabled={saving}
-                      onClick={() => {
-                        setLogError("");
-                        setLoggedOn(todayEST());
-                        setPendingItem(item);
-                      }}
-                    >
-                      <Copy />
-                    </IconButton>
-                    <IconButton
-                      size="sm"
-                      label={`Stop treating ${item.merchant || item.category || "this"} as recurring`}
-                      title="Remove recurring flag"
-                      disabled={saving}
-                      onClick={async () => {
-                        setSaving(true);
-                        try {
-                          await updateTransaction(item.id, { is_recurring: false, recurrence: null });
-                          await refresh();
-                          toast.success("Removed from recurring");
-                        } catch {
-                          toast.error("Couldn’t update it");
-                        } finally {
-                          setSaving(false);
-                        }
-                      }}
-                    >
-                      <X />
-                    </IconButton>
-                </div>
-              </div>
-            ))}
-          </List>
-        </details>
-      )}
+            {chartsOpen && <div className="grid gap-6 lg:grid-cols-2">
+              <NetWorthChart baseCurrency={baseCurrency} netWorthSnapshots={netWorthSnapshots} />
+              <ExpensesByCategoryChart transactions={transactions} baseCurrency={baseCurrency} fx={fx} />
+              <IncomeVsExpensesChart transactions={monthlyTransactions} baseCurrency={baseCurrency} fx={fx} />
+              <GoalProgressChart
+                goals={goals.map((g) => ({
+                  name: g.name,
+                  current: getGoalCurrentInBase(g.id),
+                  target: g.target_amount,
+                }))}
+                baseCurrency={baseCurrency}
+              />
+            </div>}
+          </details>
+        ),
+      })}
 
       <Modal open={!!pendingItem} onClose={() => { if (!saving) setPendingItem(null); }}
         title={pendingItem?.type === "income" ? "Log income" : "Log payment"}>
@@ -1317,29 +1319,6 @@ export function DashboardContent({
           </form>
         )}
       </Modal>
-
-      <details className="money-disclosure" data-tour="charts" onToggle={event => setChartsOpen(event.currentTarget.open)}>
-        <summary>
-          Charts and trends
-          <span className="ml-auto text-footnote font-normal text-text-secondary">Your money over time</span>
-        </summary>
-        <div className="mb-4 flex justify-end">
-          <Link href={`${appBase}/reports` as any} className="text-subhead font-medium text-accent hover:underline">Open reports</Link>
-        </div>
-        {chartsOpen && <div className="grid gap-6 lg:grid-cols-2">
-          <NetWorthChart baseCurrency={baseCurrency} netWorthSnapshots={netWorthSnapshots} />
-          <ExpensesByCategoryChart transactions={transactions} baseCurrency={baseCurrency} fx={fx} />
-          <IncomeVsExpensesChart transactions={monthlyTransactions} baseCurrency={baseCurrency} fx={fx} />
-          <GoalProgressChart
-            goals={goals.map((g) => ({
-              name: g.name,
-              current: getGoalCurrentInBase(g.id),
-              target: g.target_amount,
-            }))}
-            baseCurrency={baseCurrency}
-          />
-        </div>}
-      </details>
     </>
   );
 }

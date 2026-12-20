@@ -18,6 +18,8 @@ import { subscriptionMonthlyEquivalent } from "./subscription-costs";
 export interface ForecastPoint {
   date: string; // YYYY-MM-DD
   balance: number;
+  income: number;
+  spending: number;
   label?: string;
 }
 
@@ -42,14 +44,13 @@ export function forecastCashFlow(
     return convertCurrency(amount, currency, baseCurrency, fx);
   };
 
-  const now = new Date();
-  const threeMonthsAgo = new Date(now);
-  threeMonthsAgo.setMonth(threeMonthsAgo.getMonth() - 3);
-  const cutoff = threeMonthsAgo.toISOString().slice(0, 10);
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Toronto" }).format(new Date());
+  const dayAt = (offset: number) => new Date(Date.parse(today) + offset * 86400000).toISOString().slice(0, 10);
+  const cutoff = dayAt(-89);
 
   const recent = transactions.filter(
     (t) =>
-      t.date >= cutoff &&
+      t.date >= cutoff && t.date <= today &&
       t.type !== "transfer" &&
       isIncludedInMonthlyTotals(t)
   );
@@ -62,10 +63,7 @@ export function forecastCashFlow(
     else if (t.type === "expense") totalExpenses += amt;
   }
 
-  const months = Math.max(
-    1,
-    (now.getTime() - threeMonthsAgo.getTime()) / (30.44 * 86400000)
-  );
+  const months = 90 / 30.44;
   const monthlyIncome = totalIncome / months;
   const monthlyExpenses = totalExpenses / months;
 
@@ -78,19 +76,19 @@ export function forecastCashFlow(
 
   const rentMonthly = settings.rent_amount || 0;
   const projectedMonthlyExpenses = Math.max(monthlyExpenses, monthlySubCost + rentMonthly);
-  const dailyNet = (monthlyIncome - projectedMonthlyExpenses) / 30.44;
-
+  const round = (value: number) => Math.round(value * 100) / 100;
   const points: ForecastPoint[] = [];
-  let bal = currentCashBalance;
-
-  for (let d = 0; d <= daysAhead; d += (daysAhead <= 30 ? 1 : 7)) {
-    const date = new Date(now);
-    date.setDate(date.getDate() + d);
-    bal = currentCashBalance + dailyNet * d;
+  for (let d = 0; d <= daysAhead; d++) {
+    const milestone = d === 30 || d === 60 || d === 90;
+    if (daysAhead > 30 && d % 7 && !milestone && d !== daysAhead) continue;
+    const income = round(monthlyIncome * d / 30.44);
+    const spending = round(projectedMonthlyExpenses * d / 30.44);
     points.push({
-      date: date.toISOString().slice(0, 10),
-      balance: Math.round(bal * 100) / 100,
-      ...(d === 30 ? { label: "30d" } : d === 60 ? { label: "60d" } : d === 90 ? { label: "90d" } : {}),
+      date: dayAt(d),
+      income,
+      spending,
+      balance: round(currentCashBalance + income - spending),
+      ...(milestone ? { label: d + "d" } : {}),
     });
   }
 

@@ -71,3 +71,24 @@ describe("forecastCashFlow exclusions", () => {
     expect(actual).toEqual(expected);
   });
 });
+
+it("shows exact cumulative checkpoints and ignores entries outside the Toronto window", () => {
+  vi.useFakeTimers();
+  try {
+    vi.setSystemTime(new Date("2026-03-01T01:00:00Z")); // Still February in Toronto.
+    const data = [
+      { ...transaction("pay", "income", 900), date: "2025-12-01" },
+      { ...transaction("expense", "expense", 450), date: "2026-02-28" },
+      { ...transaction("old", "expense", 3000), date: "2025-11-30" },
+      { ...transaction("later", "income", 2000), date: "2026-03-01" },
+    ];
+    const { points } = forecastCashFlow(data, [], settings, 100);
+    expect(points[0].date).toBe("2026-02-28");
+    expect(points.filter(p => p.label)).toEqual([
+      {label:"30d", date:"2026-03-30", income:300, spending:150, balance:250},
+      {label:"60d", date:"2026-04-29", income:600, spending:300, balance:400},
+      {label:"90d", date:"2026-05-29", income:900, spending:450, balance:550},
+    ]);
+    expect(points.at(-1)?.label).toBe("90d");
+  } finally { vi.useRealTimers(); }
+});
