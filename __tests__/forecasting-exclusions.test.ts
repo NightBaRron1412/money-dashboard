@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { forecastCashFlow } from "@/lib/money/forecasting";
+import { detectSpendingAnomalies, forecastCashFlow } from "@/lib/money/forecasting";
 import type { Settings, Transaction } from "@/lib/money/database.types";
 
 const settings = {
@@ -91,4 +91,42 @@ it("shows exact cumulative checkpoints and ignores entries outside the Toronto w
     ]);
     expect(points.at(-1)?.label).toBe("90d");
   } finally { vi.useRealTimers(); }
+});
+
+describe("unusual spending", () => {
+  const food = (date: string, amount: number) => ({
+    ...transaction(date, "expense", amount), date, category: "Food", merchant: "Metro",
+  });
+
+  it("limits the baseline to active months and excludes future purchases in Toronto", () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date("2026-03-01T01:00:00Z"));
+      const alerts = detectSpendingAnomalies([
+        food("2025-10-31", 999),
+        food("2025-11-01", 40),
+        { ...food("2025-12-22", 300), refunded_amount: 300 },
+        food("2026-01-01", 20),
+        food("2026-01-02", 40),
+        food("2026-02-01", 20),
+        { ...food("2026-02-28", 100), personal_share_percent: 50, refunded_amount: 20, currency: "USD" },
+        { ...food("2026-02-28", 999), exclude_from_monthly: true },
+        food("2026-03-01", 999),
+      ], (n, c) => c === "USD" ? n * 1.5 : n);
+      expect(alerts).toMatchObject([{
+        months: 2, averageSpend: 50, currentMonthSpend: 80, ratio: 1.6,
+        largest: { merchant: "Metro", amount: 60 }, severity: "warning",
+      }]);
+    } finally { vi.useRealTimers(); }
+  });
+
+  it("ranks dollar differences and skips future expenses in the same month", () => {
+    const pair = (category: string, before: number, now: number) =>
+      [food("2026-02-28", before), food("2026-03-04", now)].map(t => ({ ...t, category }));
+    const rows = detectSpendingAnomalies([
+      ...pair("Food", 50, 300), ...pair("Travel", 900, 1400), ...pair("Other", 100, 110),
+      { ...food("2026-03-15", 500), category: "Other" },
+    ], undefined, "2026-03-10");
+    expect(rows.map(a => a.category)).toEqual(["Travel", "Food"]);
+  });
 });

@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useEffect, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import {
   ArrowDown,
   ArrowUp,
@@ -67,8 +67,28 @@ export function useHomeLayout(demo: boolean) {
     setDraft(null);
   }
 
+  const list = useRef<HTMLOListElement>(null);
+  const positions = useRef(new Map<Element, number>());
+  useLayoutEffect(() => {
+    for (const [row, before] of positions.current) {
+      const shift = before - row.getBoundingClientRect().top;
+      if (shift)
+        row.animate([{ transform: `translateY(${shift}px)` }, { transform: "none" }], {
+          duration: 210,
+          easing: "cubic-bezier(.2,.75,.25,1)",
+        });
+    }
+    positions.current.clear();
+  }, [draft]);
+
   function move(index: number, delta: number) {
     if (!draft) return;
+    if (list.current && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      for (const row of Array.from(list.current.children)) {
+        positions.current.set(row, row.getBoundingClientRect().top);
+        row.getAnimations().forEach((animation) => animation.cancel());
+      }
+    }
     const order = [...draft.order];
     const [item] = order.splice(index, 1);
     order.splice(index + delta, 0, item);
@@ -94,7 +114,7 @@ export function useHomeLayout(demo: boolean) {
               Move or hide sections below your summary and alerts. Sections appear when they have
               data. Saved on this device.
             </p>
-            <ol className="home-order">
+            <ol ref={list} className="home-order">
               {draft.order.map((id, i) => {
                 const [name, Icon] = sections[id];
                 const hidden = draft.hidden.includes(id);
