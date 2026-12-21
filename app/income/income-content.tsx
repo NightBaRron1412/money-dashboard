@@ -1,5 +1,7 @@
 "use client";
 
+import { PhoneRow, RowTag, metaLine, shortDate } from "../components/phone-row";
+import { confirmAction } from "../components/confirm-dialog";
 import { CompanyMark } from "../components/company-mark";
 
 import { PagedList } from "../components/paged-list";
@@ -445,9 +447,15 @@ export function IncomeContent() {
   };
 
   const handleDelete = async (id: string) => {
-    if (!confirm("Delete this income entry?")) return;
-    await deleteTransaction(id);
-    await refresh();
+    await confirmAction({
+      title: "Delete this income?",
+      description: "It is removed from your totals and the account it was paid into.",
+      run: async () => {
+        await deleteTransaction(id);
+        await refresh();
+        setEditingId(null);
+      },
+    });
   };
 
   const startEdit = (tx: {
@@ -480,9 +488,9 @@ export function IncomeContent() {
     setSaving(true);
     try {
       const amt = parseFloat(editAmount);
-      if (isNaN(amt) || amt <= 0) return;
+      if (isNaN(amt) || amt <= 0) throw new Error("Enter an amount greater than zero.");
       const editAccount = accounts.find((a) => a.id === editAccountId);
-      if (!editAccount) return;
+      if (!editAccount) throw new Error("Choose the account it was paid into.");
       if (editSource === "Refund" && !editRefundId) throw new Error("Choose the expense being refunded.");
       validateRefund({ id, refund_of_transaction_id: editSource === "Refund" ? editRefundId : null, amount: amt, date: editDate, currency: editAccount.currency }, transactions, creditCardPayments);
       await updateTransaction(id, {
@@ -665,6 +673,20 @@ export function IncomeContent() {
                     key={tx.id}
                     className="border-b border-border-subtle last:border-0 hover:bg-bg-elevated/50"
                   >
+                    <PhoneRow
+                      action="Edit income"
+                      onOpen={() => startEdit(tx)}
+                      mark={<CompanyMark name={tx.merchant} size={36} initial />}
+                      title={tx.merchant || tx.notes || tx.category || "Income"}
+                      meta={metaLine(shortDate(tx.date), tx.category || "Paycheck", accounts.find((a) => a.id === tx.account_id)?.name)}
+                      recurring={tx.is_recurring && (tx.recurrence || "regularly")}
+                      amount={<span className="text-positive">{showBalances ? `+${formatMoney(tx.amount, tx.currency)}` : HIDDEN_BALANCE}</span>}
+                      detail={showBalance && showBalances && runningBalances[tx.id] != null && `Balance ${formatMoney(runningBalances[tx.id], tx.currency)}`}
+                      tags={(tx.refund_of_transaction_id || tx.exclude_from_monthly) && <>
+                        {tx.refund_of_transaction_id && <RowTag>Refund for {transactionsById.get(tx.refund_of_transaction_id)?.merchant || "linked expense"}</RowTag>}
+                        {tx.exclude_from_monthly && !tx.refund_of_transaction_id && <RowTag tone="caution">Excluded</RowTag>}
+                      </>}
+                    />
                     <td className="px-4 py-3 text-text-primary" data-field="date">
                       {(
                         format(new Date(tx.date + "T00:00:00"), "MMM d, yyyy")
@@ -753,7 +775,8 @@ export function IncomeContent() {
       )}
 
       {/* Add Income Modal */}
-      <TransactionEditDialog open={!!editingId} title="Edit income" saving={saving} onClose={() => setEditingId(null)} onSave={async () => {if (editingId) await handleSaveEdit(editingId);}}>
+      <TransactionEditDialog open={!!editingId} title="Edit income" saving={saving} onClose={() => setEditingId(null)} onSave={async () => {if (editingId) await handleSaveEdit(editingId);}}
+        deleteLabel="Delete income" onDelete={async () => {if (editingId) await handleDelete(editingId);}}>
         <div className="grid gap-5 sm:grid-cols-2"><DateField value={editDate} onChange={setEditDate} /><AmountField value={editAmount} onChange={setEditAmount} currency={(accounts.find(account => account.id === editAccountId)?.currency || baseCurrency) as CurrencyCode} /><EditField label="Category"><select aria-label="Category" value={editSource} onChange={event => setEditSource(event.target.value as IncomeSource)}>{INCOME_SOURCES.map(value => <option key={value} value={value}>{value}</option>)}</select></EditField><EditField label="Deposit to"><select aria-label="Account" required value={editAccountId} onChange={event => setEditAccountId(event.target.value)}><option value="">Select an account</option>{accounts.map(account => <option key={account.id} value={account.id}>{account.name} ({account.currency})</option>)}</select></EditField></div>
         {editSource === "Refund" && <RefundExpensePicker transactions={transactions} value={editRefundId} onChange={setEditRefundId} currency={accounts.find(a=>a.id===editAccountId)?.currency || baseCurrency} amount={Number(editAmount)} restoredAmount={transactions.find(t=>t.id===editingId)?.refund_of_transaction_id === editRefundId ? transactions.find(t=>t.id===editingId)?.amount : 0} />}
         <EditField label="Merchant"><MerchantInput value={editMerchant} onChange={setEditMerchant} records={transactions} /></EditField>

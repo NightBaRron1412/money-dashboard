@@ -1,5 +1,8 @@
 "use client";
 
+import { Menu } from "../components/ds/overlays";
+import { PhoneRow, SORT_WORTH_IT, metaLine, shortDate } from "../components/phone-row";
+import { confirmAction } from "../components/confirm-dialog";
 import { CompanyMark } from "../components/company-mark";
 
 import { PagedList } from "../components/paged-list";
@@ -28,6 +31,8 @@ import {
   Loader2,
   Plus,
   Trash2,
+  MoreHorizontal,
+  Scale,
   Wallet,
   TrendingUp,
   Pencil,
@@ -71,6 +76,13 @@ import { AmountField, DateField } from "../components/form-fields";
 import { CARD_COLORS, cardColorClasses } from "../components/card-colors";
 import { Badge, Button, IconButton } from "../components/ds";
 import { cn } from "@/lib/utils";
+
+const LEDGER_TYPE_LABELS: Record<string, string> = {
+  income: "Income",
+  expense: "Expense",
+  transfer: "Transfer",
+  correction: "Correction",
+};
 
 export function AccountsContent() {
   const pathname = usePathname();
@@ -467,6 +479,16 @@ export function AccountsContent() {
     }
   };
 
+  const handleDeleteTransfer = (id: string) => confirmAction({
+    title: "Delete this transfer?",
+    description: "Both account balances go back to what they were without it.",
+    run: async () => {
+      await deleteTransaction(id);
+      await refresh();
+      setEditingTransferId(null);
+    },
+  });
+
   const handleDelete = async (id: string, accountName: string) => {
     const linkedTxs = transactions.filter(
       (t) =>
@@ -474,16 +496,17 @@ export function AccountsContent() {
         t.from_account_id === id ||
         t.to_account_id === id
     );
-    if (linkedTxs.length > 0) {
-      const ok = confirm(
-        `"${accountName}" has ${linkedTxs.length} linked transaction(s). These references will be cleared. Continue?`
-      );
-      if (!ok) return;
-    } else {
-      if (!confirm(`Delete "${accountName}"?`)) return;
-    }
-    await deleteAccountApi(id);
-    await refresh();
+    await confirmAction({
+      title: `Delete ${accountName}?`,
+      description: linkedTxs.length > 0
+        ? `${linkedTxs.length} transaction${linkedTxs.length === 1 ? "" : "s"} will stay but no longer belong to an account. This can’t be undone.`
+        : "This can’t be undone.",
+      confirmLabel: "Delete account",
+      run: async () => {
+        await deleteAccountApi(id);
+        await refresh();
+      },
+    });
   };
 
   if (loadError) return <PageLoadError retry={refresh} />;
@@ -592,12 +615,16 @@ export function AccountsContent() {
                   </div>
                   <div className="-mr-2 -mt-2 flex shrink-0 items-center">
                     <Handle />
-                    <IconButton size="sm" label={`Edit ${acct.name}`} onClick={() => openEdit(acct)}>
-                      <Pencil />
-                    </IconButton>
-                    <IconButton size="sm" label={`Delete ${acct.name}`} onClick={() => handleDelete(acct.id, acct.name)} className="hover:text-negative">
-                      <Trash2 />
-                    </IconButton>
+                    <Menu
+                      trigger={<IconButton size="sm" label={`More for ${acct.name}`}><MoreHorizontal /></IconButton>}
+                      groups={[
+                        [
+                          { label: "Edit account", icon: <Pencil />, onSelect: () => openEdit(acct) },
+                          { label: "Correct balance", icon: <Scale />, onSelect: () => openCorrection(acct.id) },
+                        ],
+                        [{ label: "Delete account", icon: <Trash2 />, destructive: true, onSelect: () => handleDelete(acct.id, acct.name) }],
+                      ]}
+                    />
                   </div>
                 </div>
                 <div className="mt-5 flex flex-1 flex-col">
@@ -613,7 +640,7 @@ export function AccountsContent() {
                       </p>
                       {contributions && (
                         <p className="mt-1 text-footnote text-text-secondary">
-                          Contributions as of {contributions.date}{" "}
+                          Contributions as of {shortDate(contributions.date)}{" "}
                           <span className="font-semibold text-text-primary">
                             {showBalances ? formatMoney(contributions.amount, contributions.currency) : HIDDEN_BALANCE}
                           </span>
@@ -675,9 +702,6 @@ export function AccountsContent() {
                         <RefreshCw /> Update
                       </Button>
                     )}
-                    <IconButton size="sm" variant="ghost" label={`Correct ${acct.name} balance`} onClick={() => openCorrection(acct.id)}>
-                      <Check />
-                    </IconButton>
                   </div>
                 </div>
               </div>
@@ -714,7 +738,7 @@ export function AccountsContent() {
               Transfer history
             </h2>
             <div className="ledger-frame overflow-x-auto rounded-2xl border border-border-subtle">
-              <div className="ledger-order">
+              <div className="ledger-order" hidden={sortedTransfers.length < SORT_WORTH_IT}>
                 <label htmlFor="transfers-order">Sort by</label>
                 <select id="transfers-order" value={txSortKey} onChange={e => toggleTxSort(e.target.value as typeof txSortKey)}>
                   {["date", "from", "to", "amount"].map(key => <option key={key} value={key}>{key.charAt(0).toUpperCase() + key.slice(1)}</option>)}
@@ -744,6 +768,14 @@ export function AccountsContent() {
                       key={tx.id}
                       className="border-b border-border-subtle last:border-0 hover:bg-bg-elevated/50"
                     >
+                      <PhoneRow
+                        action="Edit transfer"
+                        onOpen={() => startEditTransfer(tx)}
+                        title={<>{accountName(tx.from_account_id)} <span className="text-text-tertiary" aria-label="to">→</span> {accountName(tx.to_account_id)}</>}
+                        meta={metaLine(shortDate(tx.date), tx.notes)}
+                        amount={showBalances ? formatMoney(tx.amount, tx.currency) : HIDDEN_BALANCE}
+                        detail={showBalances && tx.received_amount != null && tx.received_amount !== tx.amount && `Arrived as ${formatMoney(tx.received_amount, accounts.find((a) => a.id === tx.to_account_id)?.currency ?? tx.currency)}`}
+                      />
                       <td data-label="Date" className="whitespace-nowrap px-3 py-3 text-text-primary sm:px-4">
                         {(
                           format(new Date(tx.date + "T00:00:00"), "MMM d, yyyy")
@@ -759,7 +791,7 @@ export function AccountsContent() {
                           <span className="block max-w-[130px] truncate" title={accountName(tx.to_account_id)}>{accountName(tx.to_account_id)}</span>
                         )}
                       </td>
-                      <td data-label="Amount" className="whitespace-nowrap px-3 py-3 text-right font-semibold text-accent-blue sm:px-4">
+                      <td data-label="Amount" className="whitespace-nowrap px-3 py-3 text-right font-semibold tabular-nums text-text-primary sm:px-4">
                         {showBalances ? (
                           <span>
                             {formatMoney(tx.amount, tx.currency)}
@@ -780,11 +812,7 @@ export function AccountsContent() {
                           <span className="inline-flex gap-1">
                             <button aria-label="Edit transfer" onClick={() => startEditTransfer(tx)} className="rounded-lg p-1 text-text-secondary hover:bg-accent-blue/10 hover:text-accent-blue"><Pencil className="h-3.5 w-3.5" /></button>
                             <button
-                              onClick={async () => {
-                                if (!confirm("Delete this transfer?")) return;
-                                await deleteTransaction(tx.id);
-                                await refresh();
-                              }}
+                              onClick={() => handleDeleteTransfer(tx.id)}
                               className="rounded-lg p-1 text-text-secondary hover:bg-negative/10 hover:text-negative"
                              aria-label="Delete" title="Delete">
                               <Trash2 className="h-3.5 w-3.5" />
@@ -861,29 +889,26 @@ export function AccountsContent() {
                           key={tx.id}
                           className="border-b border-border-subtle last:border-0 hover:bg-bg-elevated/50"
                         >
+                          <PhoneRow
+                            mark={<CompanyMark name={tx.merchant} size={36} initial />}
+                            title={tx.merchant || tx.category || tx.notes || LEDGER_TYPE_LABELS[tx.type] || "Entry"}
+                            meta={metaLine(shortDate(tx.date), tx.category === "CC Payment" ? "Card payment" : LEDGER_TYPE_LABELS[tx.type])}
+                            amount={showBalances ? <span className={tx.type === "income" ? "text-positive" : undefined}>{isPositive ? "+" : ""}{formatMoney(tx.signed_amount, acct.currency)}</span> : HIDDEN_BALANCE}
+                            detail={showBalances && `Balance ${formatMoney(tx.running_balance, acct.currency)}`}
+                          />
                           <td data-field="date" className="px-3 py-2.5 text-text-secondary sm:px-4">
                             {format(new Date(tx.date + "T00:00:00"), "MMM d, yyyy")}
                           </td>
                           <td data-field="category" className="px-3 py-2.5 sm:px-4">
-                            <span className={`inline-flex rounded-lg px-2 py-0.5 text-[11px] font-medium ${
-                              tx.category === "CC Payment"
-                                ? "bg-accent-purple/10 text-accent-purple"
-                                : tx.type === "income"
-                                  ? "bg-positive/10 text-positive"
-                                  : tx.type === "correction"
-                                    ? "bg-caution/10 text-caution"
-                                    : tx.type === "expense"
-                                      ? "bg-negative/10 text-negative"
-                                      : "bg-accent-blue/10 text-accent-blue"
-                            }`}>
-                              {tx.category === "CC Payment" ? "cc payment" : tx.type}
+                            <span className="inline-flex rounded-full bg-bg-elevated px-2 py-0.5 text-xs font-medium text-text-secondary">
+                              {tx.category === "CC Payment" ? "Card payment" : LEDGER_TYPE_LABELS[tx.type] ?? tx.type}
                             </span>
                           </td>
                           <td data-field="merchant" className="px-3 py-2.5 text-text-primary sm:px-4">
                             <span className="block max-w-[200px] truncate" title={tx.merchant || tx.category || tx.notes || undefined}><CompanyMark name={tx.merchant} size={20} />{tx.merchant || tx.category || tx.notes || "—"}</span>
                           </td>
-                          <td data-field="amount" className={`px-3 py-2.5 text-right font-medium sm:px-4 ${
-                            isPositive ? "text-positive" : "text-negative"
+                          <td data-field="amount" className={`px-3 py-2.5 text-right font-medium tabular-nums sm:px-4 ${
+                            tx.type === "income" ? "text-positive" : "text-text-primary"
                           }`}>
                             {showBalances ? (
                               <span>
@@ -920,7 +945,8 @@ export function AccountsContent() {
       />
 
       {/* Add Account Modal */}
-<TransactionEditDialog open={!!editingTransferId} title="Edit transfer" saving={saving} onClose={() => setEditingTransferId(null)} onSave={async () => {if(editingTransferId) await handleSaveTransfer(editingTransferId);}}>
+<TransactionEditDialog open={!!editingTransferId} title="Edit transfer" saving={saving} onClose={() => setEditingTransferId(null)} onSave={async () => {if(editingTransferId) await handleSaveTransfer(editingTransferId);}}
+        deleteLabel="Delete transfer" onDelete={async () => {if(editingTransferId) await handleDeleteTransfer(editingTransferId);}}>
 <div className="grid gap-5 sm:grid-cols-2">
 <DateField value={editTxDate} onChange={setEditTxDate} />
 <EditField label="Amount sent"><input aria-label="Amount sent" type="number" required min="0.01" step="0.01" value={editTxAmount} onChange={event=>setEditTxAmount(event.target.value)} /></EditField>

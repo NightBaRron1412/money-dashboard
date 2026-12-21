@@ -1,5 +1,6 @@
 "use client";
 
+import { confirmAction } from "../components/confirm-dialog";
 import { useState, useEffect } from "react";
 import { useMoneyData } from "../hooks/use-money-data";
 import { PageHeader, formatMoney, HIDDEN_BALANCE,
@@ -710,14 +711,14 @@ export function SettingsContent() {
                       </button>
                       <button
                         onClick={async () => {
-                          if (
-                            !confirm(
-                              `Delete plan "${plan.name}"?`
-                            )
-                          )
-                            return;
-                          await deleteAllocationPlan(plan.id);
-                          await refresh();
+                          await confirmAction({
+                            title: `Delete ${plan.name}?`,
+                            confirmLabel: "Delete plan",
+                            run: async () => {
+                              await deleteAllocationPlan(plan.id);
+                              await refresh();
+                            },
+                          });
                         }}
                         className="rounded-lg p-1 text-text-secondary transition hover:bg-negative/10 hover:text-negative"
                         title="Delete"
@@ -958,26 +959,24 @@ export function SettingsContent() {
           </p>
           <button
             onClick={async () => {
-              if (
-                !confirm(
-                  "This will permanently delete ALL your finance data. Are you sure?"
-                )
-              )
-                return;
-              if (
-                !confirm(
-                  "Really sure? This cannot be undone."
-                )
-              )
-                return;
-
-              const res = await fetch("/api/reset", { method: "POST" });
-              if (!res.ok) {
-                const data = await res.json().catch(() => ({}));
-                alert(data.error || "Reset failed");
-                return;
-              }
-              window.location.reload();
+              if (!(await confirmAction({
+                title: "Delete all your finance data?",
+                description: "Every account, transaction, card, goal and setting is deleted for good.",
+                confirmLabel: "Continue",
+              }))) return;
+              await confirmAction({
+                title: "Are you sure?",
+                description: "There is no way to get this data back.",
+                confirmLabel: "Delete everything",
+                run: async () => {
+                  const res = await fetch("/api/reset", { method: "POST" });
+                  if (!res.ok) {
+                    const data = await res.json().catch(() => ({}));
+                    throw new Error(data.error || "Reset failed");
+                  }
+                  window.location.reload();
+                },
+              });
             }}
             className="inline-flex items-center gap-2 rounded-xl border border-negative/30 bg-negative/10 px-4 py-2 text-sm font-medium text-negative transition hover:bg-negative/20"
           >

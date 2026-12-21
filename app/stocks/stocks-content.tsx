@@ -1,12 +1,14 @@
 "use client";
 
+import { PhoneRow, SORT_WORTH_IT, metaLine, shortDate } from "../components/phone-row";
+import { confirmAction } from "../components/confirm-dialog";
 import { CompanyMark } from "../components/company-mark";
 
 import { PagedList } from "../components/paged-list";
-import { TransactionEditDialog, EditField } from "../components/transaction-edit-dialog";
+import { EditActions, TransactionEditDialog, EditField } from "../components/transaction-edit-dialog";
 import { AmountField, DateField } from "../components/form-fields";
 
-import { useState, useEffect, useMemo, useCallback } from "react";
+import { useState, useEffect, useMemo, useCallback, type ReactNode } from "react";
 import { useMoneyData } from "../hooks/use-money-data";
 import { useMoneyFx } from "../hooks/use-money-fx";
 import { useBalanceVisibility } from "../balance-visibility-provider";
@@ -15,7 +17,7 @@ import { ReturnReview } from "./return-review";
 import { allocation, symbolGains } from "@/lib/money/portfolio-analysis";
 import { convertCurrency, plausibleFx } from "@/lib/money/fx";
 import { holdingsPerformance } from "@/lib/money/investment-comparison";
-import { computeInvestmentsBase, isCashSymbol, quoteCurrency as currencyOf } from "@/lib/money/net-worth";
+import { computeInvestmentsBase, CASH_SYMBOL_CURRENCY, isCashSymbol, quoteCurrency as currencyOf } from "@/lib/money/net-worth";
 import { BrokerageSummary } from "./brokerage-summary";
 import {
   PageHeader,
@@ -26,7 +28,7 @@ import {
   StatCard,
   todayEST,
   PageSkeleton,
-  PageLoadError,
+  PageLoadError, Skeleton,
 } from "../components/money-ui";
 import { Button, IconButton, Notice, SegmentedControl, chartColor } from "../components/ds";
 import {
@@ -165,6 +167,7 @@ export function StocksContent() {
 
   // Inline dividend edit state
   const [inlineDivId, setInlineDivId] = useState<string | null>(null);
+  const [openHoldingId, setOpenHoldingId] = useState<string | null>(null);
   const [editDivAmount, setEditDivAmount] = useState("");
   const [editDivDate, setEditDivDate] = useState("");
   const [editDivNotes, setEditDivNotes] = useState("");
@@ -345,6 +348,10 @@ export function StocksContent() {
   const perfData = useMemo(() => symbolGains(holdingsWithPrices, perfAccountFilter),
     [holdingsWithPrices, perfAccountFilter]);
 
+  const openHolding = openHoldingId ? holdingsWithPrices.find((h) => h.id === openHoldingId) : undefined;
+  // Still on the way, as opposed to tried and unavailable.
+  const valuesPending = !fxReady || (missingPrices && !lastFetched && !quotesError);
+
   /* ---------- Form handlers ---------- */
 
   const resetForm = () => {
@@ -431,9 +438,16 @@ export function StocksContent() {
   };
 
   const handleDelete = async (h: Holding) => {
-    if (!confirm(`Delete ${h.symbol} holding?`)) return;
-    await deleteHoldingApi(h.id);
-    await refresh();
+    await confirmAction({
+      title: `Delete ${h.symbol}?`,
+      description: "This removes the holding from your portfolio. It does not sell anything.",
+      confirmLabel: "Delete holding",
+      run: async () => {
+        await deleteHoldingApi(h.id);
+        await refresh();
+        setOpenHoldingId(null);
+      },
+    });
   };
 
   /* ---------- Dividend helpers ---------- */
@@ -498,9 +512,15 @@ export function StocksContent() {
   };
 
   const handleDeleteDividend = async (d: Dividend) => {
-    if (!confirm(`Delete ${d.symbol} dividend of ${formatMoney(d.amount, d.currency)}?`)) return;
-    await deleteDividend(d.id);
-    await refresh();
+    await confirmAction({
+      title: "Delete this dividend?",
+      description: `${d.symbol}, ${formatMoney(d.amount, d.currency)}`,
+      run: async () => {
+        await deleteDividend(d.id);
+        await refresh();
+        setInlineDivId(null);
+      },
+    });
   };
 
   /* ---------- Render ---------- */
@@ -649,14 +669,43 @@ export function StocksContent() {
         </Notice>
       )}
 
-      {!fxReady && <Notice className="mb-4">Checking exchange rates…</Notice>}
-      {missingPrices && <Notice className="mb-4">{quotesLoading ? "Loading market prices…" : "Some market prices are unavailable. Portfolio totals will appear when all prices are available."}</Notice>}
+      {missingPrices && !valuesPending && !quotesLoading && !quotesError && <Notice className="mb-4">Some market prices are unavailable. Portfolio totals will appear when all prices are available.</Notice>}
       {quotesError && (
         <Notice tone="negative" className="mb-4">
           {quotesError}
         </Notice>
       )}
 
+      {/* Totals first; the space is held while prices and rates load. */}
+      <div data-tour="stocks-holdings" className="mb-6 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
+        <StatCard
+          className="col-span-2 lg:col-span-1"
+          title={`Portfolio incl. cash (${currency})`}
+          value={valuesPending ? <Skeleton className="h-7 w-40" /> : missingPrices || ratesMissing ? "Unavailable" : m(totalMarketValue)}
+          subtitle={[
+            lastFetched && `Updated ${lastFetched.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`,
+            currency === "CAD" && fx.USDCAD !== 1 && `1 USD = ${fx.USDCAD.toFixed(4)} CAD`,
+          ].filter(Boolean).join(" · ") || "Checking prices"}
+        />
+        <StatCard
+          title="Unrealized gain/loss"
+          value={valuesPending ? <Skeleton className="h-7 w-28" /> : missingPrices || ratesMissing ? "Unavailable" : showBalances ? <span className={totalGain < 0 ? "text-negative" : totalGain > 0 ? "text-positive" : undefined}>{totalGain > 0 ? "+" : ""}{formatMoney(totalGain, currency)}</span> : HIDDEN_BALANCE}
+          subtitle={
+            !valuesPending && !missingPrices && !ratesMissing && showBalances && totalCostBasis > 0
+              ? `${totalGainPercent >= 0 ? "+" : ""}${totalGainPercent.toFixed(2)}% on cost`
+              : "On cost"
+          }
+        />
+        <StatCard
+          title="Today’s change"
+          value={valuesPending ? <Skeleton className="h-7 w-28" /> : missingPrices || dayMissing || ratesMissing ? "Unavailable" : showBalances
+            ? <span className={totalDayChange < 0 ? "text-negative" : totalDayChange > 0 ? "text-positive" : undefined}>{totalDayChange > 0 ? "+" : ""}{formatMoney(totalDayChange, currency)}</span>
+            : HIDDEN_BALANCE}
+          subtitle="Since the last close"
+        />
+      </div>
+
+      {fxReady && ratesMissing && <Notice tone="caution" className="mb-6">Portfolio totals will appear when exchange rates are available.</Notice>}
       <BrokerageSummary
         onSaved={() => refresh(["accounts"])}
         accounts={accounts}
@@ -668,49 +717,8 @@ export function StocksContent() {
         showBalances={showBalances}
       />
 
-      {fxReady && ratesMissing && <Notice tone="caution">Portfolio totals will appear when exchange rates are available.</Notice>}
-      {fxReady && <>
-      {/* Summary stats */}
-      <div data-tour="stocks-holdings" className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <StatCard
-          title={`Portfolio incl. cash (${currency})`}
-          value={missingPrices ? "Unavailable" : m(totalMarketValue)}
-          subtitle={currency === "CAD" && fx.USDCAD !== 1 ? `1 USD = ${fx.USDCAD.toFixed(4)} CAD` : undefined}
-          icon={<DollarSign className="h-5 w-5" />}
-        />
-        <StatCard
-          title="Unrealized gain/loss"
-          value={missingPrices ? "Unavailable" : showBalances ? `${totalGain >= 0 ? "+" : ""}${formatMoney(totalGain, currency)}` : HIDDEN_BALANCE}
-          subtitle={
-            !missingPrices && showBalances && totalCostBasis > 0
-              ? `${totalGainPercent >= 0 ? "+" : ""}${totalGainPercent.toFixed(2)}%`
-              : undefined
-          }
-          icon={
-            totalGain >= 0 ? (
-              <TrendingUp className="h-5 w-5" />
-            ) : (
-              <TrendingDown className="h-5 w-5" />
-            )
-          }
-        />
-        <StatCard
-          title="Today's change"
-          value={
-            missingPrices || dayMissing ? "Unavailable" : showBalances
-              ? `${totalDayChange >= 0 ? "+" : ""}${formatMoney(totalDayChange, currency)}`
-              : HIDDEN_BALANCE
-          }
-          icon={<BarChart3 className="h-5 w-5" />}
-        />
-        <StatCard
-          title="Holdings"
-          value={holdings.length.toString()}
-          subtitle={lastFetched ? `Updated ${lastFetched.toLocaleTimeString()}` : undefined}
-          icon={<TrendingUp className="h-5 w-5" />}
-        />
-      </div>
 
+      {fxReady && <>
       {holdings.length === 0 ? (
         <EmptyState
           icon={<TrendingUp className="h-6 w-6" />}
@@ -729,9 +737,193 @@ export function StocksContent() {
         />
       ) : (
         <>
-          {showBalances && !missingPrices && totalMarketValue > 0 && (
-            <ReturnReview key={currency} total={totalMarketValue} currency={currency} />
-          )}
+          {/* Holdings table per account */}
+          {investingAccounts.map((acct) => {
+            const acctHoldings = byAccount[acct.id];
+            if (!acctHoldings || acctHoldings.length === 0) return null;
+            const tableCurrency = acct.currency;
+            const tableMoney = (value: number) =>
+              currency !== tableCurrency && !plausibleFx(fx) ? "—" : formatMoney(convertCurrency(value, currency, tableCurrency, fx), tableCurrency);
+            const sortedHoldings = [...acctHoldings].sort((a, b) => {
+              let cmp = 0;
+              switch (hSortKey) {
+                case "symbol": cmp = a.sym.localeCompare(b.sym); break;
+                case "shares": cmp = a.shares - b.shares; break;
+                case "value": cmp = a.marketValue - b.marketValue; break;
+                case "gain": cmp = a.gainPercent - b.gainPercent; break;
+              }
+              return hSortDir === "asc" ? cmp : -cmp;
+            });
+            const acctTotal = computeInvestmentsBase({
+              accounts: [acct], balances, holdings: acctHoldings, quotes,
+              toBase: (amount, from) => convertCurrency(amount, from, currency, fx),
+            }).totalBase;
+
+            return (
+              <div key={acct.id} className="mb-6">
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                  <h2 className="text-base font-semibold text-text-primary">
+                    {acct.name}
+                  </h2>
+                  <span className="text-sm font-medium text-text-secondary">
+                    {showBalances ? ratesMissing || acctHoldings.some(h => !h.hasPrice) ? "Awaiting prices" : tableMoney(acctTotal) + " incl. cash" : HIDDEN_BALANCE}
+                  </span>
+                </div>
+                <div className="ledger-frame overflow-x-auto rounded-2xl border border-border-subtle">
+                  <div className="ledger-order" hidden={sortedHoldings.length < SORT_WORTH_IT}>
+                    <label htmlFor={`holdings-order-${acct.id}`}>Sort by</label>
+                    <select id={`holdings-order-${acct.id}`} value={hSortKey} onChange={e => toggleHSort(e.target.value as typeof hSortKey)}>
+                      {["symbol", "shares", "value", "gain"].map(key => <option key={key} value={key}>{key.charAt(0).toUpperCase() + key.slice(1)}</option>)}
+                    </select>
+                    <button type="button" aria-label={`Sort holdings ${hSortDir === "asc" ? "descending" : "ascending"}`}
+                      onClick={() => toggleHSort(hSortKey)}>
+                      {hSortDir === "asc" ? <ArrowUp size={16} /> : <ArrowDown size={16} />}
+                    </button>
+                  </div>
+                  <PagedList key={JSON.stringify(["holdings", hSortKey, hSortDir])} count={sortedHoldings.length} label="holdings">{limit => (
+          <table className="compact-table holdings-table w-full min-w-[700px] text-sm [&_th]:whitespace-nowrap [&_td]:whitespace-nowrap">
+                    <thead>
+                      <tr className="border-b border-border-subtle bg-bg-secondary">
+                        <th className="px-4 py-3 text-left text-xs font-medium text-text-secondary cursor-pointer select-none hover:text-text-primary" onClick={() => toggleHSort("symbol")}>
+                          Symbol<HSortIcon col="symbol" />
+                        </th>
+                        <th className="px-4 py-3 text-right text-xs font-medium text-text-secondary cursor-pointer select-none hover:text-text-primary" onClick={() => toggleHSort("shares")}>
+                          Shares<HSortIcon col="shares" />
+                        </th>
+                        <th className="px-4 py-3 text-right text-xs font-medium text-text-secondary">
+                          Price
+                        </th>
+                        <th className="px-4 py-3 text-right text-xs font-medium text-text-secondary cursor-pointer select-none hover:text-text-primary" onClick={() => toggleHSort("value")}>
+                          Value<HSortIcon col="value" />
+                        </th>
+                        <th className="hidden md:table-cell px-4 py-3 text-right text-xs font-medium text-text-secondary">
+                          Day Change
+                        </th>
+                        <th className="px-4 py-3 text-right text-xs font-medium text-text-secondary cursor-pointer select-none hover:text-text-primary" onClick={() => toggleHSort("gain")}>
+                          Unrealized gain/loss<HSortIcon col="gain" />
+                        </th>
+                        <th className="px-4 py-3 text-right text-xs font-medium text-text-secondary">
+                          Actions
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {sortedHoldings.slice(0, limit).map((h) => {
+                        const cash = CASH_SYMBOL_CURRENCY[h.sym];
+                        const gainKnown = h.hasPrice && (plausibleFx(fx) || h.cost_currency === currency);
+
+                        return (
+                        <tr
+                          key={h.id}
+                          className="border-b border-border-subtle last:border-0 hover:bg-bg-elevated/50"
+                        >
+                          <PhoneRow
+                            onOpen={() => setOpenHoldingId(h.id)}
+                            mark={<CompanyMark name={h.sym} kind="stock" size={36} initial />}
+                            title={cash ? `${cash} cash` : h.sym}
+                            meta={cash ? "Uninvested" : h.quote?.name && h.quote.name !== h.sym ? h.quote.name : `${formatShares(h.shares)} shares`}
+                            amount={!h.hasPrice ? "—" : showBalances ? tableMoney(h.marketValue) : HIDDEN_BALANCE}
+                            detail={!cash && gainKnown && showBalances && <Change value={h.gain}>{tableMoney(Math.abs(h.gain))}{h.costInCurrency > 0 && ` (${Math.abs(h.gainPercent).toFixed(1)}%)`}</Change>}
+                          />
+                          <td data-label="Symbol" className="px-4 py-3">
+                            <div>
+                              <span className="inline-flex items-center gap-2 font-mono font-semibold text-text-primary">
+                                <CompanyMark name={h.sym} kind="stock" />{cash ? `${cash} cash` : h.sym}
+                              </span>
+                              {!cash && h.quote && (
+                                <p className="text-xs text-text-secondary truncate max-w-[120px]">
+                                  {h.quote.name}
+                                </p>
+                              )}
+                            </div>
+                          </td>
+                          <td data-label="Shares" className="px-4 py-3 text-right text-text-primary">
+                            {(
+                              showBalances
+                                ? h.shares % 1 === 0
+                                  ? h.shares.toString()
+                                  : h.shares.toFixed(4)
+                                : "••••"
+                            )}
+                          </td>
+                          <td data-label="Price" className="px-4 py-3 text-right text-text-secondary">
+                            {(
+                              cash ? "—" : showBalances
+                                ? !h.hasPrice ? "—" : tableMoney(h.price)
+                                : HIDDEN_BALANCE
+                            )}
+                          </td>
+                          <td data-label="Value" className="px-4 py-3 text-right font-semibold text-text-primary">
+                            {h.hasPrice ? showBalances ? tableMoney(h.marketValue) : HIDDEN_BALANCE : "—"}
+                          </td>
+                          <td data-label="Day change" className="hidden md:table-cell px-4 py-3 text-right">
+                            {cash || !h.hasPrice || ((!Number.isFinite(h.quote?.change) || !Number.isFinite(h.quote?.changePercent))) ? "—" : showBalances ? (
+                              <span
+                                className={
+                                  h.dayChange >= 0
+                                    ? "text-positive"
+                                    : "text-negative"
+                                }
+                              >
+                                {h.dayChange >= 0 ? "+" : ""}
+                                {tableMoney(h.dayChange)}{" "}
+                                <span className="text-[10px]">
+                                  ({h.dayChangePercent >= 0 ? "+" : ""}
+                                  {h.dayChangePercent.toFixed(2)}%)
+                                </span>
+                              </span>
+                            ) : (
+                              HIDDEN_BALANCE
+                            )}
+                          </td>
+                          <td data-label="Unrealized gain/loss" className="px-4 py-3 text-right">
+                            {cash ? "—" : !gainKnown ? <span className="text-xs text-text-secondary">Awaiting data</span> : showBalances ? (
+                              <span
+                                className={
+                                  h.gain >= 0
+                                    ? "text-positive"
+                                    : "text-negative"
+                                }
+                              >
+                                {h.gain >= 0 ? "+" : ""}
+                                {tableMoney(h.gain)}{" "}
+                                {h.costInCurrency > 0 && <span className="text-[10px]">
+                                  ({h.gainPercent >= 0 ? "+" : ""}
+                                  {h.gainPercent.toFixed(2)}%)
+                                </span>}
+                              </span>
+                            ) : (
+                              HIDDEN_BALANCE
+                            )}
+                          </td>
+                          <td data-label="Actions" className="px-4 py-3 text-right">
+                            {(
+                              <div className="flex items-center justify-end gap-1">
+                                <button
+                                  onClick={() => openEdit(h)}
+                                  className="rounded-lg p-1 text-text-secondary hover:bg-accent-blue/10 hover:text-accent-blue"
+                                 aria-label="Edit" title="Edit">
+                                  <Pencil className="h-4 w-4" />
+                                </button>
+                                <button
+                                  onClick={() => handleDelete(h)}
+                                  className="rounded-lg p-1 text-text-secondary hover:bg-negative/10 hover:text-negative"
+                                 aria-label="Delete" title="Delete">
+                                  <Trash2 className="h-4 w-4" />
+                                </button>
+                              </div>
+                            )}
+                          </td>
+                        </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+          )}</PagedList>
+                </div>
+              </div>
+            );
+          })}
           {!ratesMissing && <>
           {/* Charts */}
           <div className="portfolio-pair mb-6">
@@ -857,190 +1049,17 @@ export function StocksContent() {
           </div>
 
           </>}
-          {/* Holdings table per account */}
-          {investingAccounts.map((acct) => {
-            const acctHoldings = byAccount[acct.id];
-            if (!acctHoldings || acctHoldings.length === 0) return null;
-            const tableCurrency = acct.currency;
-            const tableMoney = (value: number) =>
-              currency !== tableCurrency && !plausibleFx(fx) ? "—" : formatMoney(convertCurrency(value, currency, tableCurrency, fx), tableCurrency);
-            const sortedHoldings = [...acctHoldings].sort((a, b) => {
-              let cmp = 0;
-              switch (hSortKey) {
-                case "symbol": cmp = a.sym.localeCompare(b.sym); break;
-                case "shares": cmp = a.shares - b.shares; break;
-                case "value": cmp = a.marketValue - b.marketValue; break;
-                case "gain": cmp = a.gainPercent - b.gainPercent; break;
-              }
-              return hSortDir === "asc" ? cmp : -cmp;
-            });
-            const acctTotal = computeInvestmentsBase({
-              accounts: [acct], balances, holdings: acctHoldings, quotes,
-              toBase: (amount, from) => convertCurrency(amount, from, currency, fx),
-            }).totalBase;
-
-            return (
-              <div key={acct.id} className="mb-6">
-                <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                  <h2 className="text-base font-semibold text-text-primary">
-                    {acct.name}
-                  </h2>
-                  <span className="text-sm font-medium text-text-secondary">
-                    {showBalances ? ratesMissing || acctHoldings.some(h => !h.hasPrice) ? "Awaiting prices" : tableMoney(acctTotal) + " incl. cash" : HIDDEN_BALANCE}
-                  </span>
-                </div>
-                <div className="ledger-frame overflow-x-auto rounded-2xl border border-border-subtle">
-                  <div className="ledger-order">
-                    <label htmlFor={`holdings-order-${acct.id}`}>Sort by</label>
-                    <select id={`holdings-order-${acct.id}`} value={hSortKey} onChange={e => toggleHSort(e.target.value as typeof hSortKey)}>
-                      {["symbol", "shares", "value", "gain"].map(key => <option key={key} value={key}>{key.charAt(0).toUpperCase() + key.slice(1)}</option>)}
-                    </select>
-                    <button type="button" aria-label={`Sort holdings ${hSortDir === "asc" ? "descending" : "ascending"}`}
-                      onClick={() => toggleHSort(hSortKey)}>
-                      {hSortDir === "asc" ? <ArrowUp size={16} /> : <ArrowDown size={16} />}
-                    </button>
-                  </div>
-                  <PagedList key={JSON.stringify(["holdings", hSortKey, hSortDir])} count={sortedHoldings.length} label="holdings">{limit => (
-          <table className="compact-table holdings-table w-full min-w-[700px] text-sm [&_th]:whitespace-nowrap [&_td]:whitespace-nowrap">
-                    <thead>
-                      <tr className="border-b border-border-subtle bg-bg-secondary">
-                        <th className="px-4 py-3 text-left text-xs font-medium text-text-secondary cursor-pointer select-none hover:text-text-primary" onClick={() => toggleHSort("symbol")}>
-                          Symbol<HSortIcon col="symbol" />
-                        </th>
-                        <th className="px-4 py-3 text-right text-xs font-medium text-text-secondary cursor-pointer select-none hover:text-text-primary" onClick={() => toggleHSort("shares")}>
-                          Shares<HSortIcon col="shares" />
-                        </th>
-                        <th className="px-4 py-3 text-right text-xs font-medium text-text-secondary">
-                          Price
-                        </th>
-                        <th className="px-4 py-3 text-right text-xs font-medium text-text-secondary cursor-pointer select-none hover:text-text-primary" onClick={() => toggleHSort("value")}>
-                          Value<HSortIcon col="value" />
-                        </th>
-                        <th className="hidden md:table-cell px-4 py-3 text-right text-xs font-medium text-text-secondary">
-                          Day Change
-                        </th>
-                        <th className="px-4 py-3 text-right text-xs font-medium text-text-secondary cursor-pointer select-none hover:text-text-primary" onClick={() => toggleHSort("gain")}>
-                          Unrealized gain/loss<HSortIcon col="gain" />
-                        </th>
-                        <th className="px-4 py-3 text-right text-xs font-medium text-text-secondary">
-                          Actions
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {sortedHoldings.slice(0, limit).map((h) => {
-
-                        return (
-                        <tr
-                          key={h.id}
-                          className="border-b border-border-subtle last:border-0 hover:bg-bg-elevated/50"
-                        >
-                          <td data-label="Symbol" className="px-4 py-3">
-                            <div>
-                              <span className="inline-flex items-center gap-2 font-mono font-semibold text-text-primary">
-                                <CompanyMark name={h.sym} kind="stock" />{h.sym}
-                              </span>
-                              {h.quote && (
-                                <p className="text-[10px] text-text-secondary truncate max-w-[120px]">
-                                  {h.quote.name}
-                                </p>
-                              )}
-                            </div>
-                          </td>
-                          <td data-label="Shares" className="px-4 py-3 text-right text-text-primary">
-                            {(
-                              showBalances
-                                ? h.shares % 1 === 0
-                                  ? h.shares.toString()
-                                  : h.shares.toFixed(4)
-                                : "••••"
-                            )}
-                          </td>
-                          <td data-label="Price" className="px-4 py-3 text-right text-text-secondary">
-                            {(
-                              showBalances
-                                ? !h.hasPrice ? "—" : tableMoney(h.price)
-                                : HIDDEN_BALANCE
-                            )}
-                          </td>
-                          <td data-label="Value" className="px-4 py-3 text-right font-semibold text-text-primary">
-                            {h.hasPrice ? showBalances ? tableMoney(h.marketValue) : HIDDEN_BALANCE : "—"}
-                          </td>
-                          <td data-label="Day change" className="hidden md:table-cell px-4 py-3 text-right">
-                            {!h.hasPrice || (!["CASH","CASHCAD"].includes(h.sym) && (!Number.isFinite(h.quote?.change) || !Number.isFinite(h.quote?.changePercent))) ? "—" : showBalances ? (
-                              <span
-                                className={
-                                  h.dayChange >= 0
-                                    ? "text-positive"
-                                    : "text-negative"
-                                }
-                              >
-                                {h.dayChange >= 0 ? "+" : ""}
-                                {tableMoney(h.dayChange)}{" "}
-                                <span className="text-[10px]">
-                                  ({h.dayChangePercent >= 0 ? "+" : ""}
-                                  {h.dayChangePercent.toFixed(2)}%)
-                                </span>
-                              </span>
-                            ) : (
-                              HIDDEN_BALANCE
-                            )}
-                          </td>
-                          <td data-label="Unrealized gain/loss" className="px-4 py-3 text-right">
-                            {!h.hasPrice || (!plausibleFx(fx) && h.cost_currency !== currency) ? <span className="text-xs text-text-secondary">Awaiting data</span> : showBalances ? (
-                              <span
-                                className={
-                                  h.gain >= 0
-                                    ? "text-positive"
-                                    : "text-negative"
-                                }
-                              >
-                                {h.gain >= 0 ? "+" : ""}
-                                {tableMoney(h.gain)}{" "}
-                                {h.costInCurrency > 0 && <span className="text-[10px]">
-                                  ({h.gainPercent >= 0 ? "+" : ""}
-                                  {h.gainPercent.toFixed(2)}%)
-                                </span>}
-                              </span>
-                            ) : (
-                              HIDDEN_BALANCE
-                            )}
-                          </td>
-                          <td data-label="Actions" className="px-4 py-3 text-right">
-                            {(
-                              <div className="flex items-center justify-end gap-1">
-                                <button
-                                  onClick={() => openEdit(h)}
-                                  className="rounded-lg p-1 text-text-secondary hover:bg-accent-blue/10 hover:text-accent-blue"
-                                 aria-label="Edit" title="Edit">
-                                  <Pencil className="h-4 w-4" />
-                                </button>
-                                <button
-                                  onClick={() => handleDelete(h)}
-                                  className="rounded-lg p-1 text-text-secondary hover:bg-negative/10 hover:text-negative"
-                                 aria-label="Delete" title="Delete">
-                                  <Trash2 className="h-4 w-4" />
-                                </button>
-                              </div>
-                            )}
-                          </td>
-                        </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-          )}</PagedList>
-                </div>
-              </div>
-            );
-          })}
+          {showBalances && !missingPrices && totalMarketValue > 0 && (
+            <ReturnReview key={currency} total={totalMarketValue} currency={currency} />
+          )}
         </>
       )}
 
       </>}
 
       {/* Add Modal */}
-<TransactionEditDialog open={!!inlineDivId} title="Edit dividend" saving={saving} onClose={()=>setInlineDivId(null)} onSave={async()=>{if(inlineDivId) await handleInlineDividendSave(inlineDivId);}}>
+<TransactionEditDialog open={!!inlineDivId} title="Edit dividend" saving={saving} onClose={()=>setInlineDivId(null)} onSave={async()=>{if(inlineDivId) await handleInlineDividendSave(inlineDivId);}}
+        deleteLabel="Delete dividend" onDelete={async()=>{const record=dividends.find(d=>d.id===inlineDivId); if(record) await handleDeleteDividend(record);}}>
 <div className="grid gap-5 sm:grid-cols-2"><DateField value={editDivDate} onChange={setEditDivDate} /><AmountField value={editDivAmount} onChange={setEditDivAmount} /></div>
 <label className="flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" checked={editDivReinvested} onChange={event=>setEditDivReinvested(event.target.checked)} />Reinvested</label>
 <EditField label="Notes"><textarea aria-label="Notes" value={editDivNotes} onChange={event=>setEditDivNotes(event.target.value)} /></EditField></TransactionEditDialog>
@@ -1053,6 +1072,28 @@ export function StocksContent() {
         title="Add holding"
       >
         {holdingForm(handleAdd, "Add holding")}
+      </Modal>
+
+      {/* Holding details: one line in the list, everything here */}
+      <Modal
+        open={!!openHolding && !editing}
+        onClose={() => setOpenHoldingId(null)}
+        title={openHolding ? CASH_SYMBOL_CURRENCY[openHolding.sym] ? `${CASH_SYMBOL_CURRENCY[openHolding.sym]} cash` : openHolding.sym : "Holding"}
+      >
+        {openHolding && <HoldingDetails
+          holding={openHolding}
+          account={accounts.find((a) => a.id === openHolding.account_id)}
+          money={(value) => {
+            const native = accounts.find((a) => a.id === openHolding.account_id)?.currency ?? currency;
+            if (!showBalances) return HIDDEN_BALANCE;
+            return currency !== native && !plausibleFx(fx) ? "—" : formatMoney(convertCurrency(value, currency, native, fx), native);
+          }}
+          visible={showBalances}
+          gainKnown={openHolding.hasPrice && (plausibleFx(fx) || openHolding.cost_currency === currency)}
+          onEdit={() => { setOpenHoldingId(null); openEdit(openHolding); }}
+          onDividend={() => { setOpenHoldingId(null); openDividendModal(openHolding); }}
+          onDelete={() => handleDelete(openHolding)}
+        />}
       </Modal>
 
       {/* Edit Modal */}
@@ -1078,48 +1119,30 @@ export function StocksContent() {
           </Button>
         </div>
 
-        {/* Dividend summary cards */}
-        <div className="mb-4 grid gap-4 sm:grid-cols-3">
-          <div className="rounded-card bg-bg-secondary p-5 shadow-e1">
-            <p className="text-xs text-text-secondary">Total dividends</p>
-            <p className="mt-1 text-lg font-semibold text-text-primary">
-              {dividendFxMissing ? "—" : m(totalDividends)}
-            </p>
-          </div>
-          <div className="rounded-card bg-bg-secondary p-5 shadow-e1">
-            <p className="text-xs text-text-secondary">YTD Dividends</p>
-            <p className="mt-1 text-lg font-semibold text-text-primary">
-              {dividendFxMissing ? "—" : m(ytdDividends)}
-            </p>
-          </div>
-          <div className="rounded-card bg-bg-secondary p-5 shadow-e1">
-            <p className="text-xs text-text-secondary">YTD dividends / current cost</p>
-            <p className="mt-1 text-lg font-semibold text-text-primary">
-              {!missingPrices && !dividendFxMissing && showBalances && totalCostBasis > 0
-                ? `${((ytdDividends / totalCostBasis) * 100).toFixed(2)}%`
-                : showBalances
-                  ? "—"
-                  : HIDDEN_BALANCE}
-            </p>
-          </div>
-        </div>
+        {dividends.length > 0 && (
+          <dl className="mb-4 rounded-card bg-bg-secondary px-5 py-2 shadow-e1 max-sm:divide-y max-sm:divide-border-subtle sm:grid sm:grid-cols-3 sm:gap-6 sm:py-5">
+            {[
+              ["All time", dividendFxMissing ? "—" : m(totalDividends)],
+              ["This year", dividendFxMissing ? "—" : m(ytdDividends)],
+              ["This year, as a share of cost", !showBalances ? HIDDEN_BALANCE : !missingPrices && !dividendFxMissing && totalCostBasis > 0 ? `${((ytdDividends / totalCostBasis) * 100).toFixed(2)}%` : "—"],
+            ].map(([label, value]) => (
+              <div key={label} className="flex items-baseline justify-between gap-4 py-3 sm:block sm:py-0">
+                <dt className="text-footnote text-text-secondary">{label}</dt>
+                <dd className="text-headline tabular-nums text-text-primary sm:mt-1">{value}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
 
         {/* Per-symbol dividend totals */}
-        {!dividendFxMissing && Object.keys(dividendsBySymbol).length > 0 && showBalances && (
+        {!dividendFxMissing && Object.keys(dividendsBySymbol).length > 1 && showBalances && (
           <div className="mb-4 flex flex-wrap gap-2">
             {Object.entries(dividendsBySymbol)
               .sort((a, b) => b[1] - a[1])
               .map(([sym, total]) => (
-                <span
-                  key={sym}
-                  className="rounded-xl border border-border-subtle bg-bg-elevated px-3 py-1.5 text-xs"
-                >
-                  <span className="font-mono font-semibold text-accent-purple">
-                    {sym}
-                  </span>
-                  <span className="ml-2 text-text-primary">
-                    {formatMoney(total, currency)}
-                  </span>
+                <span key={sym} className="rounded-full bg-bg-elevated px-3 py-1.5 text-footnote">
+                  <span className="font-semibold text-text-primary">{sym}</span>
+                  <span className="ml-2 tabular-nums text-text-secondary">{formatMoney(total, currency)}</span>
                 </span>
               ))}
           </div>
@@ -1128,7 +1151,7 @@ export function StocksContent() {
         {/* Dividend history table */}
         {dividends.length > 0 ? (
           <div className="ledger-frame overflow-x-auto rounded-2xl border border-border-subtle">
-            <div className="ledger-order">
+            <div className="ledger-order" hidden={dividends.length < SORT_WORTH_IT}>
               <label htmlFor="dividends-order">Sort by</label>
               <select id="dividends-order" value={dSortKey} onChange={e => toggleDSort(e.target.value as typeof dSortKey)}>
                 {["date", "symbol", "amount"].map(key => <option key={key} value={key}>{key.charAt(0).toUpperCase() + key.slice(1)}</option>)}
@@ -1178,6 +1201,14 @@ export function StocksContent() {
                     key={d.id}
                     className="border-b border-border-subtle last:border-0 hover:bg-bg-elevated/50"
                   >
+                    <PhoneRow
+                      action="Edit dividend"
+                      onOpen={() => startInlineDividend(d)}
+                      mark={<CompanyMark name={d.symbol} kind="stock" size={36} initial />}
+                      title={d.symbol}
+                      meta={metaLine(shortDate(d.date), d.reinvested && "Reinvested", d.notes)}
+                      amount={<span className="text-positive">{showBalances ? `+${formatMoney(d.amount, d.currency)}` : HIDDEN_BALANCE}</span>}
+                    />
                     <td data-label="Date" className="px-4 py-3 text-text-secondary">
                       {(
                         new Date(d.date + "T00:00:00").toLocaleDateString(
@@ -1234,7 +1265,7 @@ export function StocksContent() {
           </div>
         ) : (
           <div className="rounded-2xl border border-border-subtle bg-bg-secondary p-6 text-center text-sm text-text-secondary">
-            No dividends recorded yet. Click &quot;Log Dividend&quot; to add one.
+            No dividends recorded yet.
           </div>
         )}
       </div>
@@ -1344,5 +1375,61 @@ export function StocksContent() {
         </form>
       </Modal>
     </>
+  );
+}
+
+type PricedHolding = Holding & {
+  sym: string; quote?: { name: string; change: number; changePercent: number }; hasPrice: boolean; price: number;
+  marketValue: number; costInCurrency: number; gain: number; gainPercent: number; dayChange: number; dayChangePercent: number;
+};
+
+const formatShares = (shares: number) => shares.toLocaleString("en-US", { maximumFractionDigits: 6 });
+
+/** A signed, colored amount. Pass the absolute figure as children; the sign comes from `value`. */
+function Change({ value, children }: { value: number; children: ReactNode }) {
+  const flat = Math.abs(value) < 0.005;
+  return <span className={flat ? undefined : value > 0 ? "text-positive" : "text-negative"}>{flat ? "" : value > 0 ? "+" : "-"}{children}</span>;
+}
+
+function HoldingDetails({ holding: h, account, money, visible, gainKnown, onEdit, onDividend, onDelete }: {
+  holding: PricedHolding;
+  account?: { name: string };
+  money: (value: number) => string;
+  visible: boolean;
+  gainKnown: boolean;
+  onEdit: () => void;
+  onDividend: () => void;
+  onDelete: () => Promise<unknown>;
+}) {
+  const cash = isCashSymbol(h.sym);
+  const dayKnown = h.hasPrice && Number.isFinite(h.quote?.change) && Number.isFinite(h.quote?.changePercent);
+  const rows: [string, ReactNode][] = cash
+    ? [["Account", account?.name ?? "—"], ["Value", h.hasPrice ? money(h.marketValue) : "—"]]
+    : [
+        ["Account", account?.name ?? "—"],
+        ["Value", h.hasPrice ? money(h.marketValue) : "—"],
+        ["Shares", visible ? formatShares(h.shares) : HIDDEN_BALANCE],
+        ["Price", h.hasPrice ? money(h.price) : "—"],
+        ["Today", !dayKnown ? "—" : !visible ? HIDDEN_BALANCE : <Change value={h.dayChange}>{money(Math.abs(h.dayChange))} ({Math.abs(h.dayChangePercent).toFixed(2)}%)</Change>],
+        ["Cost", gainKnown ? money(h.costInCurrency) : "—"],
+        ["Unrealized gain/loss", !gainKnown ? "—" : !visible ? HIDDEN_BALANCE : <Change value={h.gain}>{money(Math.abs(h.gain))}{h.costInCurrency > 0 && ` (${Math.abs(h.gainPercent).toFixed(2)}%)`}</Change>],
+      ];
+  return (
+    <div className="space-y-5">
+      {!cash && h.quote?.name && h.quote.name !== h.sym && <p className="-mt-4 text-subhead text-text-secondary">{h.quote.name}</p>}
+      <dl className="divide-y divide-border-subtle">
+        {rows.map(([label, value]) => (
+          <div key={label} className="flex items-baseline justify-between gap-4 py-3 text-subhead">
+            <dt className="text-text-secondary">{label}</dt>
+            <dd className="text-right font-medium tabular-nums text-text-primary">{value}</dd>
+          </div>
+        ))}
+      </dl>
+      <EditActions actions={[
+        { label: cash ? "Edit cash" : "Edit holding", icon: <Pencil aria-hidden />, onSelect: onEdit },
+        ...(cash ? [] : [{ label: "Log dividend", icon: <DollarSign aria-hidden />, onSelect: onDividend }]),
+        { label: "Delete holding", icon: <Trash2 aria-hidden />, destructive: true, onSelect: onDelete },
+      ]} />
+    </div>
   );
 }
