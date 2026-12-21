@@ -1,5 +1,8 @@
 "use client";
 
+import { RatesNotice } from "../components/rates-notice";
+import { Menu } from "../components/ds/overlays";
+import { confirmAction } from "../components/confirm-dialog";
 import { useState, useEffect } from "react";
 import { Badge, Button, IconButton, Money, ProgressRing, Stagger, Surface } from "../components/ds";
 import { OptionRow } from "../components/option-rows";
@@ -27,7 +30,7 @@ import {
   Circle,
   ArrowRight,
   Pencil,
-  Trash2,
+  Trash2, MoreHorizontal,
   CalendarClock,
   TrendingUp,
   Wallet,
@@ -310,9 +313,15 @@ export function GoalsContent() {
   };
 
   const handleDeleteGoal = async (goal: Goal) => {
-    if (!confirm(`Delete goal "${goal.name}"?`)) return;
-    await deleteGoalApi(goal.id);
-    await refresh();
+    await confirmAction({
+      title: `Delete ${goal.name}?`,
+      description: "The money stays in its accounts. Only the goal is deleted.",
+      confirmLabel: "Delete goal",
+      run: async () => {
+        await deleteGoalApi(goal.id);
+        await refresh();
+      },
+    });
   };
 
   const handleContribute = async (goalId: string) => {
@@ -451,7 +460,7 @@ export function GoalsContent() {
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="sm:col-span-2">
           <AmountField id="goals-field-2" label="Target amount" value={goalTarget} onChange={setGoalTarget} currency={baseCurrency} />
-          <p className="mt-1 text-[11px] text-text-secondary">Leave empty for no target</p>
+          <p className="mt-1 text-xs text-text-secondary">Leave empty for no target</p>
         </div>
         <div>
           <label className="money-label" htmlFor="goals-field-3">
@@ -510,7 +519,7 @@ export function GoalsContent() {
                       placeholder="Optional"
                       className="money-input tabular-nums"
                     />
-                    <span className="mt-1 block text-[11px] text-text-secondary">Leave empty to share this account&apos;s balance automatically</span>
+                    <span className="mt-1 block text-xs text-text-secondary">Leave empty to share this account&apos;s balance automatically</span>
                   </label>
                 </OptionRow>
               );
@@ -578,7 +587,7 @@ export function GoalsContent() {
     <>
       <div data-tour="goals-header">
       <PageHeader
-        title="Goals"
+        title="Goals" quiet
         description="Progress toward each goal. Investment accounts count at market value plus cash."
         action={
           <Button onClick={openAdd}>
@@ -586,6 +595,7 @@ export function GoalsContent() {
           </Button>
         }
       />
+      <RatesNotice fx={fx} base={baseCurrency} currencies={accounts.map((x) => x.currency)} />
       </div>
 
       {goals.length === 0 ? (
@@ -634,20 +644,16 @@ export function GoalsContent() {
                     </span>
                   )}
                   <div className="-mr-2 -mt-2 flex items-center">
-                    <IconButton
-                      size="sm"
-                      label={isManuallyComplete ? "Mark as not complete" : "Mark as complete"}
-                      onClick={() => handleToggleComplete(goal)}
-                      className={isManuallyComplete ? "text-positive hover:text-positive" : undefined}
-                    >
-                      {isManuallyComplete ? <CheckCircle2 /> : <Circle />}
-                    </IconButton>
-                    <IconButton size="sm" label="Edit" onClick={() => openEdit(goal)}>
-                      <Pencil />
-                    </IconButton>
-                    <IconButton size="sm" label="Delete" onClick={() => handleDeleteGoal(goal)} className="hover:text-negative">
-                      <Trash2 />
-                    </IconButton>
+                    <Menu
+                      trigger={<IconButton size="sm" label={`More for ${goal.name}`}><MoreHorizontal /></IconButton>}
+                      groups={[
+                        [
+                          { label: "Edit goal", icon: <Pencil />, onSelect: () => openEdit(goal) },
+                          { label: isManuallyComplete ? "Mark as not complete" : "Mark as complete", icon: isManuallyComplete ? <Circle /> : <CheckCircle2 />, onSelect: () => handleToggleComplete(goal) },
+                        ],
+                        [{ label: "Delete goal", icon: <Trash2 />, destructive: true, onSelect: () => handleDeleteGoal(goal) }],
+                      ]}
+                    />
                   </div>
                 </div>
 
@@ -936,7 +942,7 @@ export function GoalsContent() {
               Increase destination account allocation
             </label>
             {contributeAmount && parseFloat(contributeAmount) > 0 && (
-              <p className="text-[11px] text-text-secondary">
+              <p className="text-xs text-text-secondary">
                 Preview: transfer {formatMoney(parseFloat(contributeAmount) || 0, contributeTargetAccount?.currency ?? baseCurrency)}
                 {decreaseSourceSplit ? " · source split -" + (contributeAmount || "0") : ""}
                 {increaseDestSplit ? " · dest split +" + (contributeAmount || "0") : ""}

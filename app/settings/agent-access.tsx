@@ -1,5 +1,6 @@
 "use client";
 
+import { confirmAction } from "../components/confirm-dialog";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -203,12 +204,17 @@ export function AgentAccess() {
               disabled={busy}
               className="money-status-negative min-h-11 shrink-0"
               onClick={() => {
-                if (confirm("Revoke access for " + k.label + "?"))
-                  void run(async () => {
+                void confirmAction({
+                  title: `Revoke access for ${k.label}?`,
+                  description: "Anything using this key stops working right away.",
+                  confirmLabel: "Revoke",
+                }).then((confirmed) => {
+                  if (confirmed) void run(async () => {
                     await request("DELETE", { id: k.id });
                     setSecret("");
                     await load();
                   });
+                });
               }}
             >
               Revoke

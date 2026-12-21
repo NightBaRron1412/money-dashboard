@@ -62,7 +62,7 @@ test("daily changes replace the current estimate without scrolling or shifting t
 
   const hero = page.locator(".money-worth-surface");
   const chart = hero.locator('[tabindex="0"][role="img"]');
-  const estimate = hero.getByText("After-tax net worth");
+  const estimate = hero.getByText(/^Range start/);
   for (const width of page.viewportSize()!.width < 600 ? [320, 390] : [1440]) {
     await page.setViewportSize({ width, height: 1000 });
     await page.goto("/demo", { waitUntil: "domcontentloaded" });
@@ -113,16 +113,17 @@ test("a selected day stays visible after release and can be stepped and dismisse
   await expect(day).toHaveAttribute("datetime", first!);
   await hero.getByRole("button", { name: "Done" }).click();
   await expect(hero.locator(".worth-tip")).toHaveCount(0);
-  await expect(hero.getByText("After-tax net worth")).toBeVisible();
+  await expect(hero.getByText(/^Range start/)).toBeVisible();
 });
 
-test("category tiles open the selected month and override stale filters", async ({ page }) => {
+test("category tiles open the selected month and override stale filters", async ({ page, isMobile }) => {
   await page.addInitScript(() => localStorage.setItem("demo-tour-completed", "true"));
   await page.route("**/api/stocks**", route => route.fulfill({ json: { results: {} } }));
   await page.goto("/demo/expenses");
   await page.getByRole("searchbox", { name: "Search expenses" }).fill("no-match-xyz");
   await page.locator('a[href="/demo"]:visible').first().click();
   await page.getByRole("radio", {name: "Last month"}).click();
+  if (isMobile) await page.getByRole("button", { name: /^Top categories/ }).click();
   const tile = page.locator(".category-tile").first();
   const href = await tile.getAttribute("href");
   const params = new URL(href!, page.url()).searchParams;

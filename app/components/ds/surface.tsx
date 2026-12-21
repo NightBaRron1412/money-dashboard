@@ -91,7 +91,7 @@ export function ListRow({
     <>
       {leading ? <span className="flex shrink-0 items-center">{leading}</span> : null}
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-body font-medium text-text-primary">{title}</span>
+        <span className="line-clamp-2 break-words text-body font-medium text-text-primary">{title}</span>
         {subtitle ? <span className="mt-0.5 block truncate text-footnote text-text-secondary">{subtitle}</span> : null}
       </span>
       {trailing || trailingSub ? (

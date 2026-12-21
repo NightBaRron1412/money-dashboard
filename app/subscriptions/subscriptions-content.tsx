@@ -1,5 +1,9 @@
 "use client";
 
+import { EditActions } from "../components/transaction-edit-dialog";
+import { Button } from "../components/ds/button";
+import { PhoneRow, shortDate } from "../components/phone-row";
+import { confirmAction } from "../components/confirm-dialog";
 import { CompanyMark } from "../components/company-mark";
 
 import { PagedList } from "../components/paged-list";
@@ -22,6 +26,7 @@ import {
   todayEST,
   PageSkeleton,
   PageLoadError,
+  useIsPhone,
 } from "../components/money-ui";
 import {
   CreditCard,
@@ -256,6 +261,7 @@ export function SubscriptionsContent() {
   const totalYearly = useMemo(() => totalMonthly * 12, [totalMonthly]);
 
   const today = todayEST();
+  const phone = useIsPhone();
   const ratesMissing = !plausibleFx(fx) && activeSubs.some(s => s.currency !== baseCurrency);
   const dueDays = activeSubs.map(s => renewalDays(s.next_billing, today));
   const upcomingCount = dueDays.filter(days => days >= 0 && days <= 7).length;
@@ -358,9 +364,17 @@ export function SubscriptionsContent() {
   };
 
   const handleDelete = async (sub: Subscription) => {
-    if (!confirm(`Delete "${sub.name}" subscription?`)) return;
-    await deleteSubscription(sub.id);
-    await refresh();
+    await confirmAction({
+      title: `Delete ${sub.name}?`,
+      description: "Payments you already logged stay in Expenses.",
+      confirmLabel: "Delete subscription",
+      run: async () => {
+        await deleteSubscription(sub.id);
+        await refresh();
+        setShowModal(false);
+        setEditing(null);
+      },
+    });
   };
 
   const advanceNextBilling = (currentDate: string, freq: RecurrenceFrequency): string => {
@@ -514,16 +528,26 @@ export function SubscriptionsContent() {
     return (
       <tr
         key={sub.id}
-        className={`border-b border-border-subtle last:border-0 hover:bg-bg-elevated/50 ${
-          !sub.is_active ? "opacity-50" : ""
-        }`}
+        className="border-b border-border-subtle last:border-0 hover:bg-bg-elevated/50"
       >
+        <PhoneRow
+          action="Edit subscription"
+          onOpen={() => openEdit(sub)}
+          mark={<CompanyMark name={sub.name} size={36} initial />}
+          title={sub.name}
+          meta={<span className={isOverdue ? "text-negative" : undefined}>
+            {!sub.is_active ? "Paused" : isOverdue ? `${Math.abs(days)} day${days === -1 ? "" : "s"} overdue` : days === 0 ? "Due today" : isSoon ? `Due in ${days} day${days === 1 ? "" : "s"}` : shortDate(sub.next_billing)}
+          </span>}
+          amount={showBalances ? formatMoney(sub.amount, sub.currency ?? baseCurrency) : HIDDEN_BALANCE}
+          detail={frequencyLabel(sub.frequency)}
+          trailing={sub.is_active && (isOverdue || isSoon) && <Button size="sm" variant="secondary" aria-label={`Mark ${sub.name} paid`} onClick={() => openPaymentModal(sub)}>Paid</Button>}
+        />
         <td className="px-4 py-3" data-field="merchant">
           {(
             <div className="flex max-w-[240px] flex-wrap items-center gap-1.5">
               <span className="inline-flex min-w-0 items-center gap-2 font-medium text-text-primary" title={sub.name}><CompanyMark name={sub.name} size={26} initial /><span className="min-w-0 break-words">{sub.name}</span></span>
               {sub.category && (
-                <span className="shrink-0 rounded-full bg-accent-purple/20 px-2 py-0.5 text-[10px] font-medium text-accent-purple brightness-125">
+                <span className="shrink-0 rounded-full bg-bg-elevated px-2 py-0.5 text-xs font-medium text-text-secondary">
                   {sub.category}
                 </span>
               )}
@@ -534,7 +558,7 @@ export function SubscriptionsContent() {
           {(
             <>
               {showBalances ? formatMoney(sub.amount, sub.currency ?? baseCurrency) : HIDDEN_BALANCE}
-              <span className="ml-1 text-[10px] font-normal text-text-secondary">
+              <span className="ml-1 text-xs font-normal text-text-secondary">
                 /{frequencyLabel(sub.frequency).toLowerCase()}
               </span>
             </>
@@ -546,7 +570,7 @@ export function SubscriptionsContent() {
               {showBalances
                 ? !plausibleFx(fx) && sub.currency !== baseCurrency ? "—" : formatMoney(convertCurrency(subscriptionMonthlyEquivalent(sub.amount, sub.frequency), sub.currency ?? baseCurrency, baseCurrency, fx), baseCurrency)
                 : HIDDEN_BALANCE}
-              <span className="text-[10px]">/mo</span>
+              <span className="text-xs">/mo</span>
             </>
           )}
         </td>
@@ -566,10 +590,10 @@ export function SubscriptionsContent() {
                 day: "numeric",
               })}
               {isOverdue && (
-                <span className="ml-1 text-[10px]">({Math.abs(days)}d overdue)</span>
+                <span className="ml-1 text-xs">({Math.abs(days)}d overdue)</span>
               )}
               {isSoon && !isOverdue && (
-                <span className="ml-1 text-[10px]">
+                <span className="ml-1 text-xs">
                   ({days === 0 ? "today" : `in ${days}d`})
                 </span>
               )}
@@ -585,7 +609,7 @@ export function SubscriptionsContent() {
                   className="rounded-lg p-1 text-text-secondary hover:bg-positive/10 hover:text-positive"
                   aria-label="Mark as paid" title="Mark as paid"
                 >
-                  <Check className="h-4 w-4" /><span className="subscription-pay-label">Mark paid</span>
+                  <Check className="h-4 w-4" />
                 </button>
               )}
               <button
@@ -626,7 +650,7 @@ export function SubscriptionsContent() {
     <>
       <div data-tour="subscriptions-header">
       <PageHeader
-        title="Subscriptions"
+        title="Subscriptions" quiet
         description="Upcoming renewals, what recurring bills cost, and which ones need a payment matched"
         action={
           <button
@@ -651,6 +675,8 @@ export function SubscriptionsContent() {
           value={ratesMissing ? "Awaiting rates" : m(totalYearly)}
           icon={<CreditCard className="h-5 w-5" />}
         />
+        {/* On a phone the list itself is in view and says both. */}
+        {!phone && <>
         <StatCard
           title="Active subs"
           value={activeSubs.length.toString()}
@@ -667,85 +693,8 @@ export function SubscriptionsContent() {
           subtitle={overdue ? "Within 7 days · " + overdue + " past due" : "Within 7 days"}
           icon={<Calendar className="h-5 w-5" />}
         />
+        </>}
       </div>
-
-      {showBalances && !ratesMissing && <CostReview items={activeSubs} currency={baseCurrency} fx={fx} />}
-      {/* Category breakdown */}
-      {!ratesMissing && byCategory.length > 0 && showBalances && (
-        <div className="mb-6 rounded-2xl border border-border-subtle bg-bg-secondary p-5">
-          <h3 className="mb-3 text-sm font-semibold text-text-primary">
-            Monthly by category
-          </h3>
-          <div className="flex flex-wrap gap-2">
-            {byCategory.map(([cat, amt]) => (
-              <div
-                key={cat}
-                className="rounded-full bg-bg-elevated px-3 py-1.5 text-footnote"
-              >
-                <span className="text-text-secondary">{cat}</span>
-                <span className="ml-2 font-semibold text-text-primary">
-                  {formatMoney(amt, baseCurrency)}/mo
-                </span>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* Detected subscriptions (AI) */}
-      {detectedSubs.length > 0 && (
-        <div className="money-surface mb-6 p-5 sm:p-6">
-          <h3 className="mb-1 flex items-center gap-3 font-display text-headline text-text-primary">
-            <span className="flex h-8 w-8 items-center justify-center rounded-[10px] bg-accent/10 text-accent"><Sparkles className="h-4 w-4" /></span>
-            Detected recurring charges
-          </h3>
-          <p className="mb-4 text-subhead text-text-secondary">
-            These look like subscriptions based on your transaction history.
-          </p>
-          <div className="space-y-2">
-            {detectedSubs.map((d) => (
-              <div
-                key={d.merchant}
-                className="detected-bill flex items-center justify-between gap-3 rounded-tile bg-bg-elevated px-4 py-3"
-              >
-                <div>
-                  <p className="flex items-center gap-2 text-sm font-medium text-text-primary"><CompanyMark name={d.merchant} size={26} initial /> {d.merchant}</p>
-                  <p className="text-xs text-text-secondary">
-                    {showBalances ? "≈" + formatMoney(d.avgAmount, d.currency as CurrencyCode) : HIDDEN_BALANCE} / {d.frequency} &middot; {d.occurrences} occurrences &middot; {d.confidence}% confidence
-                  </p>
-                </div>
-                <div className="flex items-center gap-2">
-                  <button
-                    onClick={() => handleAddDetected(d)}
-                    disabled={saving}
-                    className="inline-flex h-8 items-center rounded-full bg-accent-fill px-3.5 text-footnote font-semibold text-white transition-[transform,opacity] duration-press hover:opacity-90 active:scale-[0.97] disabled:opacity-60"
-                  >
-                    <Plus className="mr-1 inline h-3 w-3" />
-                    Add
-                  </button>
-                  <button
-                    onClick={async () => {
-                      setDetectedSubs((prev) => prev.filter((s) => s.merchant !== d.merchant));
-                      try {
-                        await fetch("/api/ai/dismiss-merchant", {
-                          method: "POST",
-                          headers: { "Content-Type": "application/json" },
-                          body: JSON.stringify({ merchant: d.merchant }),
-                        });
-                      } catch { /* silent */ }
-                    }}
-                    className="flex h-8 w-8 items-center justify-center rounded-full text-text-secondary hover:bg-text-primary/[0.06] hover:text-text-primary"
-                    aria-label={`Dismiss ${d.merchant}`}
-                    title="Dismiss — won't show again"
-                  >
-                    <X className="h-4 w-4" />
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
 
       {subscriptions.length === 0 ? (
         <EmptyState
@@ -833,6 +782,84 @@ export function SubscriptionsContent() {
             </div>
           )}
         </>
+      )}
+
+      {showBalances && !ratesMissing && <CostReview items={activeSubs} currency={baseCurrency} fx={fx} />}
+      {/* Category breakdown */}
+      {!ratesMissing && byCategory.length > 0 && showBalances && (
+        <div className="mb-6 rounded-2xl border border-border-subtle bg-bg-secondary p-5">
+          <h3 className="mb-3 text-sm font-semibold text-text-primary">
+            Monthly by category
+          </h3>
+          <div className="flex flex-wrap gap-2">
+            {byCategory.map(([cat, amt]) => (
+              <div
+                key={cat}
+                className="rounded-full bg-bg-elevated px-3 py-1.5 text-footnote"
+              >
+                <span className="text-text-secondary">{cat}</span>
+                <span className="ml-2 font-semibold text-text-primary">
+                  {formatMoney(amt, baseCurrency)}/mo
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Detected subscriptions (AI) */}
+      {detectedSubs.length > 0 && (
+        <div className="money-surface mb-6 p-5 sm:p-6">
+          <h3 className="mb-1 flex items-center gap-3 font-display text-headline text-text-primary">
+            <span className="flex h-8 w-8 items-center justify-center rounded-[10px] bg-accent/10 text-accent"><Sparkles className="h-4 w-4" /></span>
+            Detected recurring charges
+          </h3>
+          <p className="mb-4 text-subhead text-text-secondary">
+            These look like subscriptions based on your transaction history.
+          </p>
+          <div className="space-y-2">
+            {detectedSubs.map((d) => (
+              <div
+                key={d.merchant}
+                className="detected-bill flex items-center justify-between gap-3 rounded-tile bg-bg-elevated px-4 py-3"
+              >
+                <div>
+                  <p className="flex items-center gap-2 text-sm font-medium text-text-primary"><CompanyMark name={d.merchant} size={26} initial /> {d.merchant}</p>
+                  <p className="text-xs text-text-secondary">
+                    {showBalances ? "≈" + formatMoney(d.avgAmount, d.currency as CurrencyCode) : HIDDEN_BALANCE} / {d.frequency} &middot; {d.occurrences} occurrences &middot; {d.confidence}% confidence
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={() => handleAddDetected(d)}
+                    disabled={saving}
+                    className="inline-flex h-8 items-center rounded-full bg-bg-secondary px-3.5 text-footnote font-semibold text-text-primary transition-[transform,opacity] duration-press hover:opacity-90 active:scale-[0.97] disabled:opacity-60"
+                  >
+                    <Plus className="mr-1 inline h-3 w-3" />
+                    Add
+                  </button>
+                  <button
+                    onClick={async () => {
+                      setDetectedSubs((prev) => prev.filter((s) => s.merchant !== d.merchant));
+                      try {
+                        await fetch("/api/ai/dismiss-merchant", {
+                          method: "POST",
+                          headers: { "Content-Type": "application/json" },
+                          body: JSON.stringify({ merchant: d.merchant }),
+                        });
+                      } catch { /* silent */ }
+                    }}
+                    className="flex h-8 w-8 items-center justify-center rounded-full text-text-secondary hover:bg-text-primary/[0.06] hover:text-text-primary"
+                    aria-label={`Dismiss ${d.merchant}`}
+                    title="Dismiss and stop suggesting"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
       )}
 
       {/* Add / Edit Modal */}
@@ -936,7 +963,7 @@ export function SubscriptionsContent() {
             <label className="money-label" htmlFor="subscriptions-field-8">
               Default pay from (account or card)
             </label>
-            <p className="mb-2 text-[11px] text-text-secondary">
+            <p className="mb-2 text-xs text-text-secondary">
               Link this subscription to an account or credit card. When you mark as paid, this will be pre-selected (you can still change it).
             </p>
             <select
@@ -970,6 +997,10 @@ export function SubscriptionsContent() {
               {formError}
             </p>
           )}
+          {editing && <EditActions disabled={saving} actions={[
+            ...(editing.is_active ? [{ label: "Mark as paid", icon: <Check aria-hidden />, onSelect: () => { setShowModal(false); openPaymentModal(editing); setEditing(null); } }] : []),
+            { label: "Delete subscription", icon: <Trash2 aria-hidden />, destructive: true, onSelect: () => handleDelete(editing) },
+          ]} />}
           <div className="flex gap-3 pt-2">
             <button
               type="button"
@@ -1060,7 +1091,7 @@ export function SubscriptionsContent() {
                       <input type="radio" name="renewal-match" checked={matchedTxId === t.id} onChange={() => setMatchedTxId(t.id)} />
                       <span className="min-w-0 flex-1">
                         <span className="block truncate tabular-nums text-text-primary">{t.date} · {t.merchant ?? t.notes} · {formatMoney(t.amount, t.currency)}</span>
-                        <span className="block text-[11px] text-text-secondary">{match.reason}</span>
+                        <span className="block text-xs text-text-secondary">{match.reason}</span>
                       </span>
                     </label>
                   );

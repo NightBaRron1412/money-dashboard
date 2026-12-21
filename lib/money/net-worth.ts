@@ -4,18 +4,28 @@ import { getInvestmentCash } from "./account-balances";
 export interface NetWorthParts {
   cashBase: number;
   holdingsBase: number;
-  dividendsBase: number;
   creditCardDebtBase: number;
 }
 
-/** Keep every dashboard, snapshot, and AI net-worth calculation identical. */
+/**
+ * Keep every dashboard, snapshot, and AI net-worth calculation identical.
+ * Dividends are not a part: a paid dividend is already in the broker cash
+ * inside `holdingsBase`, so adding the dividend log would count it twice.
+ */
 export function computeNetWorthBase(parts: NetWorthParts): number {
   return (
     parts.cashBase +
-    parts.holdingsBase +
-    parts.dividendsBase -
+    parts.holdingsBase -
     parts.creditCardDebtBase
   );
+}
+
+/**
+ * A saved day's total under today's rule. Older snapshots added the dividend
+ * log on top and recorded how much in `dividends_base`; newer ones save 0.
+ */
+export function snapshotTotal(snapshot: { total_base: number; dividends_base: number }): number {
+  return snapshot.total_base - (snapshot.dividends_base ?? 0);
 }
 
 

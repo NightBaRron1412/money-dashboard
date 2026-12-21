@@ -149,6 +149,7 @@ Use the semantic Tailwind names, never raw palette classes such as `text-red-400
 Opacity modifiers (`bg-accent/10`, `border-negative/30`) work on every token and follow the theme.
 `accent-blue` and `accent-purple` are legacy aliases of `accent`; prefer `accent` in new code.
 Status colors appear only when there is news. A normal expense amount is ink, not red.
+Green is only for gains and income, never decoration; switches and progress use the accent.
 
 ## Typography
 
@@ -166,6 +167,12 @@ size grows, slightly open below 14px. Nothing smaller than 12px. Money figures a
 4pt grid; spacing tokens `--space-1` to `--space-20` (4 to 80px). Cards pad 20px on phones,
 24 to 28px on desktop. Sections sit 40px apart on desktop, 28px on phones. Reading blocks cap
 at 70 characters. Content max width 1400px.
+
+On phones a table row becomes a `PhoneRow`: name and amount, one quiet line, and the whole row opens
+the record. Delete and other actions live in that dialog, and `confirmAction` asks before removing.
+Secondary Overview sections fold with `PhoneCollapse`. Records that are cards on desktop
+(accounts) list as `RowContent` rows on phones, with details and actions in a sheet. List filters fold
+behind a button (`SectionFilters`), and the toolbar takes over the page title once it scrolls away.
 
 ## Elevation & Depth
 

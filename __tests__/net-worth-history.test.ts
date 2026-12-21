@@ -28,7 +28,6 @@ const base = (o: Partial<NetWorthHistoryInput>): NetWorthHistoryInput => ({
   accounts: [],
   transactions: [],
   holdings: [],
-  dividends: [],
   creditCards: [],
   creditCardCharges: [],
   creditCardPayments: [],
@@ -39,6 +38,18 @@ const base = (o: Partial<NetWorthHistoryInput>): NetWorthHistoryInput => ({
 });
 
 describe("buildNetWorthHistory", () => {
+  it("reads older snapshots without the dividends they added on top", () => {
+    const { points } = buildNetWorthHistory(base({
+      start: "2026-12-01", end: "2026-12-05", current: 1000,
+      accounts: [account("chq", "checking", 1000)],
+      snapshots: [
+        { ...snapshot("2026-12-02", 1200), dividends_base: 200 },
+        snapshot("2026-12-04", 1000),
+      ],
+    }));
+    expect(points.map((p) => p.value)).toEqual([1000, 1000, 1000, 1000, 1000]);
+  });
+
   it("replays the ledger day by day and ends at today's figure", () => {
     const { points } = buildNetWorthHistory(base({
       current: 1300,

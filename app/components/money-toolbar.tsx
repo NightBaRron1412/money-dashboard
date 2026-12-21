@@ -42,6 +42,8 @@ export function MoneyToolbar({ routeBase = "", demoMode = false, children }: { r
   const router = useRouter();
   const pathname = usePathname();
   const scrolled = useScrolled();
+  // The page's large title hands over to the bar once it has scrolled away.
+  const titled = useScrolled(48);
   const current = allNavItems.find((item) => isActiveHref(pathname, remapHref(item.href, routeBase), routeBase));
 
   useEffect(() => {
@@ -72,12 +74,11 @@ export function MoneyToolbar({ routeBase = "", demoMode = false, children }: { r
   const toggleTheme = () => setTheme(resolvedTheme === "dark" ? "light" : "dark");
 
   return (
-    <header data-scrolled={scrolled || undefined} className="money-toolbar sticky top-0 z-30">
+    <header data-scrolled={scrolled || undefined} data-titled={titled || undefined} className="money-toolbar sticky top-0 z-30">
       <div className="mx-auto flex h-14 max-w-[1400px] items-center justify-between gap-3 px-4 sm:h-16 sm:px-8 lg:px-10 xl:px-12">
         <div className="flex min-w-0 items-center gap-2">
           <span className="flex items-center gap-2 font-display text-headline text-text-primary md:hidden">
             <BrandMark className="h-7 w-7 rounded-[8px] ring-1 ring-black/5 dark:ring-white/15" />
-            <span className="hidden min-[370px]:inline">Money</span>
           </span>
           {demoMode && (
             <span data-tour="nav-anchor" className="rounded-full bg-text-primary/[0.06] px-2.5 py-1 text-caption font-semibold text-text-secondary">
@@ -85,7 +86,7 @@ export function MoneyToolbar({ routeBase = "", demoMode = false, children }: { r
             </span>
           )}
           {current ? (
-            <span aria-hidden className="money-toolbar-title hidden truncate font-display text-headline text-text-primary lg:block">
+            <span aria-hidden className="money-toolbar-title truncate font-display text-headline text-text-primary sm:hidden lg:block">
               {current.label}
             </span>
           ) : null}
@@ -96,7 +97,7 @@ export function MoneyToolbar({ routeBase = "", demoMode = false, children }: { r
             type="button"
             onClick={() => setOpen(true)}
             aria-label="Search pages and actions"
-            className="money-tool-button sm:mr-1 sm:h-9 sm:min-h-0 sm:w-56 md:w-32 sm:justify-start sm:gap-2 sm:rounded-full sm:bg-text-primary/[0.05] sm:px-3 sm:hover:bg-text-primary/[0.08] lg:w-64"
+            className="money-tool-button max-sm:hidden sm:mr-1 sm:h-9 sm:min-h-0 sm:w-56 md:w-32 sm:justify-start sm:gap-2 sm:rounded-full sm:bg-text-primary/[0.05] sm:px-3 sm:hover:bg-text-primary/[0.08] lg:w-64"
           >
             <Search className="h-[18px] w-[18px] sm:h-4 sm:w-4" />
             <span className="hidden flex-1 text-left text-subhead sm:inline">Search</span>

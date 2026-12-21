@@ -1,5 +1,6 @@
 "use client";
 
+import { RatesNotice } from "../components/rates-notice";
 import { useEffect, useState, useMemo } from "react";
 import { useSharedMonth } from "../hooks/use-shared-month";
 import Link from "next/link";
@@ -204,7 +205,7 @@ export function ReportsContent() {
   if (transactions.length === 0) {
     return (
       <>
-        <PageHeader title="Reports" description="How income, spending and savings changed. Tap a category to see its expenses." />
+        <PageHeader title="Reports" quiet description="How income, spending and savings changed. Tap a category to see its expenses." />
         <EmptyState
           icon={<BarChart3 className="h-6 w-6" />}
           title="No data yet"
@@ -241,7 +242,7 @@ export function ReportsContent() {
     <>
       <div data-tour="reports-header">
         <PageHeader
-          title="Reports"
+          title="Reports" quiet
           description="How income, spending and savings changed. Tap a category to see its expenses."
           action={
             <div className="flex flex-wrap items-center gap-2">
@@ -260,6 +261,7 @@ export function ReportsContent() {
             </div>
           }
         />
+        <RatesNotice fx={fx} base={baseCurrency} currencies={transactions.map((x) => x.currency)} />
       </div>
 
       <Stagger className="report-totals grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
@@ -353,7 +355,7 @@ export function ReportsContent() {
                         <span className="truncate text-subhead font-medium text-text-primary">{name}</span>
                         <span className="shrink-0 text-subhead tabular-nums text-text-primary">
                           <Money value={amount} currency={baseCurrency} animate={false} />
-                          <span className="ml-2 text-footnote text-text-tertiary">{showBalances ? `${share}%` : ""}</span>
+                          <span className="ml-2 text-footnote text-text-tertiary">{showBalances ? (share < 1 && amount > 0 ? "<1%" : `${share}%`) : ""}</span>
                         </span>
                       </div>
                       <Meter value={amount / maxAmt} label={`${name}, ${share}% of spending`} />

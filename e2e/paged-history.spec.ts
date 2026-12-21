@@ -14,8 +14,13 @@ for (const [route, label] of [
       })
     );
     await page.goto("/demo/" + route);
-    if (route === "accounts")
-      await page.getByRole("button", { name: "Ledger", exact: true }).first().click();
+    if (route === "accounts") {
+      if (page.viewportSize()!.width < 640) {
+        await page.getByRole("list", { name: "Accounts" }).getByRole("button").first().click();
+        await page.getByRole("dialog").getByRole("button", { name: "View ledger" }).click();
+        await expect(page.getByRole("heading", { name: /^Ledger/ })).toBeInViewport();
+      } else await page.getByRole("button", { name: "Ledger", exact: true }).first().click();
+    }
     const more = page.getByRole("button", { name: "Show more " + label });
     await expect(more).toContainText("20 of");
     const total = Number((await more.innerText()).split("of ").pop());

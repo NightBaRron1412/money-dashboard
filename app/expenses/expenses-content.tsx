@@ -1,5 +1,8 @@
 "use client";
 
+import { RatesNotice } from "../components/rates-notice";
+import { PhoneRow, RowTag, metaLine, shortDate } from "../components/phone-row";
+import { confirmAction } from "../components/confirm-dialog";
 import { CompanyMark } from "../components/company-mark";
 
 import { PagedList } from "../components/paged-list";
@@ -386,9 +389,15 @@ export function ExpensesContent() {
   };
 
   const handleDelete = async (id: string) => {
-    if (!confirm("Delete this expense?")) return;
-    await deleteTransaction(id);
-    await refresh(["transactions", "expenseHistory", "recentExpenses", "creditCardCharges"]);
+    await confirmAction({
+      title: "Delete this expense?",
+      description: "It is removed from your totals and the account it was paid from.",
+      run: async () => {
+        await deleteTransaction(id);
+        await refresh(["transactions", "expenseHistory", "recentExpenses", "creditCardCharges"]);
+        setEditingId(null);
+      },
+    });
   };
 
   const handleDuplicate = async (tx: { date: string; amount: number; currency: CurrencyCode; category: string | null; account_id: string | null; merchant: string | null; is_recurring: boolean; recurrence: RecurrenceFrequency | null; linked_charge_id: string | null; exclude_from_monthly: boolean; personal_share_percent?: number; shared_with?: string | null; goal_id: string | null }) => {
@@ -441,6 +450,8 @@ export function ExpensesContent() {
     }
   };
 
+  const editingTx = editingId ? transactions.find((tx) => tx.id === editingId) : undefined;
+
   const startEdit = (tx: { notes: string | null; id: string; date: string; amount: number; category: string | null; merchant: string | null; is_recurring: boolean; recurrence: RecurrenceFrequency | null; account_id: string | null; exclude_from_monthly: boolean; personal_share_percent?: number; shared_with?: string | null; goal_id: string | null; linked_charge_id: string | null }) => {
     setEditingId(tx.id);
     setEditDate(tx.date);
@@ -467,7 +478,7 @@ export function ExpensesContent() {
     setSaving(true);
     try {
       const amt = parseFloat(editAmount);
-      if (isNaN(amt) || amt <= 0) return;
+      if (isNaN(amt) || amt <= 0) throw new Error("Enter an amount greater than zero.");
       const tx = transactions.find((t) => t.id === id);
       if (!tx) return;
 
@@ -546,8 +557,6 @@ export function ExpensesContent() {
 
       await refresh(["transactions", "expenseHistory", "recentExpenses", "creditCardCharges"]);
       setEditingId(null);
-    } catch (err: unknown) {
-      alert(err instanceof Error ? err.message : "Failed to save changes");
     } finally {
       setSaving(false);
     }
@@ -570,6 +579,7 @@ export function ExpensesContent() {
           </button>
         }
       />
+      <RatesNotice fx={fx} base={baseCurrency} currencies={transactions.map((x) => x.currency)} />
       </div>
 
       <div className="money-expense-summary mb-5 grid gap-3 sm:grid-cols-2">
@@ -726,6 +736,8 @@ export function ExpensesContent() {
                   ? creditCards.find((c) => c.id === linkedCharge.card_id)
                   : null;
                 const note = displayNote(tx.notes, !acct ? linkedCard?.name : null);
+                const goal = tx.goal_id ? goals.find((g) => g.id === tx.goal_id) : null;
+                const paymentCurrency = acct?.currency ?? linkedCard?.currency;
                 const accountDisplay = acct?.name || (linkedCard ? `${linkedCard.name} (card)` : null) || "—";
 
                 return (
@@ -733,6 +745,24 @@ export function ExpensesContent() {
                     key={tx.id}
                     className="border-b border-border-subtle last:border-0 hover:bg-bg-elevated/50"
                   >
+                    <PhoneRow
+                      action="Edit expense"
+                      onOpen={() => startEdit(tx)}
+                      mark={<CompanyMark name={tx.merchant} size={36} initial />}
+                      title={tx.merchant || tx.category || "Expense"}
+                      meta={metaLine(shortDate(tx.date), tx.category || "Other", accountDisplay !== "—" && accountDisplay, note)}
+                      recurring={tx.is_recurring && (tx.recurrence || "regularly")}
+                      amount={showBalances ? formatMoney(tx.amount, tx.currency) : HIDDEN_BALANCE}
+                      detail={showBalances && (showBalance
+                        ? runningBalances[tx.id] != null && `Balance ${formatMoney(runningBalances[tx.id], tx.currency)}`
+                        : paymentCurrency && paymentCurrency !== tx.currency && formatMoney(convertCurrency(tx.amount, tx.currency, paymentCurrency, fx), paymentCurrency))}
+                      tags={((tx.refunded_amount ?? 0) > 0 || (tx.personal_share_percent ?? 100) < 100 || tx.exclude_from_monthly || goal) && <>
+                        {tx.exclude_from_monthly && <RowTag tone="caution">Excluded</RowTag>}
+                        {(tx.refunded_amount ?? 0) > 0 && <RowTag>Refunded {showBalances ? formatMoney(tx.refunded_amount!, tx.currency) : HIDDEN_BALANCE}</RowTag>}
+                        {(tx.personal_share_percent ?? 100) < 100 && <RowTag>Shared{tx.shared_with ? ` with ${tx.shared_with}` : ""} · {tx.personal_share_percent}% yours</RowTag>}
+                        {goal && <RowTag>Goal: {goal.name}</RowTag>}
+                      </>}
+                    />
                     <td className="px-4 py-3 text-text-primary" data-field="date">
                       {(
                         format(new Date(tx.date + "T00:00:00"), "MMM d, yyyy")
@@ -743,10 +773,9 @@ export function ExpensesContent() {
                         <span>
                           -{formatMoney(tx.amount, tx.currency)}
                           {(() => {
-                            const paymentCurrency = acct?.currency ?? linkedCard?.currency;
                             if (paymentCurrency && paymentCurrency !== tx.currency) {
                               const converted = convertCurrency(tx.amount, tx.currency, paymentCurrency, fx);
-                              return <span className="block text-[10px] font-normal text-text-secondary">{formatMoney(converted, paymentCurrency)}</span>;
+                              return <span className="block text-xs font-normal text-text-secondary">{formatMoney(converted, paymentCurrency)}</span>;
                             }
                             return null;
                           })()}
@@ -771,25 +800,22 @@ export function ExpensesContent() {
                               <span className="mt-0.5 block truncate text-xs text-text-secondary" title={tx.notes ?? undefined}>{note}</span>
                             )}
                             {tx.is_recurring && (
-                              <span className="mt-0.5 inline-flex items-center gap-0.5 rounded bg-accent-purple/20 px-1.5 py-0.5 text-[10px] font-semibold text-accent-purple brightness-125" title={tx.recurrence || "recurring"}>
+                              <span className="mt-0.5 inline-flex items-center gap-0.5 rounded bg-bg-elevated px-1.5 py-0.5 text-caption font-medium text-text-secondary brightness-125" title={tx.recurrence || "recurring"}>
                                 <Repeat className="h-2.5 w-2.5" /> {tx.recurrence}
                               </span>
                             )}
-                            {(tx.refunded_amount ?? 0) > 0 && <span className="mt-1 block text-xs text-accent-blue">Refunded {formatMoney(tx.refunded_amount!, tx.currency)} · Net {formatMoney(tx.amount - tx.refunded_amount!, tx.currency)}</span>}
-                            {(tx.personal_share_percent ?? 100) < 100 && <span className="mt-1 block whitespace-normal text-xs text-accent-blue">Shared{tx.shared_with ? ` with ${tx.shared_with}` : ""} · {tx.personal_share_percent}% yours</span>}
+                            {(tx.refunded_amount ?? 0) > 0 && <span className="mt-1 block text-xs text-text-secondary">Refunded {formatMoney(tx.refunded_amount!, tx.currency)} · Net {formatMoney(tx.amount - tx.refunded_amount!, tx.currency)}</span>}
+                            {(tx.personal_share_percent ?? 100) < 100 && <span className="mt-1 block whitespace-normal text-xs text-text-secondary">Shared{tx.shared_with ? ` with ${tx.shared_with}` : ""} · {tx.personal_share_percent}% yours</span>}
                             {tx.exclude_from_monthly && (
-                              <span className="mt-0.5 inline-flex items-center gap-0.5 rounded bg-caution/20 px-1.5 py-0.5 text-[10px] font-semibold text-caution" title="Excluded from monthly totals">
+                              <span className="mt-0.5 inline-flex items-center gap-0.5 rounded bg-caution/20 px-1.5 py-0.5 text-xs font-semibold text-caution" title="Excluded from monthly totals">
                                 Excluded
                               </span>
                             )}
-                            {tx.goal_id && (() => {
-                              const g = goals.find((g) => g.id === tx.goal_id);
-                              return g ? (
-                                <span className="mt-0.5 inline-flex items-center gap-0.5 rounded bg-positive/20 px-1.5 py-0.5 text-[10px] font-semibold text-positive" title={`Counted against goal: ${g.name}`}>
-                                  ↳ {g.name}
-                                </span>
-                              ) : null;
-                            })()}
+                            {goal && (
+                              <span className="mt-0.5 inline-flex max-w-full items-center rounded bg-bg-elevated px-1.5 py-0.5 text-xs font-medium text-text-secondary" title={`Counted against goal: ${goal.name}`}>
+                                Goal: {goal.name}
+                              </span>
+                            )}
                           </div>
                         </div>
                       )}
@@ -862,7 +888,10 @@ export function ExpensesContent() {
       )}
 
       {/* Add Modal */}
-      <TransactionEditDialog open={!!editingId} title="Edit expense" saving={saving} onClose={() => setEditingId(null)} onSave={async () => {if (editingId) await handleSaveEdit(editingId);}}>
+      <TransactionEditDialog open={!!editingId} title="Edit expense" saving={saving} onClose={() => setEditingId(null)} onSave={async () => {if (editingId) await handleSaveEdit(editingId);}}
+        deleteLabel="Delete expense"
+        onDelete={async () => {if (editingId) await handleDelete(editingId);}}
+        actions={editingTx?.is_recurring ? [{ label: "Log it again today", icon: <Copy aria-hidden />, onSelect: async () => { await handleDuplicate(editingTx); setEditingId(null); toast.success("Logged again for today"); } }] : []}>
         <div className="grid gap-5 sm:grid-cols-2"><DateField value={editDate} onChange={setEditDate} /><AmountField value={editAmount} onChange={setEditAmount} currency={(transactions.find(tx => tx.id === editingId)?.currency || baseCurrency) as CurrencyCode} /><EditField label="Category"><select aria-label="Category" value={editCategory} onChange={event => setEditCategory(event.target.value)}>{!categories.includes(editCategory) && <option value={editCategory}>{editCategory}</option>}{categories.map(value => <option key={value} value={value}>{value}</option>)}</select></EditField><EditField label="Pay from"><select aria-label="Account" required value={editAccountId} onChange={event => setEditAccountId(event.target.value)}><option value="">Select an account</option>{accounts.map(account => <option key={account.id} value={account.id}>{account.name} ({account.currency})</option>)}{creditCards.map(card => <option key={card.id} value={`cc:${card.id}`}>{card.name} ({card.currency})</option>)}</select></EditField></div>
         <EditField label="Merchant"><MerchantInput value={editMerchant} onChange={setEditMerchant} records={merchantHistory} /></EditField>
         <EditField label="Notes"><textarea aria-label="Notes" rows={2} placeholder="Add a note…" value={editNotes} onChange={event => setEditNotes(event.target.value)} /></EditField>
@@ -895,7 +924,7 @@ export function ExpensesContent() {
                 if (!acctCurrency || acctCurrency === selectedCurrency) return null;
                 const converted = convertCurrency(amt, selectedCurrency as CurrencyCode, acctCurrency, fx);
                 return (
-                  <p className="text-[11px] text-text-secondary mt-1">
+                  <p className="text-xs text-text-secondary mt-1">
                     ≈ {formatMoney(converted, acctCurrency)} in account currency
                   </p>
                 );
@@ -962,7 +991,7 @@ export function ExpensesContent() {
               Merchant
             </label>
             <MerchantInput id="expense-merchant" value={merchant} onChange={setMerchant} records={merchantHistory} onSelectCategory={value => { if (categories.includes(value)) setCategory(value); }} onNewMerchant={value => autoCategorize(value, expenseNotes)} />
-            <p aria-live="polite" className="mt-1 min-h-4 text-[11px] text-accent-purple">{autoCategorizePending ? "Suggesting category…" : ""}</p>
+            <p aria-live="polite" className="mt-1 min-h-4 text-xs text-accent-purple">{autoCategorizePending ? "Suggesting category…" : ""}</p>
           </div>
           <div>
             <label className="money-label">
