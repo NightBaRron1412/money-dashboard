@@ -31,11 +31,10 @@ async function capture(req: Request) {
   try {
     const supabase = getServerSupabase();
 
-    const [accountsRes, txsRes, holdingsRes, dividendsRes, paymentsRes, settingsRes, fx, cardsRes, chargesRes] = await Promise.all([
+    const [accountsRes, txsRes, holdingsRes, paymentsRes, settingsRes, fx, cardsRes, chargesRes] = await Promise.all([
       supabase.from("money_accounts").select("*").eq("user_id", OWNER_ID),
       allRows((from, to) => supabase.from("money_transactions").select("*").eq("user_id", OWNER_ID).order("id").range(from, to)),
       supabase.from("money_holdings").select("*").eq("user_id", OWNER_ID),
-      supabase.from("money_dividends").select("*").eq("user_id", OWNER_ID),
       allRows((from, to) => supabase.from("money_credit_card_payments").select("*").eq("user_id", OWNER_ID).order("id").range(from, to)),
       supabase.from("money_settings").select("base_currency").eq("user_id", OWNER_ID).single(),
       fetchServerFxRates(),
@@ -52,7 +51,6 @@ async function capture(req: Request) {
     const accounts = accountsRes.data ?? [];
     const allTxs = txsRes.data ?? [];
     const holdings = holdingsRes.data ?? [];
-    const dividends = dividendsRes.data ?? [];
     const allPayments = paymentsRes.data ?? [];
     const base: CurrencyCode = (settingsRes.data?.base_currency as CurrencyCode) ?? "CAD";
     const toBase = (amount: number, from: CurrencyCode) => convertToBase(amount, from, base, fx);
@@ -78,11 +76,6 @@ async function capture(req: Request) {
       );
     }
     const holdingsBase = investments.totalBase;
-
-    // Saved for reference only: paid dividends are already in broker cash.
-    const dividendsBase = dividends
-      .filter((d) => !d.reinvested)
-      .reduce((s, d) => s + toBase(d.amount, d.currency), 0);
 
     // Credit card debt is a liability — subtract from net worth.
     const cards = cardsRes.data ?? [];
@@ -112,7 +105,8 @@ async function capture(req: Request) {
           date: today,
           cash_base: round(cashBase),
           holdings_base: round(holdingsBase),
-          dividends_base: round(dividendsBase),
+          // Paid dividends are already in broker cash; see snapshotTotal.
+          dividends_base: 0,
           total_base: round(totalBase),
           base_currency: base,
         },

@@ -324,7 +324,7 @@ export function SettingsContent() {
               <label className="money-label" htmlFor="settings-field-3">
                 AI Personality
               </label>
-              <p className="mb-2 text-[11px] text-text-secondary">
+              <p className="mb-2 text-xs text-text-secondary">
                 Describe how you want the AI to greet you. Pick a preset or write your own.
               </p>
               <div className="mb-2 flex flex-wrap gap-2">
@@ -586,7 +586,7 @@ export function SettingsContent() {
 
         {/* Dismissed Recurring Charges */}
         <details id="settings-dismissed" className="money-settings-group rounded-2xl border border-border-subtle bg-bg-secondary p-6"><summary><h2 className="text-base font-semibold text-text-primary">Dismissed recurring charges</h2></summary>
-          <p className="mb-4 text-[11px] text-text-secondary">
+          <p className="mb-4 text-xs text-text-secondary">
             Merchants you dismiss from detected subscriptions won&apos;t appear again. Restore them here to re-enable detection.
           </p>
           {(settings?.dismissed_merchants ?? []).length > 0 ? (

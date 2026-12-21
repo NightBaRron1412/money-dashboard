@@ -721,13 +721,13 @@ export function IncomeContent() {
                           <span className="flex min-w-0 flex-col items-start gap-1" title={tx.merchant || tx.notes || undefined}>
                             <span className="max-w-full truncate text-text-primary">{tx.merchant || tx.notes || "-"}</span>
                             {tx.is_recurring && (
-                              <span className="inline-flex shrink-0 items-center gap-0.5 rounded bg-accent-purple/20 px-1.5 py-0.5 text-[10px] font-semibold text-accent-purple brightness-125" title={tx.recurrence || "recurring"}>
+                              <span className="inline-flex shrink-0 items-center gap-0.5 rounded bg-bg-elevated px-1.5 py-0.5 text-xs font-semibold text-text-secondary" title={tx.recurrence || "recurring"}>
                                 <Repeat className="h-2.5 w-2.5" /> {tx.recurrence}
                               </span>
                             )}
                             {tx.refund_of_transaction_id && <span className="block text-xs text-accent-blue">Refund for {transactionsById.get(tx.refund_of_transaction_id)?.merchant || "linked expense"}</span>}
                             {tx.exclude_from_monthly && !tx.refund_of_transaction_id && (
-                              <span className="inline-flex shrink-0 rounded bg-caution/20 px-1.5 py-0.5 text-[10px] font-semibold text-caution" title="Excluded from reports, summaries, and forecasts">
+                              <span className="inline-flex shrink-0 rounded bg-caution/20 px-1.5 py-0.5 text-xs font-semibold text-caution" title="Excluded from reports, summaries, and forecasts">
                                 Excluded
                               </span>
                             )}

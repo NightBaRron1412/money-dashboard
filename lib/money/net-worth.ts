@@ -20,6 +20,14 @@ export function computeNetWorthBase(parts: NetWorthParts): number {
   );
 }
 
+/**
+ * A saved day's total under today's rule. Older snapshots added the dividend
+ * log on top and recorded how much in `dividends_base`; newer ones save 0.
+ */
+export function snapshotTotal(snapshot: { total_base: number; dividends_base: number }): number {
+  return snapshot.total_base - (snapshot.dividends_base ?? 0);
+}
+
 
 /** Pseudo-holdings that represent broker cash, priced at 1 in their own currency. */
 export const CASH_SYMBOL_CURRENCY: Record<string, CurrencyCode> = { CASH: "USD", CASHCAD: "CAD" };

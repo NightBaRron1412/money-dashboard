@@ -1136,7 +1136,7 @@ export function CreditCardsContent() {
                         tags={(linkedTransaction?.exclude_from_monthly || (linkedTransaction?.refunded_amount ?? 0) > 0 || (linkedTransaction?.personal_share_percent ?? 100) < 100) && <>
                           {linkedTransaction?.exclude_from_monthly && <RowTag tone="caution">Excluded</RowTag>}
                           {(linkedTransaction?.refunded_amount ?? 0) > 0 && <RowTag>Refunded {showBalances ? formatMoney(linkedTransaction!.refunded_amount!, linkedTransaction!.currency) : HIDDEN_BALANCE}</RowTag>}
-                          {(linkedTransaction?.personal_share_percent ?? 100) < 100 && <RowTag>{linkedTransaction!.personal_share_percent}% yours</RowTag>}
+                          {(linkedTransaction?.personal_share_percent ?? 100) < 100 && <RowTag>Shared{linkedTransaction!.shared_with ? ` with ${linkedTransaction!.shared_with}` : ""} · {linkedTransaction!.personal_share_percent}% yours</RowTag>}
                         </>}
                       />
                       <td className="px-4 py-3 text-text-secondary" data-field="merchant">
@@ -1146,9 +1146,9 @@ export function CreditCardsContent() {
                             <span className="block min-w-0 flex-1">
                               <span className="block truncate text-text-primary" title={charge.merchant || undefined}>{charge.merchant || "—"}</span>
                               {note && <span className="block truncate text-xs text-text-secondary" title={note}>{note}</span>}
-                              {linkedTransaction && (linkedTransaction.personal_share_percent ?? 100) < 100 && <span className="mt-1 block whitespace-normal text-xs text-accent-blue">Shared{linkedTransaction.shared_with ? ` with ${linkedTransaction.shared_with}` : ""} · {linkedTransaction.personal_share_percent}% yours</span>}
-                              {(linkedTransaction?.refunded_amount ?? 0) > 0 && <span className="mt-1 block text-xs text-accent-blue">Refunded {formatMoney(linkedTransaction!.refunded_amount!, linkedTransaction!.currency)}</span>}
-                              {linkedTransaction?.exclude_from_monthly && <span className="inline-flex rounded bg-caution/20 px-1.5 py-0.5 text-[10px] font-semibold text-caution">Excluded</span>}
+                              {linkedTransaction && (linkedTransaction.personal_share_percent ?? 100) < 100 && <span className="mt-1 block whitespace-normal text-xs text-text-secondary">Shared{linkedTransaction.shared_with ? ` with ${linkedTransaction.shared_with}` : ""} · {linkedTransaction.personal_share_percent}% yours</span>}
+                              {(linkedTransaction?.refunded_amount ?? 0) > 0 && <span className="mt-1 block text-xs text-text-secondary">Refunded {formatMoney(linkedTransaction!.refunded_amount!, linkedTransaction!.currency)}</span>}
+                              {linkedTransaction?.exclude_from_monthly && <span className="inline-flex rounded bg-caution/20 px-1.5 py-0.5 text-xs font-semibold text-caution">Excluded</span>}
 
                             </span>
                           </div>
@@ -1516,7 +1516,7 @@ export function CreditCardsContent() {
               placeholder="e.g. TD debit, Wealthsimple VIP"
               className="money-input" id="credit-cards-field-aliases"
             />
-            <p className="mt-1 text-[11px] text-text-secondary">Separate with commas. A capture that says one of these picks this one.</p>
+            <p className="mt-1 text-xs text-text-secondary">Separate with commas. A capture that says one of these picks this one.</p>
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
@@ -1575,7 +1575,7 @@ export function CreditCardsContent() {
                 type="button"
                 onClick={() => setEditCardColor(null)}
                 aria-label="Default color"
-                className={`h-7 w-7 rounded-full border border-border-subtle bg-bg-elevated text-[10px] text-text-secondary transition hover:border-accent-purple ${editCardColor === null ? "ring-2 ring-accent-purple ring-offset-2 ring-offset-bg-secondary" : ""}`}
+                className={`h-7 w-7 rounded-full border border-border-subtle bg-bg-elevated text-xs text-text-secondary transition hover:border-accent-purple ${editCardColor === null ? "ring-2 ring-accent-purple ring-offset-2 ring-offset-bg-secondary" : ""}`}
               >
                 –
               </button>
@@ -1668,7 +1668,7 @@ export function CreditCardsContent() {
               Merchant
             </label>
             <MerchantInput id="charge-merchant" value={chargeMerchant} onChange={setChargeMerchant} records={merchantHistory} onSelectCategory={value => { if (categories.includes(value)) setChargeCategory(value); }} onNewMerchant={value => autoCategorize(value, chargeNotes)} />
-            <p aria-live="polite" className="mt-1 min-h-4 text-[11px] text-accent-purple">{autoCategorizePending ? "Suggesting category…" : ""}</p>
+            <p aria-live="polite" className="mt-1 min-h-4 text-xs text-accent-purple">{autoCategorizePending ? "Suggesting category…" : ""}</p>
           </div>
           <div>
             <label className="money-label">

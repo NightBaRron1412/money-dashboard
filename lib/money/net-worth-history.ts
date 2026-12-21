@@ -9,7 +9,7 @@ import type {
   Transaction,
 } from "./database.types";
 import { getInvestmentCash } from "./account-balances";
-import { isCashSymbol, quoteCurrency } from "./net-worth";
+import { isCashSymbol, quoteCurrency, snapshotTotal } from "./net-worth";
 
 /** Daily closes for one symbol, oldest first, dates as YYYY-MM-DD in the exchange's time zone. */
 export interface PriceHistory {
@@ -258,7 +258,7 @@ export function buildNetWorthHistory(input: NetWorthHistoryInput): NetWorthHisto
     if (s.date < SNAPSHOT_FORMULA_SINCE) continue;
     const i = index.get(s.date);
     if (i == null || i === days.length - 1) continue;
-    pins.push({ i, offset: convertSnapshot(s.total_base, s.base_currency) - raw[i] });
+    pins.push({ i, offset: convertSnapshot(snapshotTotal(s), s.base_currency) - raw[i] });
   }
   const last = days.length - 1;
   const todayOffset = input.current - raw[last];

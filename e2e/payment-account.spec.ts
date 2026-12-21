@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { openDraft } from "./helpers";
 
 // Demo data only (in-memory, reset on reload): Visa Infinite and World Mastercard are CAD cards;
 // Everyday Checking, Emergency Savings (CAD) and EGP Bank (EGP) are accounts.
@@ -13,6 +14,7 @@ async function paste(page: Page, text: string) {
   await page.getByLabel("Where this came from").selectOption("manual");
   await page.getByRole("button", { name: "Create draft" }).click();
   await expect(draft(page)).toBeVisible();
+  await openDraft(draft(page));
 }
 
 async function nav(page: Page, name: string) {
@@ -40,7 +42,7 @@ test("a named card is chosen, its currency fills the bare $, and nothing is adde
   await expect(page.locator("tbody tr")).toHaveCount(0);
 
   await nav(page, "Inbox");
-  await draft(page).getByRole("button", { name: "Add expense" }).click();
+  await draft(page).getByRole("button", { name: "Confirm" }).click();
   await expect(page.getByText("Added to your ledger").filter({ visible: true }).first()).toBeVisible();
   await nav(page, "Expenses");
   await page.getByRole("searchbox", { name: "Search expenses" }).fill("Starbucks");
@@ -67,7 +69,8 @@ test("an ambiguous one lists the candidates and picks none", async ({ page }) =>
 
 test("an alias saved in card settings picks that card; generic aliases are refused", async ({ page }) => {
   await page.goto("/demo/credit-cards");
-  await page.getByRole("button", { name: /Edit World Mastercard/i }).first().click();
+  await page.getByRole("button", { name: "More for World Mastercard" }).click();
+  await page.getByRole("menuitem", { name: "Edit card" }).click();
   const aliases = page.getByLabel("Other names in captures");
   await aliases.fill("Visa");
   await page.getByRole("button", { name: "Save changes" }).filter({ visible: true }).first().click();

@@ -867,7 +867,7 @@ export function StocksContent() {
                               >
                                 {h.dayChange >= 0 ? "+" : ""}
                                 {tableMoney(h.dayChange)}{" "}
-                                <span className="text-[10px]">
+                                <span className="text-xs">
                                   ({h.dayChangePercent >= 0 ? "+" : ""}
                                   {h.dayChangePercent.toFixed(2)}%)
                                 </span>
@@ -887,7 +887,7 @@ export function StocksContent() {
                               >
                                 {h.gain >= 0 ? "+" : ""}
                                 {tableMoney(h.gain)}{" "}
-                                {h.costInCurrency > 0 && <span className="text-[10px]">
+                                {h.costInCurrency > 0 && <span className="text-xs">
                                   ({h.gainPercent >= 0 ? "+" : ""}
                                   {h.gainPercent.toFixed(2)}%)
                                 </span>}
@@ -1220,13 +1220,13 @@ export function StocksContent() {
                     <td data-label="Symbol" className="px-4 py-3 font-mono font-semibold text-text-primary">
                       {d.symbol}
                       {d.reinvested ? (
-                        <span className="ml-1.5 rounded bg-accent-purple/20 px-1.5 py-0.5 text-[10px] font-semibold text-accent-purple brightness-125">
+                        <span className="ml-1.5 rounded bg-bg-elevated px-1.5 py-0.5 text-xs font-semibold text-text-secondary">
                           DRIP
                         </span>
                       ) : null}
                     </td>
                     <td data-label="Currency" className="px-4 py-3 text-center">
-                      <span className="rounded-md bg-bg-elevated px-2 py-0.5 text-[11px] font-medium text-text-secondary">
+                      <span className="rounded-md bg-bg-elevated px-2 py-0.5 text-xs font-medium text-text-secondary">
                         {d.currency}
                       </span>
                     </td>

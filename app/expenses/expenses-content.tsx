@@ -759,7 +759,7 @@ export function ExpensesContent() {
                       tags={((tx.refunded_amount ?? 0) > 0 || (tx.personal_share_percent ?? 100) < 100 || tx.exclude_from_monthly || goal) && <>
                         {tx.exclude_from_monthly && <RowTag tone="caution">Excluded</RowTag>}
                         {(tx.refunded_amount ?? 0) > 0 && <RowTag>Refunded {showBalances ? formatMoney(tx.refunded_amount!, tx.currency) : HIDDEN_BALANCE}</RowTag>}
-                        {(tx.personal_share_percent ?? 100) < 100 && <RowTag>{tx.personal_share_percent}% yours</RowTag>}
+                        {(tx.personal_share_percent ?? 100) < 100 && <RowTag>Shared{tx.shared_with ? ` with ${tx.shared_with}` : ""} · {tx.personal_share_percent}% yours</RowTag>}
                         {goal && <RowTag>Goal: {goal.name}</RowTag>}
                       </>}
                     />
@@ -775,7 +775,7 @@ export function ExpensesContent() {
                           {(() => {
                             if (paymentCurrency && paymentCurrency !== tx.currency) {
                               const converted = convertCurrency(tx.amount, tx.currency, paymentCurrency, fx);
-                              return <span className="block text-[10px] font-normal text-text-secondary">{formatMoney(converted, paymentCurrency)}</span>;
+                              return <span className="block text-xs font-normal text-text-secondary">{formatMoney(converted, paymentCurrency)}</span>;
                             }
                             return null;
                           })()}
@@ -800,14 +800,14 @@ export function ExpensesContent() {
                               <span className="mt-0.5 block truncate text-xs text-text-secondary" title={tx.notes ?? undefined}>{note}</span>
                             )}
                             {tx.is_recurring && (
-                              <span className="mt-0.5 inline-flex items-center gap-0.5 rounded bg-accent-purple/20 px-1.5 py-0.5 text-[10px] font-semibold text-accent-purple brightness-125" title={tx.recurrence || "recurring"}>
+                              <span className="mt-0.5 inline-flex items-center gap-0.5 rounded bg-bg-elevated px-1.5 py-0.5 text-caption font-medium text-text-secondary brightness-125" title={tx.recurrence || "recurring"}>
                                 <Repeat className="h-2.5 w-2.5" /> {tx.recurrence}
                               </span>
                             )}
-                            {(tx.refunded_amount ?? 0) > 0 && <span className="mt-1 block text-xs text-accent-blue">Refunded {formatMoney(tx.refunded_amount!, tx.currency)} · Net {formatMoney(tx.amount - tx.refunded_amount!, tx.currency)}</span>}
-                            {(tx.personal_share_percent ?? 100) < 100 && <span className="mt-1 block whitespace-normal text-xs text-accent-blue">Shared{tx.shared_with ? ` with ${tx.shared_with}` : ""} · {tx.personal_share_percent}% yours</span>}
+                            {(tx.refunded_amount ?? 0) > 0 && <span className="mt-1 block text-xs text-text-secondary">Refunded {formatMoney(tx.refunded_amount!, tx.currency)} · Net {formatMoney(tx.amount - tx.refunded_amount!, tx.currency)}</span>}
+                            {(tx.personal_share_percent ?? 100) < 100 && <span className="mt-1 block whitespace-normal text-xs text-text-secondary">Shared{tx.shared_with ? ` with ${tx.shared_with}` : ""} · {tx.personal_share_percent}% yours</span>}
                             {tx.exclude_from_monthly && (
-                              <span className="mt-0.5 inline-flex items-center gap-0.5 rounded bg-caution/20 px-1.5 py-0.5 text-[10px] font-semibold text-caution" title="Excluded from monthly totals">
+                              <span className="mt-0.5 inline-flex items-center gap-0.5 rounded bg-caution/20 px-1.5 py-0.5 text-xs font-semibold text-caution" title="Excluded from monthly totals">
                                 Excluded
                               </span>
                             )}
@@ -924,7 +924,7 @@ export function ExpensesContent() {
                 if (!acctCurrency || acctCurrency === selectedCurrency) return null;
                 const converted = convertCurrency(amt, selectedCurrency as CurrencyCode, acctCurrency, fx);
                 return (
-                  <p className="text-[11px] text-text-secondary mt-1">
+                  <p className="text-xs text-text-secondary mt-1">
                     ≈ {formatMoney(converted, acctCurrency)} in account currency
                   </p>
                 );
@@ -991,7 +991,7 @@ export function ExpensesContent() {
               Merchant
             </label>
             <MerchantInput id="expense-merchant" value={merchant} onChange={setMerchant} records={merchantHistory} onSelectCategory={value => { if (categories.includes(value)) setCategory(value); }} onNewMerchant={value => autoCategorize(value, expenseNotes)} />
-            <p aria-live="polite" className="mt-1 min-h-4 text-[11px] text-accent-purple">{autoCategorizePending ? "Suggesting category…" : ""}</p>
+            <p aria-live="polite" className="mt-1 min-h-4 text-xs text-accent-purple">{autoCategorizePending ? "Suggesting category…" : ""}</p>
           </div>
           <div>
             <label className="money-label">

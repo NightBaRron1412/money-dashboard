@@ -1,5 +1,6 @@
 "use client";
 
+import { snapshotTotal } from "@/lib/money/net-worth";
 import { useMemo } from "react";
 import {
   ResponsiveContainer,
@@ -74,7 +75,7 @@ export function NetWorthChart({ baseCurrency, netWorthSnapshots }: ChartsProps) 
     }
     return Array.from(latestPerMonth.values()).map((s) => ({
       month: format(parseISO(s.date), "MMM yyyy"),
-      netWorth: Math.round(s.total_base),
+      netWorth: Math.round(snapshotTotal(s)),
     }));
   }, [netWorthSnapshots]);
 

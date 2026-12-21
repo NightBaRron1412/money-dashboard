@@ -460,7 +460,7 @@ export function GoalsContent() {
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="sm:col-span-2">
           <AmountField id="goals-field-2" label="Target amount" value={goalTarget} onChange={setGoalTarget} currency={baseCurrency} />
-          <p className="mt-1 text-[11px] text-text-secondary">Leave empty for no target</p>
+          <p className="mt-1 text-xs text-text-secondary">Leave empty for no target</p>
         </div>
         <div>
           <label className="money-label" htmlFor="goals-field-3">
@@ -519,7 +519,7 @@ export function GoalsContent() {
                       placeholder="Optional"
                       className="money-input tabular-nums"
                     />
-                    <span className="mt-1 block text-[11px] text-text-secondary">Leave empty to share this account&apos;s balance automatically</span>
+                    <span className="mt-1 block text-xs text-text-secondary">Leave empty to share this account&apos;s balance automatically</span>
                   </label>
                 </OptionRow>
               );
@@ -942,7 +942,7 @@ export function GoalsContent() {
               Increase destination account allocation
             </label>
             {contributeAmount && parseFloat(contributeAmount) > 0 && (
-              <p className="text-[11px] text-text-secondary">
+              <p className="text-xs text-text-secondary">
                 Preview: transfer {formatMoney(parseFloat(contributeAmount) || 0, contributeTargetAccount?.currency ?? baseCurrency)}
                 {decreaseSourceSplit ? " · source split -" + (contributeAmount || "0") : ""}
                 {increaseDestSplit ? " · dest split +" + (contributeAmount || "0") : ""}

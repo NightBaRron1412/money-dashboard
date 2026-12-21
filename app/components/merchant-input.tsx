@@ -55,7 +55,7 @@ export function MerchantInput({ value, onChange, records, onSelectCategory, onNe
         }} />
       {open && suggestions.length > 0 && (
         <div className="absolute inset-x-0 top-full z-20 mt-2 max-h-64 overflow-y-auto rounded-2xl border border-border-subtle bg-[var(--card-bg)] p-1.5 shadow-card">
-          <p className="px-3 py-2 text-[11px] font-medium text-text-secondary">{value.trim() ? "Matches from your history" : "Recently used"}</p>
+          <p className="px-3 py-2 text-xs font-medium text-text-secondary">{value.trim() ? "Matches from your history" : "Recently used"}</p>
           <ul id={listId} role="listbox" aria-label="Merchant suggestions">
             {suggestions.map((item, index) => (
               <li key={item.name} id={`${listId}-${index}`} role="option" aria-selected={active === index}
