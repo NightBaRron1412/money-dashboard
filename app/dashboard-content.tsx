@@ -84,7 +84,7 @@ export function DashboardContent({
   demoMode?: boolean;
   routeBase?: string;
 }) {
-  const { accounts, transactions, goals, goalAccounts, holdings, dividends, subscriptions, creditCards, creditCardCharges, creditCardPayments, balances, settings, loading, error, refresh } =
+  const { accounts, transactions, goals, goalAccounts, holdings, subscriptions, creditCards, creditCardCharges, creditCardPayments, balances, settings, loading, error, refresh } =
     useMoneyData({ demoMode });
   const { netWorthSnapshots, loading: historyPending } = useMoneyData({ demoMode, scope: "history" });
   const { fx, ready: fxReady, refresh: refreshFx, loading: refreshingFx } = useMoneyFx();
@@ -195,14 +195,8 @@ export function DashboardContent({
   const [stockQuotes, setStockQuotes] = useState<Record<string, { price: number; change: number; changePercent: number; name: string; currency: string }>>({});
   const goalProgress = useMemo(() => computeGoalProgress(goals, goalAccounts, valueBalances({ accounts, balances, holdings, quotes: stockQuotes, convert: (n, from, to) => convertCurrency(n, from, to, fx) }), accounts, baseCurrency, fx),
     [goals, goalAccounts, accounts, balances, holdings, stockQuotes, fx, baseCurrency]);
-  const getGoalCurrentInBase = (goalId: string) =>
-    Object.entries(goalProgress.goalAccountCurrentByGoalId[goalId] ?? {}).reduce(
-      (sum, [accountId, amount]) => {
-        const acct = accounts.find((a) => a.id === accountId);
-        return sum + convertCurrency(amount, acct?.currency ?? baseCurrency, baseCurrency, fx);
-      },
-      0
-    );
+  // Already in the base currency.
+  const getGoalCurrentInBase = (goalId: string) => goalProgress.goalCurrentById[goalId] ?? 0;
 
   const uniqueSymbols = useMemo(
     () => [...new Set(holdings.filter(h => !isCashSymbol(h.symbol)).map((h) => h.symbol.toUpperCase()))],
@@ -327,8 +321,8 @@ export function DashboardContent({
   }, [loading, error, settings?.rent_day, settings?.rent_reminder_days, settings?.bill_reminder_days, subscriptions, transactions]);
 
   const netWorthLedger = useMemo(
-    () => ({ accounts, transactions, holdings, dividends, creditCards, creditCardCharges, creditCardPayments, quotes: stockQuotes }),
-    [accounts, transactions, holdings, dividends, creditCards, creditCardCharges, creditCardPayments, stockQuotes]
+    () => ({ accounts, transactions, holdings, creditCards, creditCardCharges, creditCardPayments, quotes: stockQuotes }),
+    [accounts, transactions, holdings, creditCards, creditCardCharges, creditCardPayments, stockQuotes]
   );
 
   const investments = useMemo(() => computeInvestmentsBase({
@@ -340,13 +334,6 @@ export function DashboardContent({
   }), [accounts, balances, holdings, stockQuotes, baseCurrency, fx]);
   const portfolioPricesMissing = investments.missingSymbols.length > 0;
   const portfolioMarketValueBase = investments.totalBase;
-
-  const totalDividendsBase = dividends
-    .filter((d) => !d.reinvested)
-    .reduce(
-      (s, d) => s + convertCurrency(d.amount, d.currency, baseCurrency, fx),
-      0
-  );
 
   // Gains compare securities with their own cost; uninvested cash has no gain.
   const portfolioCostBase = holdings
@@ -580,7 +567,6 @@ export function DashboardContent({
   const netWorthBase = computeNetWorthBase({
     cashBase: cashTotalBase,
     holdingsBase: portfolioMarketValueBase,
-    dividendsBase: totalDividendsBase,
     creditCardDebtBase: ccDebtBase,
   });
 

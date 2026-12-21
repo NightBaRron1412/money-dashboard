@@ -1314,8 +1314,11 @@ export function StocksContent() {
               onChange={(e) => setDivReinvested(e.target.checked)}
               className="h-4 w-4 rounded border-border-subtle accent-accent-purple"
             />
-            Reinvested (excluded from net worth / portfolio value)
+            Reinvested into more shares
           </label>
+          <p className="text-xs text-text-secondary">
+            This is a record of what you were paid. It reaches your net worth when you update the account’s cash.
+          </p>
           {divError && (
             <p className="rounded-lg bg-negative/10 px-3 py-2 text-xs text-negative">
               {divError}

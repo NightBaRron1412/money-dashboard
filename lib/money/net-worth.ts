@@ -4,16 +4,18 @@ import { getInvestmentCash } from "./account-balances";
 export interface NetWorthParts {
   cashBase: number;
   holdingsBase: number;
-  dividendsBase: number;
   creditCardDebtBase: number;
 }
 
-/** Keep every dashboard, snapshot, and AI net-worth calculation identical. */
+/**
+ * Keep every dashboard, snapshot, and AI net-worth calculation identical.
+ * Dividends are not a part: a paid dividend is already in the broker cash
+ * inside `holdingsBase`, so adding the dividend log would count it twice.
+ */
 export function computeNetWorthBase(parts: NetWorthParts): number {
   return (
     parts.cashBase +
-    parts.holdingsBase +
-    parts.dividendsBase -
+    parts.holdingsBase -
     parts.creditCardDebtBase
   );
 }

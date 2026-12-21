@@ -4,7 +4,6 @@ import type {
   CreditCardCharge,
   CreditCardPayment,
   CurrencyCode,
-  Dividend,
   Holding,
   NetWorthSnapshot,
   Transaction,
@@ -34,7 +33,6 @@ export interface NetWorthHistoryInput {
   accounts: Account[];
   transactions: Transaction[];
   holdings: Holding[];
-  dividends: Dividend[];
   creditCards: CreditCard[];
   creditCardCharges: CreditCardCharge[];
   creditCardPayments: CreditCardPayment[];
@@ -133,8 +131,8 @@ function median(values: number[]): number {
 }
 
 /**
- * Daily net worth, back-calculated: every account's ledger, card balance and
- * dividend replayed to each day, plus today's holdings at each day's close.
+ * Daily net worth, back-calculated: every account's ledger and card balance
+ * replayed to each day, plus today's holdings at each day's close.
  * The result is then pinned to real data: it ends exactly at `current`, and it
  * passes through each saved snapshot (skipping ones far out of line with the
  * rest, such as a day captured mid-setup), with the gap between pins spread
@@ -207,16 +205,6 @@ export function buildNetWorthHistory(input: NetWorthHistoryInput): NetWorthHisto
       }
     }
   }
-
-  const dividendDeltas = new Map<string, number>();
-  let dividendOpening = 0;
-  for (const d of input.dividends) {
-    if (d.reinvested || d.date > end) continue;
-    const amount = toBase(d.amount, d.currency);
-    if (d.date < start) dividendOpening += amount;
-    else dividendDeltas.set(d.date, (dividendDeltas.get(d.date) ?? 0) + amount);
-  }
-  addSeries(dividendDeltas, dividendOpening, 1);
 
   const cardCurrency = new Map(input.creditCards.map((c) => [c.id, c.currency as CurrencyCode]));
   const debtDeltas = new Map<string, number>();

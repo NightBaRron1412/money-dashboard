@@ -85,7 +85,7 @@ test("investments show contributions apart from cash and flag broker cash for op
   await page.goto("/demo/stocks");
   const tfsa = page.getByRole("article", { name: "TFSA (sample) summary" });
   await expect(tfsa).toContainText("Contributions");
-  await expect(tfsa).toContainText("not cash");
+  await expect(tfsa).toContainText("Uninvested cash");
   await expect(tfsa).toContainText("CA$12.40 + US$3.15");
   const espp = page.getByRole("article", { name: "ESPP (sample) summary" });
   await expect(espp).toContainText("US$0.00");
