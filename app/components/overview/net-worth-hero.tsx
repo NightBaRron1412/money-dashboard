@@ -100,6 +100,8 @@ export function NetWorthHero({
   reportsHref: string;
 }) {
   const { showBalances } = useBalanceVisibility();
+  // Hold the chart's space until its data is here, so nothing below it moves.
+  const waiting = pending || historyPending;
   const [details, setDetails] = React.useState<React.ComponentProps<typeof WorthBreakdown>["data"] | null>(null);
   const [bars, setBars] = React.useState(false);
   const [range, setRange] = React.useState<Range>("3M");
@@ -180,7 +182,7 @@ export function NetWorthHero({
       <div className="px-5 pt-5 sm:px-7 sm:pt-7">
         <div className="flex items-center justify-between gap-2">
           <p className="text-subhead font-medium text-text-secondary">{shown ? <><span className="worth-date-prefix">Net worth on </span>{shortDate(shown.label)}</> : "Total net worth"}</p>
-          {hasChart && (
+          {waiting ? <div aria-hidden className="worth-modes invisible"><span className="block h-10 w-[84px]" /></div> : hasChart && (
             <div className="worth-modes" role="group" aria-label="Net worth chart style">
               {[false, true].map((mode) => {
                 const Icon = mode ? BarChart3 : LineChart;
@@ -197,7 +199,7 @@ export function NetWorthHero({
         </div>
         <div className="mt-1.5 font-display text-[clamp(2.5rem,6vw,4rem)] font-semibold leading-[1.05] tracking-[-0.035em] text-text-primary">
           {pending ? (
-            <Skeleton className="h-[1em] w-64 max-w-full rounded-tile" />
+            <span className="flex h-[1.52em] items-center"><Skeleton className="h-[0.8em] w-64 max-w-full rounded-tile" /></span>
           ) : (
             <Money value={value} currency={baseCurrency} animate={shown ? "instant" : true} approximate={approximate && !shown} />
           )}
@@ -216,12 +218,12 @@ export function NetWorthHero({
               {pct != null ? <span>({up ? "+" : ""}{pct.toFixed(1)}%)</span> : null}
               <ChevronRight size={14} aria-hidden />
             </button>
-          ) : null}
+          ) : waiting && showBalances ? <Skeleton className="h-10 w-48 !rounded-full" /> : null}
           <span className="text-text-tertiary">
-            {shown ? "Since " + shortDate(points[0].label).replace(/, \d{4}$/, "") : hasChart ? RANGE_WORDS[range].replace("the past ", "Past ") : "Cash + investments − credit cards"}
+            {shown ? "Since " + shortDate(points[0].label).replace(/, \d{4}$/, "") : hasChart || waiting ? RANGE_WORDS[range].replace("the past ", "Past ") : "Cash + investments − credit cards"}
           </span>
         </div>
-        {(hasChart || saleSummary) && (
+        {(hasChart || waiting || saleSummary) && (
           <div className="worth-context mt-3 grid min-w-0 border-t border-border-subtle pt-2">
             <div className={cn("col-start-1 row-start-1 flex min-w-0 flex-col justify-center gap-2", shown && "invisible")}>
               {saleSummary ? (
@@ -239,14 +241,14 @@ export function NetWorthHero({
                       ? "Waiting for prices or exchange rates" : "Sale estimate"} →
                   </Link>
                 </div>
-              ) : hasChart && (
+              ) : waiting ? <Skeleton className="h-5 w-48 max-w-full" /> : hasChart && (
                 <div className="flex flex-wrap justify-between gap-1 text-subhead">
                   <span className="text-text-secondary">Range start · {shortDate(points[0].label)}</span>
                   <Money value={first} currency={baseCurrency} animate={false} />
                 </div>
               )}
-              {hasChart && <p className="text-footnote text-text-tertiary">
-                {anchored ? "Snapshots + ledger" : "Ledger estimate"} · Tap or drag to explore
+              {(hasChart || waiting) && <p className="text-footnote text-text-tertiary">
+                {waiting ? "Loading history" : anchored ? "Snapshots + ledger" : "Ledger estimate"}{waiting ? "" : " · Tap or drag to explore"}
               </p>}
             </div>
             {/* Share the same space so selecting a day never moves the chart. */}
@@ -288,7 +290,12 @@ export function NetWorthHero({
         {missingNote ? <p className="mt-2 text-footnote text-caution">{missingNote}</p> : null}
       </div>
 
-      {hasChart ? (
+      {waiting ? (
+        <div className="mt-auto px-3 pt-3 sm:px-5" aria-hidden>
+          <Skeleton className="h-[150px] w-full rounded-tile" />
+          <div className="h-11" />
+        </div>
+      ) : hasChart ? (
         <div className="mt-auto px-3 pt-3 sm:px-5">
           <TrendChart
             key={range + bars}
@@ -330,7 +337,7 @@ export function NetWorthHero({
       )}
 
       <div className="worth-footer flex flex-wrap items-center justify-between gap-2 px-4 py-3 sm:px-7">
-        {showRanges ? (
+        {showRanges || waiting ? (
           <SegmentedControl<Range>
             label="Chart range"
             size="sm"
