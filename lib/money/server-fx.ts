@@ -34,13 +34,9 @@ export async function fetchServerFxRates(): Promise<FxRates | null> {
   return null;
 }
 
-/**
- * Rates for text answers (AI routes) that must not fail outright. Prefer
- * fetchServerFxRates wherever a wrong rate would be saved or shown as fact.
- */
-export async function getServerFxRates(): Promise<FxRates> {
-  return (await fetchServerFxRates()) ?? { USDCAD: 1, USDEGP: 1 };
-}
+/** What the AI assistant says when there are no real rates to answer with. */
+export const RATES_UNAVAILABLE_REPLY =
+  "I can't get live exchange rates right now, so any totals I gave you could be wrong. Please try again in a few minutes.";
 
 export async function getStockQuotes(symbols: string[]): Promise<Record<string, QuoteResult>> {
   if (symbols.length === 0) return {};
