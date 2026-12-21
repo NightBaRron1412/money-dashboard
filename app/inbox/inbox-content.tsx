@@ -5,7 +5,7 @@ import { PagedList } from "../components/paged-list";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { toast } from "sonner";
-import { Bell, Camera, CheckCircle2, ClipboardPaste, CreditCard, Inbox, Link2, Loader2, Mail, MessageSquare, Smartphone, Wallet } from "lucide-react";
+import { Bell, Camera, CheckCircle2, ClipboardPaste, Inbox, Link2, Loader2, Mail, MessageSquare, Smartphone } from "lucide-react";
 import type { CaptureDraft, CurrencyCode, RecurrenceFrequency } from "@/lib/money/database.types";
 import { findCaptureMatches, type CaptureKind } from "@/lib/money/capture";
 import { aliasKey, aliasProblem, choosePaymentSource, paymentCandidates } from "@/lib/money/account-resolution";
@@ -22,6 +22,9 @@ import {
 } from "@/lib/money/queries";
 import { validateRefund } from "@/lib/money/refunds";
 import { useMoneyData } from "../hooks/use-money-data";
+import { Button } from "../components/ds/button";
+import { CompanyMark } from "../components/company-mark";
+import { metaLine, shortDate } from "../components/phone-row";
 import { useAddIntent } from "../hooks/use-add-intent";
 import { useBalanceVisibility } from "../balance-visibility-provider";
 import { EmptyState, formatMoney, HIDDEN_BALANCE, PageHeader, Skeleton } from "../components/money-ui";
@@ -86,6 +89,7 @@ export function InboxContent() {
   const [paste, setPaste] = useState("");
   const [pasteSource, setPasteSource] = useState<CaptureDraft["source"]>("sms");
   const [capturing, setCapturing] = useState(false);
+  const [pasting, setPasting] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -106,6 +110,7 @@ export function InboxContent() {
       const r = await captureText(paste, pasteSource);
       toast.success(r.duplicate ? "Already in your inbox" : r.summary);
       setPaste("");
+      setPasting(false);
       await load();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Could not capture");
@@ -128,11 +133,12 @@ export function InboxContent() {
           id="capture-paste"
           value={paste}
           onChange={(e) => setPaste(e.target.value)}
-          rows={2}
+          onFocus={() => setPasting(true)}
+          rows={pasting || paste ? 3 : 1}
           placeholder="Your card ending 4821 was charged EGP 250.00 at …"
           className="money-input resize-y"
         />
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+        {(pasting || paste) && <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
           <select aria-label="Where this came from" value={pasteSource} onChange={(e) => setPasteSource(e.target.value as CaptureDraft["source"])} className="money-input w-auto py-2">
             {(["sms", "notification", "email", "receipt", "screenshot", "manual"] as const).map((s) => (
               <option key={s} value={s}>{SOURCE_META[s].label}</option>
@@ -141,18 +147,17 @@ export function InboxContent() {
           <button type="submit" disabled={capturing || !paste.trim()} className="money-primary-action inline-flex min-h-11 items-center gap-2 rounded-xl px-4 text-sm font-medium disabled:opacity-50">
             {capturing && <Loader2 className="h-4 w-4 animate-spin" />} Create draft
           </button>
-        </div>
+        </div>}
       </form>
 
       {error && <p role="alert" className="mb-4 text-sm money-status-negative">{error}</p>}
 
       {drafts === null || loading ? (
         <div role="status" aria-label="Loading inbox" className="space-y-4">
-          {[0, 1].map((i) => (
-            <div key={i} className="money-surface p-5">
-              <div className="flex items-center justify-between"><Skeleton className="h-4 w-40" /><Skeleton className="h-6 w-24" /></div>
-              <Skeleton className="mt-4 h-10 w-full" />
-              <div className="mt-4 grid grid-cols-2 gap-3"><Skeleton className="h-11" /><Skeleton className="h-11" /></div>
+          {[0, 1, 2].map((i) => (
+            <div key={i} className="money-surface p-4 sm:p-5">
+              <div className="flex gap-3"><Skeleton className="h-10 w-10" /><div className="flex-1"><Skeleton className="h-5 w-40" /><Skeleton className="mt-2 h-4 w-52 max-w-full" /><Skeleton className="mt-2 h-4 w-28" /></div><Skeleton className="h-5 w-20" /></div>
+              <Skeleton className="mt-4 h-11 w-full" />
             </div>
           ))}
         </div>
@@ -164,7 +169,7 @@ export function InboxContent() {
         />
       ) : (
         <PagedList key={JSON.stringify(["drafts", ])} count={drafts.length} label="drafts">{limit => (
-          <ul className="space-y-4" aria-label="Drafts to review">
+          <ul className="space-y-3" aria-label="Drafts to review">
           {drafts.slice(0, limit).map((d) => (
             <li key={d.id}>
               <DraftCard
@@ -212,7 +217,13 @@ function DraftCard({ draft, data, onDone }: { draft: CaptureDraft; data: ReturnT
   const [match, setMatch] = useState<string>("");
   const [updateAmount, setUpdateAmount] = useState(true);
   const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState("");
+  const [err, setErrText] = useState("");
+  // One short card until it needs a decision; then the full form, with every field as captured.
+  const [open, setOpen] = useState(false);
+  const setErr = (message: string) => {
+    setErrText(message);
+    if (message) setOpen(true);
+  };
 
   const sources = useMemo(() => paymentCandidates(accounts, creditCards).map((c) => ({
     ...c, label: c.kind === "card" ? `${c.name} (card) · ${c.currency}` : `${c.name} · ${c.currency}`,
@@ -408,8 +419,43 @@ function DraftCard({ draft, data, onDone }: { draft: CaptureDraft; data: ReturnT
   const linkMode = kind !== "refund" && !!selectedMatch;
   const primaryLabel = linkMode ? "Link, don't add" : kind === "refund" ? "Record refund" : kind === "transfer" ? "Add transfer" : kind === "card_payment" ? "Add card payment" : kind === "income" ? "Add income" : "Add expense";
 
+  const shownAmount = !(amt > 0) ? "—" : !showBalances ? HIDDEN_BALANCE : effectiveCurrency ? formatMoney(amt, effectiveCurrency) : `? ${amt.toFixed(2)}`;
+  // What still needs a person. Empty means the short card can be confirmed as it stands.
+  const needs = !(amt > 0) ? "The amount is missing."
+    : !effectiveCurrency ? "Choose the currency."
+    : stillUnclear.length > 0 ? `Check ${stillUnclear.join(", ")}: the source was unclear.`
+    : linkMode ? selectedMatch.amountDiffers ? "The recorded amount is different." : ""
+    : kind === "refund" ? "Choose the purchase this refunds."
+    : !chosen ? unresolved?.tied.length ? "Two accounts could match. Choose one." : "Choose the account or card."
+    : chosen.currency !== effectiveCurrency && kind !== "transfer" ? `${chosen.name} uses ${chosen.currency}.`
+    : (kind === "transfer" || kind === "card_payment") && !toAccount ? kind === "transfer" ? "Choose the other account." : "Choose the card that was paid."
+    : matches.length > 0 ? "This may already be recorded."
+    : "";
+
   return (
     <form onSubmit={confirm} className="money-surface p-4 sm:p-5" aria-label={`Draft from ${meta.label}`}>
+      {!open ? (
+        <div className="flex items-start gap-3">
+          <CompanyMark name={merchant} size={40} initial><span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-tile bg-bg-elevated text-text-secondary"><Icon className="h-[18px] w-[18px]" aria-hidden /></span></CompanyMark>
+          <div className="min-w-0 flex-1">
+            <div className="flex items-baseline justify-between gap-3">
+              <h2 className="line-clamp-2 min-w-0 break-words text-headline text-text-primary">{merchant || KINDS.find((k) => k.value === kind)?.label}</h2>
+              <p className="shrink-0 text-headline tabular-nums text-text-primary">{shownAmount}</p>
+            </div>
+            <p className="mt-0.5 text-footnote text-text-secondary">
+              {metaLine(shortDate(date), kind === "expense" ? category || "Uncategorized" : KINDS.find((k) => k.value === kind)?.label, chosen?.name)}
+            </p>
+            <p className="mt-0.5 text-footnote text-text-tertiary">
+              {metaLine(`From ${meta.label}`, draft.source_label)}{draft.pending && " · Pending"}
+            </p>
+            {linkMode ? (
+              <p className="mt-2 text-footnote text-text-secondary">Already recorded: {describe(match)}</p>
+            ) : needs && (
+              <p className="mt-2 text-footnote money-status-warning">{needs}</p>
+            )}
+          </div>
+        </div>
+      ) : (<>
       <div className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 items-center gap-2 text-xs text-text-secondary">
           <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-bg-elevated text-text-primary"><Icon className="h-4 w-4" aria-hidden /></span>
@@ -419,7 +465,7 @@ function DraftCard({ draft, data, onDone }: { draft: CaptureDraft; data: ReturnT
           </span>
         </div>
         <p className="shrink-0 text-xl font-semibold tabular-nums text-text-primary">
-          {!(amt > 0) ? "—" : !showBalances ? HIDDEN_BALANCE : effectiveCurrency ? formatMoney(amt, effectiveCurrency) : `? ${amt.toFixed(2)}`}
+          {shownAmount}
         </p>
       </div>
 
@@ -470,13 +516,13 @@ function DraftCard({ draft, data, onDone }: { draft: CaptureDraft; data: ReturnT
               ))}
             </select>
             {guessedFrom && chosen && (
-              <p className="mt-1 text-[11px] text-text-secondary">
+              <p className="mt-1 text-caption text-text-secondary">
                 {guessedFrom === "remembered" ? "Your last choice for this alert" : guessedFrom === "digits" ? `Matched card ${draft.card_hint}` : guessedFrom === "alias" ? `“${draft.card_hint}” is your name for it` : guessedFrom === "named" ? `Matched “${draft.card_hint}”` : guessedFrom === "name" ? "Matched by name. Check it's right" : `Only ${chosen.currency} account. Check it's right`}
                 {currencyFromNamed && ` · ${chosen.currency}, from this ${chosen.kind}`}
               </p>
             )}
             {!payFrom && unresolved && (
-              <p className="mt-1 text-[11px] money-status-warning">
+              <p className="mt-1 text-caption money-status-warning">
                 {unresolved.tied.length
                   ? `“${draft.card_hint ?? "This"}” could be ${unresolved.tied.map((v) => sources.find((s) => s.value === v)?.name).join(" or ")}. Choose one.`
                   : `No account or card matches “${draft.card_hint ?? "the payment method"}”. Choose one.`}
@@ -508,7 +554,7 @@ function DraftCard({ draft, data, onDone }: { draft: CaptureDraft; data: ReturnT
               <option value="">Uncategorized</option>
               {categories.map((c) => <option key={c} value={c}>{c}</option>)}
             </select>
-            {categoryFrom && <p className="mt-1 text-[11px] text-text-secondary">{categoryFrom === "history" ? `Same as last time at ${merchant}` : "Suggested from the merchant"}</p>}
+            {categoryFrom && <p className="mt-1 text-caption text-text-secondary">{categoryFrom === "history" ? `Same as last time at ${merchant}` : "Suggested from the merchant"}</p>}
           </div>
         )}
         {!linkMode && (kind === "expense" || kind === "income") && (
@@ -549,7 +595,7 @@ function DraftCard({ draft, data, onDone }: { draft: CaptureDraft; data: ReturnT
                 <input type="radio" name={`${draft.id}-match`} checked={match === m.transactionId} onChange={() => { userPickedMatch.current = true; setMatch(m.transactionId); }} />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate tabular-nums text-text-primary">{describe(m.transactionId)}</span>
-                  <span className="block text-[11px] text-text-secondary">{m.reason}</span>
+                  <span className="block text-caption text-text-secondary">{m.reason}</span>
                 </span>
                 <Link2 className="h-4 w-4 shrink-0 text-text-secondary" aria-hidden />
               </label>
@@ -567,14 +613,18 @@ function DraftCard({ draft, data, onDone }: { draft: CaptureDraft; data: ReturnT
         </fieldset>
       )}
 
+      </>)}
+
       {err && <p role="alert" className="mt-3 text-sm money-status-negative">{err}</p>}
 
-      <div className="mt-4 flex flex-wrap justify-end gap-2">
-        <button type="button" onClick={dismiss} disabled={busy} className="money-secondary-action min-h-11 rounded-xl px-4 text-sm font-medium">Dismiss</button>
-        <button type="submit" disabled={busy} className="money-primary-action inline-flex min-h-11 items-center gap-2 rounded-xl px-4 text-sm font-medium disabled:opacity-60">
-          {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : linkMode ? <Link2 className="h-4 w-4" /> : kind === "card_payment" ? <CreditCard className="h-4 w-4" /> : <Wallet className="h-4 w-4" />}
-          {primaryLabel}
-        </button>
+      <div className="mt-4 flex gap-2">
+        {!open && needs ? (
+          <Button key="review" type="button" className="flex-1 sm:flex-none" onClick={() => setOpen(true)}>Review</Button>
+        ) : (
+          <Button key="confirm" type="submit" className="flex-1 sm:flex-none" loading={busy}>{!open && !linkMode ? "Confirm" : primaryLabel}</Button>
+        )}
+        {(open || !needs) && <Button type="button" variant="secondary" disabled={busy} aria-expanded={open} onClick={() => { setErrText(""); setOpen(!open); }}>{open ? "Close" : "Edit"}</Button>}
+        <Button type="button" variant="ghost" disabled={busy} onClick={dismiss}>Dismiss</Button>
       </div>
     </form>
   );
