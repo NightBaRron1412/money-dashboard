@@ -1,5 +1,6 @@
 "use client";
 
+import { shortDate } from "./components/phone-row";
 import { CompanyMark } from "./components/company-mark";
 
 import { useState, useEffect, useCallback, useMemo } from "react";
@@ -84,7 +85,7 @@ export function DashboardContent({
   demoMode?: boolean;
   routeBase?: string;
 }) {
-  const { accounts, transactions, goals, goalAccounts, holdings, dividends, subscriptions, creditCards, creditCardCharges, creditCardPayments, balances, settings, loading, error, refresh } =
+  const { accounts, transactions, goals, goalAccounts, holdings, subscriptions, creditCards, creditCardCharges, creditCardPayments, balances, settings, loading, error, refresh } =
     useMoneyData({ demoMode });
   const { netWorthSnapshots, loading: historyPending } = useMoneyData({ demoMode, scope: "history" });
   const { fx, ready: fxReady, refresh: refreshFx, loading: refreshingFx } = useMoneyFx();
@@ -195,14 +196,8 @@ export function DashboardContent({
   const [stockQuotes, setStockQuotes] = useState<Record<string, { price: number; change: number; changePercent: number; name: string; currency: string }>>({});
   const goalProgress = useMemo(() => computeGoalProgress(goals, goalAccounts, valueBalances({ accounts, balances, holdings, quotes: stockQuotes, convert: (n, from, to) => convertCurrency(n, from, to, fx) }), accounts, baseCurrency, fx),
     [goals, goalAccounts, accounts, balances, holdings, stockQuotes, fx, baseCurrency]);
-  const getGoalCurrentInBase = (goalId: string) =>
-    Object.entries(goalProgress.goalAccountCurrentByGoalId[goalId] ?? {}).reduce(
-      (sum, [accountId, amount]) => {
-        const acct = accounts.find((a) => a.id === accountId);
-        return sum + convertCurrency(amount, acct?.currency ?? baseCurrency, baseCurrency, fx);
-      },
-      0
-    );
+  // Already in the base currency.
+  const getGoalCurrentInBase = (goalId: string) => goalProgress.goalCurrentById[goalId] ?? 0;
 
   const uniqueSymbols = useMemo(
     () => [...new Set(holdings.filter(h => !isCashSymbol(h.symbol)).map((h) => h.symbol.toUpperCase()))],
@@ -277,8 +272,7 @@ export function DashboardContent({
         if (window.localStorage.getItem(storageKey) === "1") return;
         window.localStorage.setItem(storageKey, "1");
       } catch { return; }
-      toast(body, { duration: 6000 });
-
+      // The page itself already lists what is due; this only reaches people outside it.
       if (!("Notification" in window)) return;
       try {
         if (Notification.permission === "granted") {
@@ -302,8 +296,8 @@ export function DashboardContent({
     );
     if (!rentRecorded && daysUntilRentReminder <= rentReminderDays) {
       const rentBody = daysUntilRentReminder === 0
-        ? `Rent is due today (${nextRentDateReminder.toLocaleDateString("en-US")}).`
-        : `Rent is due in ${daysUntilRentReminder} day${daysUntilRentReminder !== 1 ? "s" : ""} (${nextRentDateReminder.toLocaleDateString("en-US")}).`;
+        ? `Rent is due today (${shortDate(nextRentDateKeyReminder)}).`
+        : `Rent is due in ${daysUntilRentReminder} day${daysUntilRentReminder !== 1 ? "s" : ""} (${shortDate(nextRentDateKeyReminder)}).`;
       notify(`rent:${nextRentDateKeyReminder}`, "Rent Reminder", rentBody);
     }
 
@@ -321,14 +315,14 @@ export function DashboardContent({
 
     for (const { sub, dueDate, dueDays } of dueSubs.slice(0, 3)) {
       const dueLabel = dueDays === 0 ? "today" : `in ${dueDays} day${dueDays !== 1 ? "s" : ""}`;
-      const body = `${sub.name} bill is due ${dueLabel} (${dueDate.toLocaleDateString("en-US")}).`;
+      const body = `${sub.name} bill is due ${dueLabel} (${shortDate(sub.next_billing)}).`;
       notify(`sub:${sub.id}:${sub.next_billing}`, "Bill Reminder", body);
     }
   }, [loading, error, settings?.rent_day, settings?.rent_reminder_days, settings?.bill_reminder_days, subscriptions, transactions]);
 
   const netWorthLedger = useMemo(
-    () => ({ accounts, transactions, holdings, dividends, creditCards, creditCardCharges, creditCardPayments, quotes: stockQuotes }),
-    [accounts, transactions, holdings, dividends, creditCards, creditCardCharges, creditCardPayments, stockQuotes]
+    () => ({ accounts, transactions, holdings, creditCards, creditCardCharges, creditCardPayments, quotes: stockQuotes }),
+    [accounts, transactions, holdings, creditCards, creditCardCharges, creditCardPayments, stockQuotes]
   );
 
   const investments = useMemo(() => computeInvestmentsBase({
@@ -340,13 +334,6 @@ export function DashboardContent({
   }), [accounts, balances, holdings, stockQuotes, baseCurrency, fx]);
   const portfolioPricesMissing = investments.missingSymbols.length > 0;
   const portfolioMarketValueBase = investments.totalBase;
-
-  const totalDividendsBase = dividends
-    .filter((d) => !d.reinvested)
-    .reduce(
-      (s, d) => s + convertCurrency(d.amount, d.currency, baseCurrency, fx),
-      0
-  );
 
   // Gains compare securities with their own cost; uninvested cash has no gain.
   const portfolioCostBase = holdings
@@ -547,7 +534,7 @@ export function DashboardContent({
         <Skeleton className="mb-3 h-10 w-48" />
         <Skeleton className="mb-6 h-5 w-40" />
         <div className="grid gap-3 sm:gap-4 lg:grid-cols-[minmax(0,1.38fr)_minmax(345px,1fr)]">
-          <Skeleton className="h-[420px] rounded-card sm:h-[480px]" />
+          <Skeleton className="h-[568px] rounded-card" />
           <div className="grid grid-cols-2 grid-rows-[120px_1fr] gap-3 sm:gap-4">
             <Skeleton className="rounded-card" />
             <Skeleton className="rounded-card" />
@@ -580,7 +567,6 @@ export function DashboardContent({
   const netWorthBase = computeNetWorthBase({
     cashBase: cashTotalBase,
     holdingsBase: portfolioMarketValueBase,
-    dividendsBase: totalDividendsBase,
     creditCardDebtBase: ccDebtBase,
   });
 
@@ -711,9 +697,6 @@ export function DashboardContent({
   if (daysUntilPaycheck !== null && daysUntilPaycheck >= 0 && daysUntilPaycheck <= 3) {
     timelineChips.push(`Paycheck ${formatRelativeDay(daysUntilPaycheck)}`);
   }
-  if (timelineChips.length === 0) {
-    timelineChips.push(`No bills due in the next ${billReminderDays} day${billReminderDays !== 1 ? "s" : ""}`);
-  }
 
   if (accounts.length === 0) {
     return (
@@ -785,9 +768,9 @@ export function DashboardContent({
       <div className="overview-grid grid gap-3 sm:gap-4 lg:grid-cols-[minmax(0,1.38fr)_minmax(345px,1fr)]">
         <div data-tour="summary-stats" className="h-full min-w-0">
           <NetWorthHero
-            saleSummary={esp && sale && sale.securities.length ? {
+            saleSummary={esp?.balance_details?.ontario_sale_2026 && sale && sale.securities.length ? {
               afterTax,
-              setup: !esp.balance_details?.ontario_sale_2026 || sale.changed,
+              setup: sale.changed,
               settingsHref: `${appBase}/settings#settings-esp`,
               stocksHref: `${appBase}/stocks#esp-sale`,
             } : undefined}
@@ -838,7 +821,7 @@ export function DashboardContent({
                   <span className="flex items-center gap-2 text-text-secondary">
                     {label}
                     {route === "reports" && showBalances && rate !== null &&
-                      <Badge tone={rate >= 0 ? "accent" : "negative"}>{rate.toFixed(0)}%</Badge>}
+                      <Badge tone={rate >= 0 ? "neutral" : "negative"}>{rate.toFixed(0)}%</Badge>}
                   </span>
                   <Money className="font-semibold" value={amount} currency={baseCurrency} />
                 </span>
@@ -861,7 +844,6 @@ export function DashboardContent({
       <section data-tour="greeting" className="overview-note money-surface mt-4 px-5 py-4">
         <div className="flex flex-wrap items-center gap-2">
           <Badge tone={statusTone} dot>{statusLabel}</Badge>
-          {isRentDueSoon && <Badge tone="caution">{`Rent ${formatRelativeDay(daysUntilRent)}`}</Badge>}
         </div>
         <p className="text-body text-text-secondary">
           {!showBalances ? "Balances hidden" : (aiGreeting ?? fallbackToneLine())}
@@ -931,8 +913,9 @@ export function DashboardContent({
                   <Plus size={16} aria-hidden /> Add expense
                 </Link>
               </Surface>
-              <Surface className="flex flex-col">
-                <h2 className="mb-3 py-1 font-display text-headline">Top categories in {monthName}</h2>
+              <PhoneCollapse title={`Top categories in ${monthName}`} summary={topCategories[0]?.[0]}>
+              <Surface className="flex flex-col max-sm:mt-2">
+                <h2 className="mb-3 py-1 font-display text-headline max-sm:hidden">Top categories in {monthName}</h2>
                 <ul className="grid flex-1 grid-cols-2 gap-2">
                   {topCategories.map(([category, amount]) => (
                     <li key={category} className="min-w-0">
@@ -952,15 +935,17 @@ export function DashboardContent({
                   ))}
                 </ul>
               </Surface>
+              </PhoneCollapse>
             </div>
           )
         ),
         insights: () => (
           showBalances && (aiInsights || aiInsightsLoading || insightsFailed) && (
-            <Surface data-tour="ai-insights" className="mt-4">
+            <PhoneCollapse title="Insights" summary={aiInsightsLoading && !aiInsights ? "Analyzing" : insightsFailed && !aiInsights ? "Unavailable" : undefined} tour="ai-insights">
+            <Surface data-tour="ai-insights" className="mt-4 max-sm:mt-2">
               <div className="flex items-center justify-between gap-3">
                 <div className="flex items-center gap-3">
-                  <span className="flex h-9 w-9 items-center justify-center rounded-[10px] bg-accent/10 text-accent"><Sparkles className="h-[18px] w-[18px]" /></span>
+                  <span className="flex h-9 w-9 items-center justify-center rounded-[10px] bg-bg-elevated text-text-secondary"><Sparkles className="h-[18px] w-[18px]" /></span>
                   <div>
                     <h2 className="font-display text-headline text-text-primary">Insights</h2>
                     {insightsTime && (
@@ -997,9 +982,11 @@ export function DashboardContent({
                 </div>
               )}
             </Surface>
+            </PhoneCollapse>
           )
         ),
         accounts: () => (
+          <PhoneCollapse title="Accounts" summary={`${activeAccounts.length} open`}>
           <section className="mt-10">
             <SectionHeader
               title="Accounts"
@@ -1018,9 +1005,9 @@ export function DashboardContent({
                       const contributions = isInvesting ? acct.balance_details?.contributions : undefined;
                       const sub = isInvesting
                         ? showBalances && contributions
-                          ? `Uninvested cash · Contributions ${formatMoney(contributions.amount, contributions.currency)} as of ${contributions.date}`
+                          ? `Uninvested cash · Contributions ${formatMoney(contributions.amount, contributions.currency)} as of ${shortDate(contributions.date)}`
                           : "Uninvested cash"
-                        : showBalances && acct.currency !== baseCurrency
+                        : showBalances && !fxMissing && acct.currency !== baseCurrency
                           ? `≈ ${formatMoney(convertCurrency(balance, acct.currency, baseCurrency, fx), baseCurrency)}`
                           : "Bank account";
                       return (
@@ -1028,7 +1015,7 @@ export function DashboardContent({
                           key={acct.id}
                           href={`${appBase}/accounts`}
                           leading={
-                            <CompanyMark name={acct.name} kind="account" size={36}><span className={cn("flex h-9 w-9 items-center justify-center rounded-[10px]", isInvesting ? "bg-positive/10 text-positive" : "bg-accent/10 text-accent")}>
+                            <CompanyMark name={acct.name} kind="account" size={36}><span className={"flex h-9 w-9 items-center justify-center rounded-[10px] bg-bg-elevated text-text-secondary"}>
                               {isInvesting ? <TrendingUp className="h-[18px] w-[18px]" /> : <Landmark className="h-[18px] w-[18px]" />}
                             </span></CompanyMark>
                           }
@@ -1047,6 +1034,7 @@ export function DashboardContent({
               ))}
             </div>
           </section>
+          </PhoneCollapse>
         ),
         budget: () => (
           (() => {
@@ -1061,8 +1049,9 @@ export function DashboardContent({
             const catBreakdown = Object.entries(catMap)
               .sort(([, a], [, b]) => b - a)
               .map(([name, amount]) => ({ name, amount }));
-            const barTone = isOverBudget ? "bg-negative" : isNearBudget ? "bg-caution" : "bg-positive";
+            const barTone = isOverBudget ? "bg-negative" : isNearBudget ? "bg-caution" : "bg-text-primary";
             return (
+              <PhoneCollapse title="Monthly budget" summary={<span className={isOverBudget ? "text-negative" : undefined}>{isOverBudget ? `${m(monthExpensesExRent - budgetExRent)} over` : `${m(Math.max(0, budgetExRent - monthExpensesExRent))} left`}</span>}>
               <section className="mt-10">
                 <SectionHeader title="Monthly budget" description="Excluding rent" />
                 <Surface>
@@ -1104,6 +1093,7 @@ export function DashboardContent({
                   </div>
                 </Surface>
               </section>
+              </PhoneCollapse>
             );
           })()
         ),
@@ -1204,7 +1194,7 @@ export function DashboardContent({
               <summary>
                 <span>Recurring transactions</span>
                 <span className="text-footnote font-normal text-text-secondary">
-                  {recurringItems.filter(i => i.loggedThisPeriod).length} of {recurringItems.length} logged this period
+                  {recurringItems.filter(i => i.loggedThisPeriod).length} of {recurringItems.length} logged
                 </span>
               </summary>
               <List inset className="shadow-none ring-1 ring-border-subtle">

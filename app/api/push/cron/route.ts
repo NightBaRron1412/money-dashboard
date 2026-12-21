@@ -51,8 +51,8 @@ function buildReminders(
       title: "Rent Reminder",
       body:
         daysUntilRent === 0
-          ? `Rent is due today (${nextRentDate.toLocaleDateString("en-US")}).`
-          : `Rent is due in ${daysUntilRent} day${daysUntilRent !== 1 ? "s" : ""} (${nextRentDate.toLocaleDateString("en-US")}).`,
+          ? `Rent is due today (${nextRentDate.toLocaleDateString("en-US", { month: "short", day: "numeric" })}).`
+          : `Rent is due in ${daysUntilRent} day${daysUntilRent !== 1 ? "s" : ""} (${nextRentDate.toLocaleDateString("en-US", { month: "short", day: "numeric" })}).`,
     });
   }
 
@@ -74,7 +74,7 @@ function buildReminders(
     reminders.push({
       key: `sub:${sub.id}:${sub.next_billing}`,
       title: "Bill Reminder",
-      body: `${sub.name} bill is due ${dueLabel} (${dueDate.toLocaleDateString("en-US")}).`,
+      body: `${sub.name} bill is due ${dueLabel} (${dueDate.toLocaleDateString("en-US", { month: "short", day: "numeric" })}).`,
     });
   }
 

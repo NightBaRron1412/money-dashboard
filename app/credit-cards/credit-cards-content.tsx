@@ -1,6 +1,11 @@
 "use client";
 
+import { RatesNotice } from "../components/rates-notice";
+import { Menu } from "../components/ds/overlays";
+import { PhoneRow, RowTag, metaLine, shortDate } from "../components/phone-row";
+import { confirmAction } from "../components/confirm-dialog";
 import { displayNote } from "@/lib/money/transaction-filters";
+import { SectionFilters } from "../components/section-filters";
 import { CompanyMark } from "../components/company-mark";
 
 import { PagedList } from "../components/paged-list";
@@ -42,10 +47,11 @@ import {
   ArrowUp,
   Wallet,
   AlertTriangle,
-  Filter,
   Check,
   X,
   Scale,
+  Undo2,
+  MoreHorizontal,
 } from "lucide-react";
 import {
   createCreditCard,
@@ -80,6 +86,14 @@ import { CARD_COLORS, cardColorHex } from "../components/card-colors";
 import { Button, IconButton, Meter, Money, Surface } from "../components/ds";
 import { cn } from "@/lib/utils";
 import { getCreditCardPaymentSource } from "@/lib/money/credit-card-payment-source";
+
+const PAYMENT_SOURCE_LABELS = {
+  account: "Account",
+  cashback: "Cashback",
+  credit: "Credit or refund",
+  correction: "Balance correction",
+  other: "Other adjustment",
+} as const;
 
 const DEFAULT_CATEGORIES = [
   "Bills",
@@ -390,7 +404,7 @@ export function CreditCardsContent() {
       }
     }
     if (filterPayMonth) list = list.filter((p) => p.date.startsWith(filterPayMonth));
-    return list;
+    return [...list].sort((a, b) => b.date.localeCompare(a.date));
   }, [creditCardPayments, filterPayCard, filterPayAccount, filterPayMonth]);
 
   const sortedCharges = useMemo(() => {
@@ -545,12 +559,15 @@ export function CreditCardsContent() {
     const chargeCount = creditCardCharges.filter(
       (c) => c.card_id === id
     ).length;
-    const msg = chargeCount
-      ? `"${name}" has ${chargeCount} charge(s). Delete card and all its data?`
-      : `Delete "${name}"?`;
-    if (!confirm(msg)) return;
-    await deleteCreditCard(id);
-    await refresh();
+    await confirmAction({
+      title: `Delete ${name}?`,
+      description: chargeCount ? `Its ${chargeCount} charge${chargeCount === 1 ? "" : "s"} and all payments are deleted too. This can’t be undone.` : "This can’t be undone.",
+      confirmLabel: "Delete card",
+      run: async () => {
+        await deleteCreditCard(id);
+        await refresh();
+      },
+    });
   };
 
   const handleAddCharge = async (e: React.FormEvent) => {
@@ -597,9 +614,31 @@ export function CreditCardsContent() {
   };
 
   const handleDeleteCharge = async (id: string) => {
-    if (!confirm("Delete this charge?")) return;
-    await deleteCreditCardCharge(id);
-    await refresh();
+    await confirmAction({
+      title: "Delete this charge?",
+      description: "It is removed from the card balance and your spending.",
+      run: async () => {
+        await deleteCreditCardCharge(id);
+        await refresh();
+        setEditingChargeId(null);
+      },
+    });
+  };
+
+  const canRefund = (charge: CreditCardCharge) => {
+    const linked = transactionForCharge(charge);
+    return !!linked && (linked.refunded_amount ?? 0) < linked.amount;
+  };
+  const editingCharge = editingChargeId ? creditCardCharges.find((charge) => charge.id === editingChargeId) : undefined;
+  const refundableCharge = editingCharge && canRefund(editingCharge) ? editingCharge : undefined;
+  const startRefund = (charge: CreditCardCharge) => {
+    const linked = transactionForCharge(charge);
+    if (!linked) return;
+    openPayModal(charge.card_id);
+    setPaySource("credit");
+    setPayRefundId(linked.id);
+    setPayMode("custom");
+    setPayAmount(String(linked.amount - (linked.refunded_amount ?? 0)));
   };
 
   const startEditCharge = (charge: CreditCardCharge) => {
@@ -620,7 +659,7 @@ export function CreditCardsContent() {
     setSaving(true);
     try {
       const amt = parseFloat(editChargeAmount);
-      if (isNaN(amt) || amt <= 0) return;
+      if (isNaN(amt) || amt <= 0) throw new Error("Enter an amount greater than zero.");
       await updateCreditCardCharge(id, {
         date: editChargeDate,
         amount: amt,
@@ -688,9 +727,15 @@ export function CreditCardsContent() {
   };
 
   const handleDeletePayment = async (id: string) => {
-    if (!confirm("Delete this payment?")) return;
-    await deleteCreditCardPayment(id);
-    await refresh();
+    await confirmAction({
+      title: "Delete this payment?",
+      description: "The card balance goes back up by this amount.",
+      run: async () => {
+        await deleteCreditCardPayment(id);
+        await refresh();
+        setEditingPayId(null);
+      },
+    });
   };
 
   const handleCCCorrection = async (e: React.FormEvent) => {
@@ -736,7 +781,7 @@ export function CreditCardsContent() {
     setSaving(true);
     try {
       const amt = parseFloat(editPayAmount);
-      if (isNaN(amt) || amt <= 0) return;
+      if (isNaN(amt) || amt <= 0) throw new Error("Enter an amount greater than zero.");
       validateRefund({ id, refund_of_transaction_id: !editPayAccountId ? editPayRefundId : null, amount: amt, date: editPayDate, card_id: creditCardPayments.find(p=>p.id===id)?.card_id }, transactions, creditCardPayments, creditCardCharges);
       await updateCreditCardPayment(id, {
         date: editPayDate,
@@ -762,7 +807,7 @@ export function CreditCardsContent() {
     <>
       <div data-tour="credit-cards-header">
       <PageHeader
-        title="Credit cards"
+        title="Credit cards" quiet
         description="What you owe on each card, plus purchases, payments, refunds and credits"
         action={
           <div className="flex items-center gap-2">
@@ -783,6 +828,7 @@ export function CreditCardsContent() {
           </div>
         }
       />
+      <RatesNotice fx={fx} base={baseCurrency} currencies={creditCards.map((x) => x.currency)} />
       </div>
 
       {/* Stats */}
@@ -873,12 +919,13 @@ export function CreditCardsContent() {
                   </p>
                   <div className="-mr-1 flex shrink-0 items-center gap-1">
                     <Handle />
-                    <IconButton size="sm" label={`Edit ${card.name}`} onClick={() => openEditCard(card)}>
-                      <Pencil />
-                    </IconButton>
-                    <IconButton size="sm" label={`Delete ${card.name}`} onClick={() => handleDeleteCard(card.id, card.name)}>
-                      <Trash2 />
-                    </IconButton>
+                    <Menu
+                      trigger={<IconButton size="sm" label={`More for ${card.name}`}><MoreHorizontal /></IconButton>}
+                      groups={[
+                        [{ label: "Edit card", icon: <Pencil />, onSelect: () => openEditCard(card) }],
+                        [{ label: "Delete card", icon: <Trash2 />, destructive: true, onSelect: () => handleDeleteCard(card.id, card.name) }],
+                      ]}
+                    />
                   </div>
                 </div>
                 <div className="mt-2 flex-1 px-1">
@@ -964,12 +1011,8 @@ export function CreditCardsContent() {
       {/* Recent charges table */}
       {creditCardCharges.length > 0 && (
         <section className="mt-8">
-          <h2 className="mb-3 flex items-center gap-2 text-base font-semibold text-text-primary">
-            <ShoppingCart className="h-4 w-4 text-accent-purple" />
-            Recent charges
-          </h2>
-          <div className="activity-filters mb-3 flex flex-wrap items-center gap-3">
-            <Filter className="h-4 w-4 text-text-secondary" />
+          <SectionFilters title="Recent charges" icon={<ShoppingCart className="h-4 w-4 text-text-tertiary" />} label="Filter charges"
+            active={[filterChargeCard, filterChargeCategory, filterChargeMonth].filter(Boolean).length} count={creditCardCharges.length}>
             <select
               aria-label="Filter purchases by card"
               value={filterChargeCard}
@@ -1011,7 +1054,7 @@ export function CreditCardsContent() {
                 Clear filters
               </button>
             )}
-          </div>
+          </SectionFilters>
 
           {sortedCharges.length === 0 ? (
             <p className="rounded-2xl border border-border-subtle bg-bg-secondary px-6 py-8 text-center text-sm text-text-secondary">
@@ -1078,6 +1121,20 @@ export function CreditCardsContent() {
                       key={charge.id}
                       className="border-b border-border-subtle last:border-0 hover:bg-bg-elevated/50"
                     >
+                      <PhoneRow
+                        action="Edit charge"
+                        onOpen={() => startEditCharge(charge)}
+                        mark={<CompanyMark name={charge.merchant} size={36} initial />}
+                        title={charge.merchant || charge.category || "Charge"}
+                        meta={metaLine(shortDate(charge.date), charge.category, card?.name, note)}
+                        amount={showBalances ? formatMoney(charge.amount, card?.currency ?? baseCurrency) : HIDDEN_BALANCE}
+                        detail={showCCBalance && showBalances && ccRunningBalances[charge.id] != null && `Balance ${formatMoney(ccRunningBalances[charge.id], card?.currency ?? baseCurrency)}`}
+                        tags={(linkedTransaction?.exclude_from_monthly || (linkedTransaction?.refunded_amount ?? 0) > 0 || (linkedTransaction?.personal_share_percent ?? 100) < 100) && <>
+                          {linkedTransaction?.exclude_from_monthly && <RowTag tone="caution">Excluded</RowTag>}
+                          {(linkedTransaction?.refunded_amount ?? 0) > 0 && <RowTag>Refunded {showBalances ? formatMoney(linkedTransaction!.refunded_amount!, linkedTransaction!.currency) : HIDDEN_BALANCE}</RowTag>}
+                          {(linkedTransaction?.personal_share_percent ?? 100) < 100 && <RowTag>Shared{linkedTransaction!.shared_with ? ` with ${linkedTransaction!.shared_with}` : ""} · {linkedTransaction!.personal_share_percent}% yours</RowTag>}
+                        </>}
+                      />
                       <td className="px-4 py-3 text-text-secondary" data-field="merchant">
                         {(
                           <div className="flex max-w-[210px] items-start gap-2">
@@ -1085,9 +1142,9 @@ export function CreditCardsContent() {
                             <span className="block min-w-0 flex-1">
                               <span className="block truncate text-text-primary" title={charge.merchant || undefined}>{charge.merchant || "—"}</span>
                               {note && <span className="block truncate text-xs text-text-secondary" title={note}>{note}</span>}
-                              {linkedTransaction && (linkedTransaction.personal_share_percent ?? 100) < 100 && <span className="mt-1 block whitespace-normal text-xs text-accent-blue">Shared{linkedTransaction.shared_with ? ` with ${linkedTransaction.shared_with}` : ""} · {linkedTransaction.personal_share_percent}% yours</span>}
-                              {(linkedTransaction?.refunded_amount ?? 0) > 0 && <span className="mt-1 block text-xs text-accent-blue">Refunded {formatMoney(linkedTransaction!.refunded_amount!, linkedTransaction!.currency)}</span>}
-                              {linkedTransaction?.exclude_from_monthly && <span className="inline-flex rounded bg-caution/20 px-1.5 py-0.5 text-[10px] font-semibold text-caution">Excluded</span>}
+                              {linkedTransaction && (linkedTransaction.personal_share_percent ?? 100) < 100 && <span className="mt-1 block whitespace-normal text-xs text-text-secondary">Shared{linkedTransaction.shared_with ? ` with ${linkedTransaction.shared_with}` : ""} · {linkedTransaction.personal_share_percent}% yours</span>}
+                              {(linkedTransaction?.refunded_amount ?? 0) > 0 && <span className="mt-1 block text-xs text-text-secondary">Refunded {formatMoney(linkedTransaction!.refunded_amount!, linkedTransaction!.currency)}</span>}
+                              {linkedTransaction?.exclude_from_monthly && <span className="inline-flex rounded bg-caution/20 px-1.5 py-0.5 text-xs font-semibold text-caution">Excluded</span>}
 
                             </span>
                           </div>
@@ -1107,7 +1164,7 @@ export function CreditCardsContent() {
                           charge.category || "—"
                         )}
                       </td>
-                      <td className="px-4 py-3 text-right font-semibold text-negative" data-field="amount">
+                      <td className="px-4 py-3 text-right font-semibold tabular-nums text-text-primary" data-field="amount">
                         {(
                           showBalances
                             ? formatMoney(charge.amount, card?.currency ?? baseCurrency)
@@ -1124,7 +1181,7 @@ export function CreditCardsContent() {
                       <td className="px-4 py-3 text-right" data-field="actions">
                         {(
                           <div className="flex items-center justify-end gap-1">
-                            {linkedTransaction && (linkedTransaction.refunded_amount ?? 0) < linkedTransaction.amount && <button aria-label="Refund charge" onClick={()=>{openPayModal(charge.card_id); setPaySource("credit"); setPayRefundId(linkedTransaction.id); setPayMode("custom"); setPayAmount(String(linkedTransaction.amount - (linkedTransaction.refunded_amount ?? 0)));}} className="rounded-lg px-2 py-1 text-xs font-medium text-accent-blue hover:bg-accent-blue/10">Refund</button>}
+                            {canRefund(charge) && <button aria-label="Refund charge" onClick={() => startRefund(charge)} className="rounded-lg px-2 py-1 text-xs font-medium text-accent-blue hover:bg-accent-blue/10">Refund</button>}
                             <button
                               aria-label="Edit charge"
                               onClick={() => startEditCharge(charge)}
@@ -1156,12 +1213,8 @@ export function CreditCardsContent() {
       {/* Recent payments table */}
       {creditCardPayments.length > 0 && (
         <section className="mt-8">
-          <h2 className="mb-3 flex items-center gap-2 text-base font-semibold text-text-primary">
-            <DollarSign className="h-4 w-4 text-positive" />
-            Payment history
-          </h2>
-          <div className="activity-filters mb-3 flex flex-wrap items-center gap-3">
-            <Filter className="h-4 w-4 text-text-secondary" />
+          <SectionFilters title="Payment history" icon={<DollarSign className="h-4 w-4 text-text-tertiary" />} label="Filter payments"
+            active={[filterPayCard, filterPayAccount, filterPayMonth].filter(Boolean).length} count={creditCardPayments.length}>
             <select
               aria-label="Filter payments by card"
               value={filterPayCard}
@@ -1207,7 +1260,7 @@ export function CreditCardsContent() {
                 Clear filters
               </button>
             )}
-          </div>
+          </SectionFilters>
           {filteredPayments.length === 0 ? (
             <p className="rounded-2xl border border-border-subtle bg-bg-secondary px-6 py-8 text-center text-sm text-text-secondary">
               No payments match the selected filters.
@@ -1255,6 +1308,15 @@ export function CreditCardsContent() {
                       key={payment.id}
                       className="border-b border-border-subtle last:border-0 hover:bg-bg-elevated/50"
                     >
+                      <PhoneRow
+                        action="Edit payment"
+                        onOpen={() => startEditPayment(payment)}
+                        mark={<CompanyMark name={card?.name} kind="account" size={36} initial />}
+                        title={card?.name || "Card payment"}
+                        meta={metaLine(shortDate(payment.date), payment.account_id ? `From ${acct?.name ?? "an account"}` : PAYMENT_SOURCE_LABELS[paymentSource])}
+                        amount={showBalances ? formatMoney(payment.amount, card?.currency ?? baseCurrency) : HIDDEN_BALANCE}
+                        detail={showPayBalance && showBalances && payRunningBalances[payment.id] != null && `Balance ${formatMoney(payRunningBalances[payment.id], card?.currency ?? baseCurrency)}`}
+                      />
                       <td className="px-4 py-3 text-text-primary" data-field="date">
                         {format(new Date(payment.date + "T00:00:00"), "MMM d, yyyy")}
                       </td>
@@ -1267,17 +1329,11 @@ export function CreditCardsContent() {
                       <td className="px-4 py-3 text-text-secondary" data-field="account">
                         {payment.account_id ? (
                           <span className="block max-w-[130px] truncate" title={acct?.name || undefined}>{acct?.name || "—"}</span>
-                        ) : paymentSource === "credit" ? (
-                          <span className="inline-flex rounded-lg bg-accent-blue/10 px-2 py-0.5 text-[11px] font-medium text-accent-blue">Credit / Refund</span>
-                        ) : paymentSource === "cashback" ? (
-                          <span className="inline-flex rounded-lg bg-caution/10 px-2 py-0.5 text-[11px] font-medium text-caution">Cashback</span>
-                        ) : paymentSource === "correction" ? (
-                          <span className="inline-flex rounded-lg bg-accent/10 px-2 py-0.5 text-[11px] font-medium text-accent">Balance correction</span>
                         ) : (
-                          <span className="inline-flex rounded-lg bg-bg-elevated px-2 py-0.5 text-[11px] font-medium text-text-secondary">Other adjustment</span>
+                          <span className="inline-flex rounded-full bg-bg-elevated px-2 py-0.5 text-xs font-medium text-text-secondary">{PAYMENT_SOURCE_LABELS[paymentSource]}</span>
                         )}
                       </td>
-                      <td className="px-4 py-3 text-right font-semibold text-positive" data-field="amount">
+                      <td className="px-4 py-3 text-right font-semibold tabular-nums text-text-primary" data-field="amount">
                         {showBalances
                           ? formatMoney(payment.amount, card?.currency ?? baseCurrency)
                           : HIDDEN_BALANCE}
@@ -1311,7 +1367,10 @@ export function CreditCardsContent() {
       )}
 
       {/* Add Card Modal */}
-      <TransactionEditDialog open={!!editingChargeId} title="Edit charge" saving={saving} onClose={() => setEditingChargeId(null)} onSave={async () => {if (editingChargeId) await handleSaveEditCharge(editingChargeId);}}>
+      <TransactionEditDialog open={!!editingChargeId} title="Edit charge" saving={saving} onClose={() => setEditingChargeId(null)} onSave={async () => {if (editingChargeId) await handleSaveEditCharge(editingChargeId);}}
+        deleteLabel="Delete charge"
+        onDelete={async () => {if (editingChargeId) await handleDeleteCharge(editingChargeId);}}
+        actions={refundableCharge ? [{ label: "Record a refund", icon: <Undo2 aria-hidden />, onSelect: () => { setEditingChargeId(null); startRefund(refundableCharge); } }] : []}>
         <div className="grid gap-5 sm:grid-cols-2"><DateField value={editChargeDate} onChange={setEditChargeDate} /><AmountField value={editChargeAmount} onChange={setEditChargeAmount} currency={(creditCards.find(card => card.id === creditCardCharges.find(charge => charge.id === editingChargeId)?.card_id)?.currency || baseCurrency) as CurrencyCode} /><EditField label="Category"><select aria-label="Category" value={editChargeCategory} onChange={event => setEditChargeCategory(event.target.value)}>{!chargeCategories.includes(editChargeCategory) && <option value={editChargeCategory}>{editChargeCategory}</option>}{chargeCategories.map(value => <option key={value} value={value}>{value}</option>)}</select></EditField><EditField label="Card"><div className="money-input flex items-center text-text-secondary" aria-readonly="true">{creditCards.find(card => card.id === creditCardCharges.find(charge => charge.id === editingChargeId)?.card_id)?.name || "Credit card"}</div></EditField></div>
         <EditField label="Merchant"><MerchantInput value={editChargeMerchant} onChange={setEditChargeMerchant} records={merchantHistory} /></EditField>
         <EditField label="Notes"><textarea aria-label="Notes" rows={2} placeholder="Add a note…" value={editChargeNotes} onChange={event => setEditChargeNotes(event.target.value)} /></EditField>
@@ -1321,7 +1380,9 @@ export function CreditCardsContent() {
           <GoalOption value={editChargeGoalId} onChange={setEditChargeGoalId} goals={goals} />
         </OptionGroup>}
       </TransactionEditDialog>
-      <TransactionEditDialog open={!!editingPayId} title="Edit payment" saving={saving} onClose={()=>setEditingPayId(null)} onSave={async()=>{if(editingPayId) await handleSavePaymentEdit(editingPayId);}}>
+      <TransactionEditDialog open={!!editingPayId} title="Edit payment" saving={saving} onClose={()=>setEditingPayId(null)} onSave={async()=>{if(editingPayId) await handleSavePaymentEdit(editingPayId);}}
+        deleteLabel="Delete payment"
+        onDelete={async()=>{if(editingPayId) await handleDeletePayment(editingPayId);}}>
 <div className="grid gap-5 sm:grid-cols-2">
 <DateField value={editPayDate} onChange={setEditPayDate} />
 <EditField label="Amount"><input aria-label="Amount" required type="number" min="0.01" step="0.01" value={editPayAmount} onChange={event=>setEditPayAmount(event.target.value)} /></EditField>
@@ -1447,7 +1508,7 @@ export function CreditCardsContent() {
               placeholder="e.g. TD debit, Wealthsimple VIP"
               className="money-input" id="credit-cards-field-aliases"
             />
-            <p className="mt-1 text-[11px] text-text-secondary">Separate with commas. A capture that says one of these picks this one.</p>
+            <p className="mt-1 text-xs text-text-secondary">Separate with commas. A capture that says one of these picks this one.</p>
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
@@ -1506,7 +1567,7 @@ export function CreditCardsContent() {
                 type="button"
                 onClick={() => setEditCardColor(null)}
                 aria-label="Default color"
-                className={`h-7 w-7 rounded-full border border-border-subtle bg-bg-elevated text-[10px] text-text-secondary transition hover:border-accent-purple ${editCardColor === null ? "ring-2 ring-accent-purple ring-offset-2 ring-offset-bg-secondary" : ""}`}
+                className={`h-7 w-7 rounded-full border border-border-subtle bg-bg-elevated text-xs text-text-secondary transition hover:border-accent-purple ${editCardColor === null ? "ring-2 ring-accent-purple ring-offset-2 ring-offset-bg-secondary" : ""}`}
               >
                 –
               </button>
@@ -1599,7 +1660,7 @@ export function CreditCardsContent() {
               Merchant
             </label>
             <MerchantInput id="charge-merchant" value={chargeMerchant} onChange={setChargeMerchant} records={merchantHistory} onSelectCategory={value => { if (categories.includes(value)) setChargeCategory(value); }} onNewMerchant={value => autoCategorize(value, chargeNotes)} />
-            <p aria-live="polite" className="mt-1 min-h-4 text-[11px] text-accent-purple">{autoCategorizePending ? "Suggesting category…" : ""}</p>
+            <p aria-live="polite" className="mt-1 min-h-4 text-xs text-accent-purple">{autoCategorizePending ? "Suggesting category…" : ""}</p>
           </div>
           <div>
             <label className="money-label">

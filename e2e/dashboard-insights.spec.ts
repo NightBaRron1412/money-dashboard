@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 
 test.use({ serviceWorkers: "block" });
 
-test("dashboard shows full insights and preserves them through a failed refresh", async ({ page }) => {
+test("dashboard shows full insights and preserves them through a failed refresh", async ({ page, isMobile }) => {
   await page.addInitScript(() => localStorage.setItem("demo-tour-completed", "true"));
   await page.route("**/api/ai/insights", (route) => route.fulfill({ status: 503 }));
   await page.goto("/demo", { waitUntil: "domcontentloaded" });
@@ -11,6 +11,8 @@ test("dashboard shows full insights and preserves them through a failed refresh"
   await expect(summary).toHaveText(/\S/);
   await expect(summary).not.toContainText("Thinking");
 
+  // Phones fold the section away until you ask for it.
+  if (isMobile) await page.getByRole("button", { name: "Insights" }).click();
   const card = page.locator('[data-tour="ai-insights"]');
   const text = card.locator("p").filter({ hasText: "Your savings rate" });
   await expect(text).toBeVisible();

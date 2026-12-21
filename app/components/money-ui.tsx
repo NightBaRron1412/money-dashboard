@@ -82,16 +82,18 @@ export function ProgressBar({
 interface PageHeaderProps {
   title: string;
   description?: string;
+  /** The page explains itself: leave the description off phones. */
+  quiet?: boolean;
   action?: ReactNode;
 }
 
-export function PageHeader({ title, description, action }: PageHeaderProps) {
+export function PageHeader({ title, description, quiet, action }: PageHeaderProps) {
   return (
     <div className="money-page-header mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between lg:mb-8">
       <div>
         <h1 className="text-3xl font-semibold tracking-[-0.045em] text-text-primary sm:text-4xl">{title}</h1>
         {description && (
-          <p className="mt-2 text-sm text-text-secondary">{description}</p>
+          <p className={cn("mt-2 text-sm text-text-secondary", quiet && "max-sm:hidden")}>{description}</p>
         )}
       </div>
       {action && <div className="money-page-actions w-full flex-shrink-0 sm:w-auto">{action}</div>}
@@ -248,7 +250,7 @@ export function getCategoryColorHex(category: string): string {
 /* ------------------------------------------------------------------ */
 /*  Phone collapse: summary row on phones, full content on larger     */
 /* ------------------------------------------------------------------ */
-function useIsPhone() {
+export function useIsPhone() {
   const [phone, setPhone] = useState(() => typeof window !== "undefined" && window.matchMedia("(max-width: 639px)").matches);
   useEffect(() => {
     const mq = window.matchMedia("(max-width: 639px)");
@@ -260,25 +262,25 @@ function useIsPhone() {
 }
 
 /** Progressive disclosure for long pages: phones see a one-line summary that expands. */
-export function PhoneCollapse({ title, summary, children }: { title: string; summary?: ReactNode; children: ReactNode }) {
+export function PhoneCollapse({ title, summary, tour, children }: { title: string; summary?: ReactNode; tour?: string; children: ReactNode }) {
   const phone = useIsPhone();
   const [open, setOpen] = useState(false);
   if (!phone) return <>{children}</>;
   return (
-    <section className="mt-6">
+    <section className="phone-collapse mt-2.5" data-tour={open ? undefined : tour}>
       <button
         type="button"
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
         className="money-surface flex min-h-14 w-full items-center justify-between gap-3 px-4 py-3 text-left"
       >
-        <span className="text-sm font-semibold text-text-primary">{title}</span>
-        <span className="flex items-center gap-2 text-sm tabular-nums text-text-secondary">
+        <span className="text-subhead font-semibold text-text-primary">{title}</span>
+        <span className="flex items-center gap-2 text-subhead tabular-nums text-text-secondary">
           {summary}
           <ChevronDown className={cn("h-4 w-4 transition-transform", open && "rotate-180")} aria-hidden />
         </span>
       </button>
-      {open && <div className="-mt-4">{children}</div>}
+      {open && <div className="phone-collapse-body">{children}</div>}
     </section>
   );
 }

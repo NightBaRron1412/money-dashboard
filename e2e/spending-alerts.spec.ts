@@ -10,7 +10,7 @@ test("spending alerts hide purchase details and open the correct category", asyn
   }));
   await page.goto("/demo", { waitUntil: "domcontentloaded" });
   const watch = page.getByRole("region", { name: "Unusual spending" });
-  await expect(watch).toContainText("Largest purchase");
+  await expect(watch).toContainText("Largest: Canadian Tire");
   await expect(watch).toContainText("Canadian Tire");
   await page.getByRole("button", { name: "Hide balances" }).first().click();
   await expect(watch).not.toContainText("Canadian Tire");

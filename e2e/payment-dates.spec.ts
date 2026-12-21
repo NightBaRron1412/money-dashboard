@@ -44,7 +44,7 @@ test("recurring entries show the entire status and wait for a date", async ({ pa
 for (const merchant of ["Netflix", "GitHub Copilot"]) {
   test(merchant + " renewal uses the chosen payment date", async ({page}) => {
     await page.goto("/demo/subscriptions");
-    await page.locator("tbody tr").filter({hasText: merchant}).getByTitle("Mark as paid").click();
+    await page.locator("tbody tr").filter({hasText: merchant}).locator(`[title="Mark as paid"], [aria-label="Mark ${merchant} paid"]`).filter({visible: true}).click();
     await confirmYesterday(page, merchant, "Mark as paid");
   });
 }

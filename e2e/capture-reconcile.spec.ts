@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { openDraft } from "./helpers";
 
 // Demo data only: sanitized sample alerts and accounts, reset on every page load.
 test.beforeEach(async ({ page }) => {
@@ -11,6 +12,7 @@ test("a bank SMS becomes an expense in a few taps", async ({ page }) => {
   await page.goto("/demo/inbox");
   const card = draft(page, "SMS");
   await expect(card.getByText("CARREFOUR MAADI", { exact: false }).filter({ visible: true }).first()).toBeVisible();
+  await openDraft(card);
   // The only EGP bank account is pre-selected from the alert's currency.
   await expect(card.getByLabel("Paid with")).toHaveValue("acct:demo-acct-egp-bank");
   await card.getByRole("button", { name: "Add expense" }).click();
@@ -21,6 +23,7 @@ test("a bank SMS becomes an expense in a few taps", async ({ page }) => {
 test("a posted screenshot links to its pending entry and corrects the amount without a duplicate", async ({ page }) => {
   await page.goto("/demo/inbox");
   const card = draft(page, "Screenshot");
+  await openDraft(card);
   await expect(card.getByText("Check currency, card", { exact: false })).toBeVisible();
   // Category comes from the last time you paid this merchant; notes and options are available.
   await expect(card.getByLabel("Category")).toHaveValue("Food");
@@ -43,7 +46,7 @@ test("a posted screenshot links to its pending entry and corrects the amount wit
 test("a transfer alert matches the transfer already recorded at the broker", async ({ page }) => {
   await page.goto("/demo/inbox");
   const card = draft(page, "SMS", 1);
-  await card.getByRole("radio", { name: /To EGP Brokerage/ }).check();
+  // The match is already chosen, so one tap links it.
   await card.getByRole("button", { name: "Link, don't add" }).click();
   await expect(page.getByText("Linked to existing record").filter({ visible: true }).first()).toBeVisible();
 });
@@ -51,6 +54,7 @@ test("a transfer alert matches the transfer already recorded at the broker", asy
 test("a refund alert is linked to the original purchase", async ({ page }) => {
   await page.goto("/demo/inbox");
   const card = draft(page, "Notification");
+  await openDraft(card);
   await card.getByLabel("Refunded to").selectOption({ label: "Everyday Checking · CAD" });
   await card.getByRole("radio", { name: /Metro/ }).first().check();
   await card.getByRole("button", { name: "Record refund" }).click();
@@ -62,6 +66,7 @@ test("pasted text with a bare dollar sign asks for the currency", async ({ page 
   await page.getByLabel("Paste a bank alert, SMS or receipt").fill("Purchase $12.34 at Sample Bakery");
   await page.getByRole("button", { name: "Create draft" }).click();
   const card = draft(page, "SMS");
+  await openDraft(card);
   await expect(card.getByText(/Check .*currency/)).toBeVisible();
   await card.getByLabel("Paid with").selectOption({ label: "Visa Infinite (card) · CAD" });
   await card.getByRole("button", { name: "Add expense" }).click();
@@ -85,7 +90,7 @@ test("investments show contributions apart from cash and flag broker cash for op
   await page.goto("/demo/stocks");
   const tfsa = page.getByRole("article", { name: "TFSA (sample) summary" });
   await expect(tfsa).toContainText("Contributions");
-  await expect(tfsa).toContainText("not cash");
+  await expect(tfsa).toContainText("Uninvested cash");
   await expect(tfsa).toContainText("CA$12.40 + US$3.15");
   const espp = page.getByRole("article", { name: "ESPP (sample) summary" });
   await expect(espp).toContainText("US$0.00");
@@ -138,6 +143,7 @@ test("an Apple Pay tap and the bank SMS for the same purchase end up as one tran
   await paste.fill("Apple Pay purchase EGP 40.00 at Sample Kiosk, card Debit");
   await page.getByRole("button", { name: "Create draft" }).click();
   const wallet = page.getByRole("form").filter({ hasText: "Sample Kiosk" }).first();
+  await openDraft(wallet);
   await expect(wallet.getByLabel("Paid with")).toHaveValue("acct:demo-acct-egp-bank");
   await wallet.getByRole("button", { name: "Add expense" }).click();
   await expect(page.getByText("Added to your ledger").filter({ visible: true }).first()).toBeVisible();

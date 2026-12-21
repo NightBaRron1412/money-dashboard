@@ -28,7 +28,7 @@ export async function GET() {
     const prevMonth = new Date(now.getFullYear(), now.getMonth() - 1, 1);
     const { from: prevFrom, to: prevTo } = getMonthRange(prevMonth);
 
-    const [allTxRes, subRes, settingsRes, accountRes, holdingRes, goalRes, goalAcctRes, allPayRes, ccRes, ccChargeRes, dividendRes, fx] = await Promise.all([
+    const [allTxRes, subRes, settingsRes, accountRes, holdingRes, goalRes, goalAcctRes, allPayRes, ccRes, ccChargeRes, fx] = await Promise.all([
       allRows((from, to) => supabase.from("money_transactions").select("*").eq("user_id", OWNER_ID).order("id").range(from, to)),
       supabase.from("money_subscriptions").select("*").eq("user_id", OWNER_ID).eq("is_active", true),
       supabase.from("money_settings").select("base_currency, display_name, greeting_tone, expense_categories, subscription_categories, rent_amount, rent_day, monthly_essentials_budget, paycheck_amount, paycheck_frequency").eq("user_id", OWNER_ID).single(),
@@ -39,11 +39,10 @@ export async function GET() {
       allRows((from, to) => supabase.from("money_credit_card_payments").select("*").eq("user_id", OWNER_ID).order("id").range(from, to)),
       supabase.from("money_credit_cards").select("*").eq("user_id", OWNER_ID),
       allRows((from, to) => supabase.from("money_credit_card_charges").select("*").eq("user_id", OWNER_ID).order("id").range(from, to)),
-      supabase.from("money_dividends").select("*").eq("user_id", OWNER_ID),
       fetchServerFxRates(),
     ]);
 
-    if (!fx || [subRes, settingsRes, accountRes, holdingRes, goalRes, goalAcctRes, ccRes, dividendRes].some(r => r.error)) {
+    if (!fx || [subRes, settingsRes, accountRes, holdingRes, goalRes, goalAcctRes, ccRes].some(r => r.error)) {
       return NextResponse.json({ greeting: null, reason: "Incomplete financial data" });
     }
     const allTxs = allTxRes.data;
@@ -57,7 +56,6 @@ export async function GET() {
     const allPayments = allPayRes.data ?? [];
     const creditCards = ccRes.data ?? [];
     const ccCharges = ccChargeRes.data ?? [];
-    const dividends = dividendRes.data ?? [];
     const base: CurrencyCode = (settings?.base_currency as CurrencyCode) ?? "CAD";
     const toBase = (amount: number, currency: CurrencyCode) => convertToBase(amount, currency, base, fx);
 
@@ -111,7 +109,6 @@ export async function GET() {
     const stockQuotes = await getStockQuotes(holdingSymbols);
     const investments = computeInvestmentsBase({ accounts, balances, holdings, quotes: stockQuotes, toBase });
     const pricesReady = investments.missingSymbols.length === 0;
-    const dividendsBase = dividends.filter(d => !d.reinvested).reduce((s, d) => s + toBase(d.amount, d.currency), 0);
     const creditCardDebt = creditCards.reduce((sum, card) =>
       sum + toBase(computeCreditCardBalance(card.id, ccCharges, allPayments), card.currency), 0);
     const portfolioDayChange = holdings.reduce((sum, h) => {
@@ -121,7 +118,6 @@ export async function GET() {
     const totalNetWorth = computeNetWorthBase({
       cashBase: cashNetWorth,
       holdingsBase: investments.totalBase,
-      dividendsBase,
       creditCardDebtBase: creditCardDebt,
     });
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { confirmAction } from "../components/confirm-dialog";
 import { useState, useEffect } from "react";
 import { useMoneyData } from "../hooks/use-money-data";
 import { PageHeader, formatMoney, HIDDEN_BALANCE,
@@ -233,7 +234,7 @@ export function SettingsContent() {
   return (
     <>
       <PageHeader
-        title="Settings"
+        title="Settings" quiet
         description="Currency, categories, reminders, budget and notifications"
         action={
           <Button onClick={handleSave} loading={saving} variant="primary">
@@ -323,7 +324,7 @@ export function SettingsContent() {
               <label className="money-label" htmlFor="settings-field-3">
                 AI Personality
               </label>
-              <p className="mb-2 text-[11px] text-text-secondary">
+              <p className="mb-2 text-xs text-text-secondary">
                 Describe how you want the AI to greet you. Pick a preset or write your own.
               </p>
               <div className="mb-2 flex flex-wrap gap-2">
@@ -585,7 +586,7 @@ export function SettingsContent() {
 
         {/* Dismissed Recurring Charges */}
         <details id="settings-dismissed" className="money-settings-group rounded-2xl border border-border-subtle bg-bg-secondary p-6"><summary><h2 className="text-base font-semibold text-text-primary">Dismissed recurring charges</h2></summary>
-          <p className="mb-4 text-[11px] text-text-secondary">
+          <p className="mb-4 text-xs text-text-secondary">
             Merchants you dismiss from detected subscriptions won&apos;t appear again. Restore them here to re-enable detection.
           </p>
           {(settings?.dismissed_merchants ?? []).length > 0 ? (
@@ -710,14 +711,14 @@ export function SettingsContent() {
                       </button>
                       <button
                         onClick={async () => {
-                          if (
-                            !confirm(
-                              `Delete plan "${plan.name}"?`
-                            )
-                          )
-                            return;
-                          await deleteAllocationPlan(plan.id);
-                          await refresh();
+                          await confirmAction({
+                            title: `Delete ${plan.name}?`,
+                            confirmLabel: "Delete plan",
+                            run: async () => {
+                              await deleteAllocationPlan(plan.id);
+                              await refresh();
+                            },
+                          });
                         }}
                         className="rounded-lg p-1 text-text-secondary transition hover:bg-negative/10 hover:text-negative"
                         title="Delete"
@@ -958,26 +959,24 @@ export function SettingsContent() {
           </p>
           <button
             onClick={async () => {
-              if (
-                !confirm(
-                  "This will permanently delete ALL your finance data. Are you sure?"
-                )
-              )
-                return;
-              if (
-                !confirm(
-                  "Really sure? This cannot be undone."
-                )
-              )
-                return;
-
-              const res = await fetch("/api/reset", { method: "POST" });
-              if (!res.ok) {
-                const data = await res.json().catch(() => ({}));
-                alert(data.error || "Reset failed");
-                return;
-              }
-              window.location.reload();
+              if (!(await confirmAction({
+                title: "Delete all your finance data?",
+                description: "Every account, transaction, card, goal and setting is deleted for good.",
+                confirmLabel: "Continue",
+              }))) return;
+              await confirmAction({
+                title: "Are you sure?",
+                description: "There is no way to get this data back.",
+                confirmLabel: "Delete everything",
+                run: async () => {
+                  const res = await fetch("/api/reset", { method: "POST" });
+                  if (!res.ok) {
+                    const data = await res.json().catch(() => ({}));
+                    throw new Error(data.error || "Reset failed");
+                  }
+                  window.location.reload();
+                },
+              });
             }}
             className="inline-flex items-center gap-2 rounded-xl border border-negative/30 bg-negative/10 px-4 py-2 text-sm font-medium text-negative transition hover:bg-negative/20"
           >
@@ -1053,11 +1052,7 @@ function ChangePinSection() {
   };
 
   return (
-    <section className="rounded-2xl border border-border-subtle bg-bg-secondary p-6">
-      <div className="mb-4 flex items-center gap-2">
-        <KeyRound className="h-4 w-4 text-accent-purple" />
-        <h2 className="text-base font-semibold text-text-primary">Change PIN</h2>
-      </div>
+    <details className="money-settings-group rounded-2xl border border-border-subtle bg-bg-secondary p-6"><summary><h2 className="text-base font-semibold text-text-primary">Change PIN</h2></summary>
       <div className="grid gap-4 sm:grid-cols-3">
         <div>
           <label className="money-label">
@@ -1144,6 +1139,6 @@ function ChangePinSection() {
         )}
         Update PIN
       </button>
-    </section>
+    </details>
   );
 }

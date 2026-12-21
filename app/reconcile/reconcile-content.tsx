@@ -111,7 +111,7 @@ export function ReconcileContent() {
 
   return (
     <div className="mx-auto max-w-3xl">
-      <PageHeader title="Reconcile" description="Enter the balance on your statement or bank app. We'll find the exact difference and what probably caused it before anything changes." />
+      <PageHeader title="Reconcile" quiet description="Enter the balance on your statement or bank app. We'll find the exact difference and what probably caused it before anything changes." />
 
       <section className="money-surface p-4 sm:p-5" aria-label="Statement">
         <div className="grid gap-3 lg:grid-cols-3">

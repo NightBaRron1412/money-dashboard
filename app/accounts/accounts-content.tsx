@@ -1,9 +1,13 @@
 "use client";
 
+import { RatesNotice } from "../components/rates-notice";
+import { Menu } from "../components/ds/overlays";
+import { DetailList, PhoneRow, RowContent, SORT_WORTH_IT, metaLine, shortDate } from "../components/phone-row";
+import { confirmAction } from "../components/confirm-dialog";
 import { CompanyMark } from "../components/company-mark";
 
 import { PagedList } from "../components/paged-list";
-import { TransactionEditDialog, EditField } from "../components/transaction-edit-dialog";
+import { EditActions, TransactionEditDialog, EditField } from "../components/transaction-edit-dialog";
 import { useAddIntent } from "../hooks/use-add-intent";
 
 import { useState, useMemo, useCallback, useEffect } from "react";
@@ -22,12 +26,15 @@ import {
   PageSkeleton,
   PageLoadError,
   Skeleton,
+  useIsPhone,
 } from "../components/money-ui";
 import {
   PiggyBank,
   Loader2,
   Plus,
   Trash2,
+  MoreHorizontal,
+  Scale,
   Wallet,
   TrendingUp,
   Pencil,
@@ -72,6 +79,13 @@ import { CARD_COLORS, cardColorClasses } from "../components/card-colors";
 import { Badge, Button, IconButton } from "../components/ds";
 import { cn } from "@/lib/utils";
 
+const LEDGER_TYPE_LABELS: Record<string, string> = {
+  income: "Income",
+  expense: "Expense",
+  transfer: "Transfer",
+  correction: "Correction",
+};
+
 export function AccountsContent() {
   const pathname = usePathname();
   const stocksHref = pathname.startsWith("/demo") ? "/demo/stocks" : "/stocks";
@@ -83,8 +97,12 @@ export function AccountsContent() {
   const handleDragEnd = async (event: DragEndEvent) => {
     const { active, over } = event;
     if (!over || active.id === over.id) return;
-    const oldIdx = orderedAccounts.findIndex((a) => a.id === active.id);
-    const newIdx = orderedAccounts.findIndex((a) => a.id === over.id);
+    await moveAccount(
+      orderedAccounts.findIndex((a) => a.id === active.id),
+      orderedAccounts.findIndex((a) => a.id === over.id)
+    );
+  };
+  const moveAccount = async (oldIdx: number, newIdx: number) => {
     if (oldIdx < 0 || newIdx < 0) return;
     // Only allow reorder within the same archived group (active or archived)
     if (orderedAccounts[oldIdx].archived !== orderedAccounts[newIdx].archived) return;
@@ -165,6 +183,9 @@ export function AccountsContent() {
     return acct ? buildLedger(acct, transactions, creditCardPayments, creditCards) : [];
   }, [ledgerAccountId, accounts, transactions, creditCardPayments, creditCards]);
   const ledgerLoading = false;
+  // Phones list one row per account; its sheet holds the details and actions.
+  const phone = useIsPhone();
+  const [openAccountId, setOpenAccountId] = useState<string | null>(null);
   const loadLedger = useCallback((accountId: string) => { if (accountId) setLedgerAccountId(accountId); }, []);
   // The ledger renders below the cards: bring it into view once it's on the page.
   useEffect(() => {
@@ -467,6 +488,16 @@ export function AccountsContent() {
     }
   };
 
+  const handleDeleteTransfer = (id: string) => confirmAction({
+    title: "Delete this transfer?",
+    description: "Both account balances go back to what they were without it.",
+    run: async () => {
+      await deleteTransaction(id);
+      await refresh();
+      setEditingTransferId(null);
+    },
+  });
+
   const handleDelete = async (id: string, accountName: string) => {
     const linkedTxs = transactions.filter(
       (t) =>
@@ -474,17 +505,24 @@ export function AccountsContent() {
         t.from_account_id === id ||
         t.to_account_id === id
     );
-    if (linkedTxs.length > 0) {
-      const ok = confirm(
-        `"${accountName}" has ${linkedTxs.length} linked transaction(s). These references will be cleared. Continue?`
-      );
-      if (!ok) return;
-    } else {
-      if (!confirm(`Delete "${accountName}"?`)) return;
-    }
-    await deleteAccountApi(id);
-    await refresh();
+    await confirmAction({
+      title: `Delete ${accountName}?`,
+      description: linkedTxs.length > 0
+        ? `${linkedTxs.length} transaction${linkedTxs.length === 1 ? "" : "s"} will stay but no longer belong to an account. This can’t be undone.`
+        : "This can’t be undone.",
+      confirmLabel: "Delete account",
+      run: async () => {
+        await deleteAccountApi(id);
+        await refresh();
+      },
+    });
   };
+
+  /** What the cards paid from this account still owe. */
+  const pendingCardPayments = (id: string) => creditCards
+    .filter((c) => c.linked_account_id === id)
+    .reduce((sum, c) => sum + Math.max(0, computeCreditCardBalance(c.id, creditCardCharges, creditCardPayments)), 0);
+  const openAccount = orderedAccounts.find((a) => a.id === openAccountId);
 
   if (loadError) return <PageLoadError retry={refresh} />;
   if (loading || !fxReady) {
@@ -496,7 +534,7 @@ export function AccountsContent() {
   return (
     <>
       <PageHeader
-        title="Accounts"
+        title="Accounts" quiet
         description="Balances in each account's currency, transfers, and what your bank or broker shows today"
         action={
           <div className="flex items-center gap-2">
@@ -517,23 +555,24 @@ export function AccountsContent() {
           </div>
         }
       />
+      <RatesNotice fx={fx} base={baseCurrency} currencies={accounts.map((x) => x.currency)} />
 
       <div className="mb-6 grid gap-4 sm:grid-cols-3">
         <StatCard
-          title={`Posted Checking Cash (≈ ${baseCurrency})`}
+          title={`${phone ? "Bank cash" : "Cash in bank accounts"} (${baseCurrency})`}
           value={m(cashTotalBase)}
           icon={<Wallet className="h-5 w-5" />}
         />
         <StatCard
-          title={`Tracked Investment Cash (≈ ${baseCurrency})`}
+          title={`Uninvested cash (${baseCurrency})`}
           value={m(investmentCashTotal)}
           icon={<TrendingUp className="h-5 w-5" />}
         />
-        <StatCard
+        {!phone && <StatCard
           title="Accounts"
           value={accounts.length.toString()}
           icon={<PiggyBank className="h-5 w-5" />}
-        />
+        />}
       </div>
 
       {accounts.length === 0 ? (
@@ -542,10 +581,32 @@ export function AccountsContent() {
           title="No accounts"
           description="Create your first account to start tracking"
         />
+      ) : phone ? (
+        <ul aria-label="Accounts" className="money-surface divide-y divide-[color:var(--border-subtle)] overflow-hidden">
+          {orderedAccounts.map((acct) => {
+            const cash = investmentCashByAccount.get(acct.id);
+            const owed = cash ? 0 : pendingCardPayments(acct.id);
+            const [first, ...rest] = (cash ?? []).map(([currency, amount]) => formatMoney(amount, currency as CurrencyCode));
+            return (
+              <li key={acct.id} id={`account-card-${acct.id}`} className={acct.archived ? "opacity-60" : undefined}>
+                <RowContent
+                  onOpen={() => setOpenAccountId(acct.id)}
+                  mark={<CompanyMark name={acct.name} kind="account" size={36} initial />}
+                  title={acct.name}
+                  meta={metaLine(cash ? "Uninvested cash" : "Checking", acct.archived && "Archived")}
+                  amount={cash && !first ? "—" : !showBalances ? HIDDEN_BALANCE : cash ? first : formatMoney(balances[acct.id] || 0, acct.currency)}
+                  detail={showBalances && (rest.length > 0
+                    ? `+ ${rest.join(" + ")}`
+                    : owed > 0 && `After cards ${formatMoney((balances[acct.id] || 0) - owed, acct.currency)}`)}
+                />
+              </li>
+            );
+          })}
+        </ul>
       ) : (
         <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
           <SortableContext items={orderedAccounts.map((a) => a.id)} strategy={rectSortingStrategy}>
-        <div className="grid gap-4 lg:grid-cols-2 xl:grid-cols-3">
+        <div className="grid gap-2.5 sm:gap-4 lg:grid-cols-2 xl:grid-cols-3">
           {orderedAccounts.map((acct) => {
             const bal = balances[acct.id] || 0;
             const cash = investmentCashByAccount.get(acct.id);
@@ -556,9 +617,7 @@ export function AccountsContent() {
                 t.from_account_id === acct.id ||
                 t.to_account_id === acct.id
             ).length;
-            const fallbackClasses = acct.type === "investing"
-              ? { icon: "bg-positive/10 text-positive", bar: "bg-positive" }
-              : { icon: "bg-accent-blue/10 text-accent-blue", bar: "bg-accent-blue" };
+            const fallbackClasses = { icon: "bg-bg-elevated text-text-secondary", bar: "bg-text-secondary" };
             const colorClasses = cardColorClasses(acct.color, fallbackClasses);
             return (
               <SortableCard key={acct.id} id={acct.id}>
@@ -566,7 +625,7 @@ export function AccountsContent() {
               <div
                 id={`account-card-${acct.id}`}
                 className={cn(
-                  "flex h-full flex-col rounded-card bg-bg-secondary p-5 shadow-e1 transition-shadow duration-pop ease-out sm:p-6",
+                  "flex h-full flex-col rounded-card bg-bg-secondary p-4 shadow-e1 transition-shadow duration-pop ease-out sm:p-6",
                   ledgerAccountId === acct.id && "ring-2 ring-accent",
                   acct.archived && "opacity-60"
                 )}
@@ -592,19 +651,23 @@ export function AccountsContent() {
                   </div>
                   <div className="-mr-2 -mt-2 flex shrink-0 items-center">
                     <Handle />
-                    <IconButton size="sm" label={`Edit ${acct.name}`} onClick={() => openEdit(acct)}>
-                      <Pencil />
-                    </IconButton>
-                    <IconButton size="sm" label={`Delete ${acct.name}`} onClick={() => handleDelete(acct.id, acct.name)} className="hover:text-negative">
-                      <Trash2 />
-                    </IconButton>
+                    <Menu
+                      trigger={<IconButton size="sm" label={`More for ${acct.name}`}><MoreHorizontal /></IconButton>}
+                      groups={[
+                        [
+                          { label: "Edit account", icon: <Pencil />, onSelect: () => openEdit(acct) },
+                          { label: "Correct balance", icon: <Scale />, onSelect: () => openCorrection(acct.id) },
+                        ],
+                        [{ label: "Delete account", icon: <Trash2 />, destructive: true, onSelect: () => handleDelete(acct.id, acct.name) }],
+                      ]}
+                    />
                   </div>
                 </div>
-                <div className="mt-5 flex flex-1 flex-col">
+                <div className="mt-1.5 flex flex-1 flex-col sm:mt-5">
                   {cash ? (
                     <>
                       <p className="text-footnote text-text-secondary">Uninvested cash</p>
-                      <p className="mt-0.5 font-display text-title-2 font-semibold tracking-tight text-text-primary">
+                      <p className="font-display text-headline font-semibold sm:mt-0.5 sm:text-title-2 tracking-tight text-text-primary">
                         {cash.length
                           ? showBalances ? cash.map(([currency, amount]) => (
                             formatMoney(amount, currency as CurrencyCode)
@@ -613,32 +676,26 @@ export function AccountsContent() {
                       </p>
                       {contributions && (
                         <p className="mt-1 text-footnote text-text-secondary">
-                          Contributions as of {contributions.date}{" "}
+                          Contributions as of {shortDate(contributions.date)}{" "}
                           <span className="font-semibold text-text-primary">
                             {showBalances ? formatMoney(contributions.amount, contributions.currency) : HIDDEN_BALANCE}
                           </span>
                         </p>
                       )}
-                      <Link href={stocksHref} className="mt-1 inline-block text-footnote font-medium text-accent hover:underline">
+                      <Link href={stocksHref} className="mt-1 inline-block text-footnote font-medium text-accent hover:underline max-sm:hidden">
                         View market value in Investments
                       </Link>
                     </>
                   ) : (
                     <>
-                      <p className="text-footnote text-text-secondary">Balance</p>
-                      <p className="mt-0.5 font-display text-title-1 font-semibold tracking-tight text-text-primary">
+                      <p className="text-footnote text-text-secondary max-sm:sr-only">Balance</p>
+                      <p className="font-display text-title-2 font-semibold sm:mt-0.5 sm:text-title-1 font-semibold tracking-tight text-text-primary">
                         {showBalances ? formatMoney(bal, acct.currency) : HIDDEN_BALANCE}
                       </p>
                     </>
                   )}
                   {(() => {
-                    // Pending CC payments for this account
-                    const pendingCC = creditCards
-                      .filter((c) => c.linked_account_id === acct.id)
-                      .reduce((sum, c) => {
-                        const ccBal = computeCreditCardBalance(c.id, creditCardCharges, creditCardPayments);
-                        return sum + (ccBal > 0 ? ccBal : 0);
-                      }, 0);
+                    const pendingCC = pendingCardPayments(acct.id);
                     const afterCC = bal - pendingCC;
                     return showBalances && pendingCC > 0 ? (
                       <div className="mt-3 flex items-center justify-between rounded-tile bg-bg-elevated px-3.5 py-2.5 text-footnote">
@@ -649,7 +706,7 @@ export function AccountsContent() {
                       </div>
                     ) : null;
                   })()}
-                  <div className="mt-auto flex items-center justify-between pt-3 text-footnote text-text-tertiary">
+                  <div className="mt-auto hidden items-center justify-between pt-3 text-footnote text-text-tertiary sm:flex">
                     <p>
                       {txCount} transaction{txCount !== 1 ? "s" : ""}
                     </p>
@@ -659,7 +716,7 @@ export function AccountsContent() {
                       </p>
                     )}
                   </div>
-                  <div className="money-account-actions mt-4 flex gap-2">
+                  <div className="money-account-actions mt-3 flex gap-2 sm:mt-4">
                     <Button
                       size="sm"
                       variant={ledgerAccountId === acct.id ? "primary" : "secondary"}
@@ -675,9 +732,6 @@ export function AccountsContent() {
                         <RefreshCw /> Update
                       </Button>
                     )}
-                    <IconButton size="sm" variant="ghost" label={`Correct ${acct.name} balance`} onClick={() => openCorrection(acct.id)}>
-                      <Check />
-                    </IconButton>
                   </div>
                 </div>
               </div>
@@ -710,11 +764,11 @@ export function AccountsContent() {
         return (
           <section className="mt-8">
             <h2 className="mb-3 text-base font-semibold text-text-primary flex items-center gap-2">
-              <ArrowRightLeft className="h-4 w-4 text-accent-blue" />
+              <ArrowRightLeft className="h-4 w-4 text-text-tertiary" />
               Transfer history
             </h2>
             <div className="ledger-frame overflow-x-auto rounded-2xl border border-border-subtle">
-              <div className="ledger-order">
+              <div className="ledger-order" hidden={sortedTransfers.length < SORT_WORTH_IT}>
                 <label htmlFor="transfers-order">Sort by</label>
                 <select id="transfers-order" value={txSortKey} onChange={e => toggleTxSort(e.target.value as typeof txSortKey)}>
                   {["date", "from", "to", "amount"].map(key => <option key={key} value={key}>{key.charAt(0).toUpperCase() + key.slice(1)}</option>)}
@@ -744,6 +798,14 @@ export function AccountsContent() {
                       key={tx.id}
                       className="border-b border-border-subtle last:border-0 hover:bg-bg-elevated/50"
                     >
+                      <PhoneRow
+                        action="Edit transfer"
+                        onOpen={() => startEditTransfer(tx)}
+                        title={<>{accountName(tx.from_account_id)} <span className="text-text-tertiary" aria-label="to">→</span> {accountName(tx.to_account_id)}</>}
+                        meta={metaLine(shortDate(tx.date), tx.notes)}
+                        amount={showBalances ? formatMoney(tx.amount, tx.currency) : HIDDEN_BALANCE}
+                        detail={showBalances && tx.received_amount != null && tx.received_amount !== tx.amount && `Arrived as ${formatMoney(tx.received_amount, accounts.find((a) => a.id === tx.to_account_id)?.currency ?? tx.currency)}`}
+                      />
                       <td data-label="Date" className="whitespace-nowrap px-3 py-3 text-text-primary sm:px-4">
                         {(
                           format(new Date(tx.date + "T00:00:00"), "MMM d, yyyy")
@@ -759,13 +821,13 @@ export function AccountsContent() {
                           <span className="block max-w-[130px] truncate" title={accountName(tx.to_account_id)}>{accountName(tx.to_account_id)}</span>
                         )}
                       </td>
-                      <td data-label="Amount" className="whitespace-nowrap px-3 py-3 text-right font-semibold text-accent-blue sm:px-4">
+                      <td data-label="Amount" className="whitespace-nowrap px-3 py-3 text-right font-semibold tabular-nums text-text-primary sm:px-4">
                         {showBalances ? (
                           <span>
                             {formatMoney(tx.amount, tx.currency)}
                             {tx.received_amount != null && tx.received_amount !== tx.amount && (() => {
                               const destAcct = accounts.find((a) => a.id === tx.to_account_id);
-                              return <span className="block text-[10px] font-normal text-text-secondary">{"→"} {formatMoney(tx.received_amount, destAcct?.currency ?? tx.currency)}</span>;
+                              return <span className="block text-xs font-normal text-text-secondary">{"→"} {formatMoney(tx.received_amount, destAcct?.currency ?? tx.currency)}</span>;
                             })()}
                           </span>
                         ) : HIDDEN_BALANCE}
@@ -780,11 +842,7 @@ export function AccountsContent() {
                           <span className="inline-flex gap-1">
                             <button aria-label="Edit transfer" onClick={() => startEditTransfer(tx)} className="rounded-lg p-1 text-text-secondary hover:bg-accent-blue/10 hover:text-accent-blue"><Pencil className="h-3.5 w-3.5" /></button>
                             <button
-                              onClick={async () => {
-                                if (!confirm("Delete this transfer?")) return;
-                                await deleteTransaction(tx.id);
-                                await refresh();
-                              }}
+                              onClick={() => handleDeleteTransfer(tx.id)}
                               className="rounded-lg p-1 text-text-secondary hover:bg-negative/10 hover:text-negative"
                              aria-label="Delete" title="Delete">
                               <Trash2 className="h-3.5 w-3.5" />
@@ -861,35 +919,32 @@ export function AccountsContent() {
                           key={tx.id}
                           className="border-b border-border-subtle last:border-0 hover:bg-bg-elevated/50"
                         >
+                          <PhoneRow
+                            mark={<CompanyMark name={tx.merchant} size={36} initial />}
+                            title={tx.merchant || tx.category || tx.notes || LEDGER_TYPE_LABELS[tx.type] || "Entry"}
+                            meta={metaLine(shortDate(tx.date), tx.category === "CC Payment" ? "Card payment" : LEDGER_TYPE_LABELS[tx.type])}
+                            amount={showBalances ? <span className={tx.type === "income" ? "text-positive" : undefined}>{isPositive ? "+" : ""}{formatMoney(tx.signed_amount, acct.currency)}</span> : HIDDEN_BALANCE}
+                            detail={showBalances && `Balance ${formatMoney(tx.running_balance, acct.currency)}`}
+                          />
                           <td data-field="date" className="px-3 py-2.5 text-text-secondary sm:px-4">
                             {format(new Date(tx.date + "T00:00:00"), "MMM d, yyyy")}
                           </td>
                           <td data-field="category" className="px-3 py-2.5 sm:px-4">
-                            <span className={`inline-flex rounded-lg px-2 py-0.5 text-[11px] font-medium ${
-                              tx.category === "CC Payment"
-                                ? "bg-accent-purple/10 text-accent-purple"
-                                : tx.type === "income"
-                                  ? "bg-positive/10 text-positive"
-                                  : tx.type === "correction"
-                                    ? "bg-caution/10 text-caution"
-                                    : tx.type === "expense"
-                                      ? "bg-negative/10 text-negative"
-                                      : "bg-accent-blue/10 text-accent-blue"
-                            }`}>
-                              {tx.category === "CC Payment" ? "cc payment" : tx.type}
+                            <span className="inline-flex rounded-full bg-bg-elevated px-2 py-0.5 text-xs font-medium text-text-secondary">
+                              {tx.category === "CC Payment" ? "Card payment" : LEDGER_TYPE_LABELS[tx.type] ?? tx.type}
                             </span>
                           </td>
                           <td data-field="merchant" className="px-3 py-2.5 text-text-primary sm:px-4">
                             <span className="block max-w-[200px] truncate" title={tx.merchant || tx.category || tx.notes || undefined}><CompanyMark name={tx.merchant} size={20} />{tx.merchant || tx.category || tx.notes || "—"}</span>
                           </td>
-                          <td data-field="amount" className={`px-3 py-2.5 text-right font-medium sm:px-4 ${
-                            isPositive ? "text-positive" : "text-negative"
+                          <td data-field="amount" className={`px-3 py-2.5 text-right font-medium tabular-nums sm:px-4 ${
+                            tx.type === "income" ? "text-positive" : "text-text-primary"
                           }`}>
                             {showBalances ? (
                               <span>
                                 {isPositive ? "+" : ""}{formatMoney(tx.signed_amount, acct.currency)}
                                 {tx.currency !== acct.currency && (
-                                  <span className="block text-[10px] font-normal text-text-secondary">{formatMoney(tx.amount, tx.currency)}</span>
+                                  <span className="block text-xs font-normal text-text-secondary">{formatMoney(tx.amount, tx.currency)}</span>
                                 )}
                               </span>
                             ) : HIDDEN_BALANCE}
@@ -912,6 +967,44 @@ export function AccountsContent() {
         );
       })()}
 
+      <Modal open={!!openAccount} onClose={() => setOpenAccountId(null)} title={openAccount?.name ?? "Account"}>
+        {openAccount && (() => {
+          const acct = openAccount;
+          const cash = investmentCashByAccount.get(acct.id);
+          const contributions = acct.balance_details?.contributions;
+          const balance = balances[acct.id] || 0;
+          const owed = cash ? 0 : pendingCardPayments(acct.id);
+          const show = (amount: number, currency: CurrencyCode) => showBalances ? formatMoney(amount, currency) : HIDDEN_BALANCE;
+          const index = orderedAccounts.indexOf(acct);
+          const canMove = (to: number) => orderedAccounts[to] !== undefined && orderedAccounts[to].archived === acct.archived;
+          const leave = (then: () => void) => () => { setOpenAccountId(null); then(); };
+          const rows: [string, React.ReactNode][] = [
+            ["Type", `${cash ? "Investing" : "Checking"} · ${acct.currency}${acct.archived ? " · Archived" : ""}`],
+            cash
+              ? ["Uninvested cash", !cash.length ? "Not tracked" : !showBalances ? HIDDEN_BALANCE : cash.map(([currency, amount]) => formatMoney(amount, currency as CurrencyCode)).join(" + ")]
+              : ["Balance", show(balance, acct.currency)],
+          ];
+          if (owed > 0) rows.push(["After card payments", show(balance - owed, acct.currency)]);
+          if (contributions) rows.push([`Contributions as of ${shortDate(contributions.date)}`, show(contributions.amount, contributions.currency)]);
+          return (
+            <div className="space-y-5">
+              <DetailList rows={rows} />
+              <EditActions actions={[
+                { label: "View ledger", icon: <BookOpen aria-hidden />, onSelect: leave(() => loadLedger(acct.id)) },
+                ...(acct.type === "investing" ? [{ label: "Update balances", icon: <RefreshCw aria-hidden />, onSelect: leave(() => setBalanceAccount(acct)) }] : []),
+                { label: "Correct balance", icon: <Scale aria-hidden />, onSelect: leave(() => openCorrection(acct.id)) },
+                { label: "Edit account", icon: <Pencil aria-hidden />, onSelect: leave(() => openEdit(acct)) },
+              ]} />
+              <EditActions actions={[
+                ...(canMove(index - 1) ? [{ label: "Move up", icon: <ArrowUp aria-hidden />, onSelect: () => moveAccount(index, index - 1) }] : []),
+                ...(canMove(index + 1) ? [{ label: "Move down", icon: <ArrowDown aria-hidden />, onSelect: () => moveAccount(index, index + 1) }] : []),
+                { label: "Delete account", icon: <Trash2 aria-hidden />, destructive: true, onSelect: () => handleDelete(acct.id, acct.name) },
+              ]} />
+            </div>
+          );
+        })()}
+      </Modal>
+
       <BalanceDetailsDialog
         account={balanceAccount}
         today={balanceDate}
@@ -920,7 +1013,8 @@ export function AccountsContent() {
       />
 
       {/* Add Account Modal */}
-<TransactionEditDialog open={!!editingTransferId} title="Edit transfer" saving={saving} onClose={() => setEditingTransferId(null)} onSave={async () => {if(editingTransferId) await handleSaveTransfer(editingTransferId);}}>
+<TransactionEditDialog open={!!editingTransferId} title="Edit transfer" saving={saving} onClose={() => setEditingTransferId(null)} onSave={async () => {if(editingTransferId) await handleSaveTransfer(editingTransferId);}}
+        deleteLabel="Delete transfer" onDelete={async () => {if(editingTransferId) await handleDeleteTransfer(editingTransferId);}}>
 <div className="grid gap-5 sm:grid-cols-2">
 <DateField value={editTxDate} onChange={setEditTxDate} />
 <EditField label="Amount sent"><input aria-label="Amount sent" type="number" required min="0.01" step="0.01" value={editTxAmount} onChange={event=>setEditTxAmount(event.target.value)} /></EditField>
@@ -1034,7 +1128,7 @@ export function AccountsContent() {
               placeholder="e.g. TD debit, Wealthsimple VIP"
               className="money-input" id="accounts-field-aliases"
             />
-            <p className="mt-1 text-[11px] text-text-secondary">Separate with commas. A capture that says one of these picks this one.</p>
+            <p className="mt-1 text-xs text-text-secondary">Separate with commas. A capture that says one of these picks this one.</p>
           </div>
           <div className="grid gap-4 sm:grid-cols-3">
             <div>
@@ -1086,7 +1180,7 @@ export function AccountsContent() {
                 type="button"
                 onClick={() => setEditColor(null)}
                 aria-label="Default color"
-                className={`h-7 w-7 rounded-full border border-border-subtle bg-bg-elevated text-[10px] text-text-secondary transition hover:border-accent-purple ${editColor === null ? "ring-2 ring-accent-purple ring-offset-2 ring-offset-bg-secondary" : ""}`}
+                className={`h-7 w-7 rounded-full border border-border-subtle bg-bg-elevated text-xs text-text-secondary transition hover:border-accent-purple ${editColor === null ? "ring-2 ring-accent-purple ring-offset-2 ring-offset-bg-secondary" : ""}`}
               >
                 –
               </button>
@@ -1172,7 +1266,7 @@ export function AccountsContent() {
                 <span className="whitespace-nowrap text-xs text-text-secondary">1 {fromAcct?.currency} =</span>
                 <input type="number" step="0.0001" value={transferRate} onChange={(e) => handleRateChange(e.target.value)} className="w-24 rounded-lg border border-border-subtle bg-bg-elevated px-2 py-1 text-center text-sm text-text-primary outline-none focus:border-accent-purple" />
                 <span className="whitespace-nowrap text-xs text-text-secondary">{toAcct?.currency}</span>
-                <button type="button" onClick={() => { const r = computeDefaultRate(); setTransferRate(r); const a = parseFloat(transferAmount); if (a > 0 && parseFloat(r) > 0) setTransferReceivedAmount((a * parseFloat(r)).toFixed(2)); }} className="ml-auto whitespace-nowrap rounded-lg px-2 py-1 text-[10px] font-medium text-accent-blue hover:bg-accent-blue/10">Use live rate</button>
+                <button type="button" onClick={() => { const r = computeDefaultRate(); setTransferRate(r); const a = parseFloat(transferAmount); if (a > 0 && parseFloat(r) > 0) setTransferReceivedAmount((a * parseFloat(r)).toFixed(2)); }} className="ml-auto whitespace-nowrap rounded-lg px-2 py-1 text-xs font-medium text-accent-blue hover:bg-accent-blue/10">Use live rate</button>
               </div>
               <div>
                 <label className="money-label" htmlFor="accounts-field-13">

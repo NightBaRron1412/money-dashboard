@@ -27,44 +27,30 @@ export function SpendingAlerts({
   const [expanded, setExpanded] = useState(false);
   const active = alerts.filter((a) => !dismissed.includes(a.category));
   if (!active.length) return null;
-  const money = (value: number) => formatMoney(value, currency);
+  const money = (value: number) => formatMoney(Math.round(value), currency).replace(/\.00$/, "");
   return (
     <section className="spend-watch" aria-label="Unusual spending">
       {(expanded ? active : active.slice(0, 2)).map((a) => (
         <div className="watch-row" key={a.category}>
           <Link href={spendingHref(base, month, a.category)} className="watch-link">
-            <div>
-              <h3 className="font-semibold">
-                {a.category} <span data-level={a.severity}>{a.ratio}×</span>
+            <CompanyMark name={a.largest.merchant} size={36} initial />
+            <div className="min-w-0 flex-1">
+              <h3>
+                {a.category} <span data-level={a.severity}>{a.ratio}× usual</span>
               </h3>
-              <p className="mt-1 text-footnote text-text-secondary">
+              <p className="text-footnote text-text-secondary">
                 {visible
-                  ? money(a.currentMonthSpend) + " this month · " + money(a.averageSpend)
-                  : "This month vs."}{" "}
-                average per active month ({a.months} of the last 3)
+                  ? `${money(a.currentMonthSpend)} this month, usually ${money(a.averageSpend)}`
+                  : "Higher than your last few months"}
               </p>
+              {visible && a.largest.merchant && (
+                <p className="text-footnote text-text-secondary">
+                  Largest: {a.largest.merchant}, {money(a.largest.amount)}
+                </p>
+              )}
             </div>
-            {visible && (
-              <div className="watch-driver">
-                <CompanyMark name={a.largest.merchant} size={28} initial />
-                <div className="min-w-0 flex-1">
-                  <div className="text-caption text-text-secondary">
-                    Largest purchase ·{" "}
-                    {new Date(a.largest.date + "T12:00:00").toLocaleDateString("en-US", {
-                      month: "short",
-                      day: "numeric",
-                    })}
-                  </div>
-                  <div className="flex flex-wrap justify-between gap-x-2 font-medium">
-                    <span>{a.largest.merchant || a.category}</span>
-                    <span className="tabular-nums">{money(a.largest.amount)}</span>
-                  </div>
-                </div>
-              </div>
-            )}
-            <span className="inline-flex items-center gap-1 font-semibold text-accent">
-              Review {a.category} <ChevronRight size={16} aria-hidden />
-            </span>
+            <span className="sr-only">Review {a.category}</span>
+            <ChevronRight size={16} className="shrink-0 text-text-tertiary" aria-hidden />
           </Link>
           <IconButton
             label={`Dismiss ${a.category} alert`}
@@ -78,7 +64,7 @@ export function SpendingAlerts({
         <button
           type="button"
           aria-expanded={expanded}
-          className="min-h-11 text-sm font-semibold text-accent"
+          className="watch-more"
           onClick={() => setExpanded(!expanded)}
         >
           {expanded ? "Show less" : `Show ${active.length - 2} more`}

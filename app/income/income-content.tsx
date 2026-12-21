@@ -1,5 +1,8 @@
 "use client";
 
+import { RatesNotice } from "../components/rates-notice";
+import { PhoneRow, RowTag, metaLine, shortDate } from "../components/phone-row";
+import { confirmAction } from "../components/confirm-dialog";
 import { CompanyMark } from "../components/company-mark";
 
 import { PagedList } from "../components/paged-list";
@@ -149,6 +152,7 @@ export function IncomeContent() {
   const [showAdd, setShowAdd] = useState(false);
   const [saving, setSaving] = useState(false);
   const [search, setSearch] = useState("");
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [filterBankId, setFilterBankId] = useState("");
 
   // Form state
@@ -445,9 +449,15 @@ export function IncomeContent() {
   };
 
   const handleDelete = async (id: string) => {
-    if (!confirm("Delete this income entry?")) return;
-    await deleteTransaction(id);
-    await refresh();
+    await confirmAction({
+      title: "Delete this income?",
+      description: "It is removed from your totals and the account it was paid into.",
+      run: async () => {
+        await deleteTransaction(id);
+        await refresh();
+        setEditingId(null);
+      },
+    });
   };
 
   const startEdit = (tx: {
@@ -480,9 +490,9 @@ export function IncomeContent() {
     setSaving(true);
     try {
       const amt = parseFloat(editAmount);
-      if (isNaN(amt) || amt <= 0) return;
+      if (isNaN(amt) || amt <= 0) throw new Error("Enter an amount greater than zero.");
       const editAccount = accounts.find((a) => a.id === editAccountId);
-      if (!editAccount) return;
+      if (!editAccount) throw new Error("Choose the account it was paid into.");
       if (editSource === "Refund" && !editRefundId) throw new Error("Choose the expense being refunded.");
       validateRefund({ id, refund_of_transaction_id: editSource === "Refund" ? editRefundId : null, amount: amt, date: editDate, currency: editAccount.currency }, transactions, creditCardPayments);
       await updateTransaction(id, {
@@ -543,7 +553,7 @@ export function IncomeContent() {
     <>
       <div data-tour="income-header">
       <PageHeader
-        title="Income"
+        title="Income" quiet
         description="Paychecks and deposits. Refunds move cash but are kept out of earnings."
         action={
           <button
@@ -555,6 +565,7 @@ export function IncomeContent() {
           </button>
         }
       />
+      <RatesNotice fx={fx} base={baseCurrency} currencies={transactions.map((x) => x.currency)} />
       </div>
 
       <div className="mb-6 grid gap-4 sm:grid-cols-3">
@@ -578,8 +589,15 @@ export function IncomeContent() {
       </div>
 
       <div className="money-income-filters mb-4 flex flex-wrap items-center gap-2">
-        <input type="search" aria-label="Search income" placeholder="Search income…" value={search} onChange={event => setSearch(event.target.value)} className="money-filter-search" /><select aria-label="Sort transactions" className="rounded-xl border border-border-subtle bg-bg-elevated px-3 py-2 text-xs sm:hidden" value={`${sortKey}:${sortDir}`} onChange={event=>{const [key,dir]=event.target.value.split(":");setSortKey(key as typeof sortKey);setSortDir(dir as "asc"|"desc");}}><option value="date:desc">Newest first</option><option value="date:asc">Oldest first</option><option value="amount:desc">Largest first</option><option value="amount:asc">Smallest first</option></select>
-        <Filter className="h-4 w-4 text-text-secondary" />
+        <input type="search" aria-label="Search income" placeholder="Search income…" value={search} onChange={event => setSearch(event.target.value)} className="money-filter-search min-w-0 max-sm:!w-auto max-sm:flex-1" />
+        <button type="button" aria-label="Filters" aria-controls="income-filters" aria-expanded={filtersOpen}
+          onClick={() => setFiltersOpen(open => !open)}
+          className="inline-flex h-11 items-center gap-2 rounded-xl bg-bg-secondary px-3 font-medium text-text-primary shadow-e1 sm:hidden">
+          <Filter className="h-4 w-4" /> Filters {filterBankId ? 1 : ""}
+        </button>
+        <div id="income-filters" className={filtersOpen ? "flex w-full flex-wrap gap-2 sm:contents" : "hidden sm:contents"}>
+        <select aria-label="Sort transactions" className="rounded-xl border border-border-subtle bg-bg-elevated px-3 py-2 text-xs sm:hidden" value={`${sortKey}:${sortDir}`} onChange={event=>{const [key,dir]=event.target.value.split(":");setSortKey(key as typeof sortKey);setSortDir(dir as "asc"|"desc");}}><option value="date:desc">Newest first</option><option value="date:asc">Oldest first</option><option value="amount:desc">Largest first</option><option value="amount:asc">Smallest first</option></select>
+        <Filter className="h-4 w-4 text-text-secondary max-sm:hidden" />
         <select
           aria-label="Filter by bank"
           value={filterBankId}
@@ -593,6 +611,7 @@ export function IncomeContent() {
             </option>
           ))}
         </select>
+        </div>
         {(filterBankId || search) && (
           <button
             onClick={() => { setFilterBankId(""); setSearch(""); }}
@@ -665,6 +684,20 @@ export function IncomeContent() {
                     key={tx.id}
                     className="border-b border-border-subtle last:border-0 hover:bg-bg-elevated/50"
                   >
+                    <PhoneRow
+                      action="Edit income"
+                      onOpen={() => startEdit(tx)}
+                      mark={<CompanyMark name={tx.merchant} size={36} initial />}
+                      title={tx.merchant || tx.notes || tx.category || "Income"}
+                      meta={metaLine(shortDate(tx.date), tx.category || "Paycheck", accounts.find((a) => a.id === tx.account_id)?.name)}
+                      recurring={tx.is_recurring && (tx.recurrence || "regularly")}
+                      amount={<span className="text-positive">{showBalances ? `+${formatMoney(tx.amount, tx.currency)}` : HIDDEN_BALANCE}</span>}
+                      detail={showBalance && showBalances && runningBalances[tx.id] != null && `Balance ${formatMoney(runningBalances[tx.id], tx.currency)}`}
+                      tags={(tx.refund_of_transaction_id || tx.exclude_from_monthly) && <>
+                        {tx.refund_of_transaction_id && <RowTag>Refund for {transactionsById.get(tx.refund_of_transaction_id)?.merchant || "linked expense"}</RowTag>}
+                        {tx.exclude_from_monthly && !tx.refund_of_transaction_id && <RowTag tone="caution">Excluded</RowTag>}
+                      </>}
+                    />
                     <td className="px-4 py-3 text-text-primary" data-field="date">
                       {(
                         format(new Date(tx.date + "T00:00:00"), "MMM d, yyyy")
@@ -697,13 +730,13 @@ export function IncomeContent() {
                           <span className="flex min-w-0 flex-col items-start gap-1" title={tx.merchant || tx.notes || undefined}>
                             <span className="max-w-full truncate text-text-primary">{tx.merchant || tx.notes || "-"}</span>
                             {tx.is_recurring && (
-                              <span className="inline-flex shrink-0 items-center gap-0.5 rounded bg-accent-purple/20 px-1.5 py-0.5 text-[10px] font-semibold text-accent-purple brightness-125" title={tx.recurrence || "recurring"}>
+                              <span className="inline-flex shrink-0 items-center gap-0.5 rounded bg-bg-elevated px-1.5 py-0.5 text-xs font-semibold text-text-secondary" title={tx.recurrence || "recurring"}>
                                 <Repeat className="h-2.5 w-2.5" /> {tx.recurrence}
                               </span>
                             )}
                             {tx.refund_of_transaction_id && <span className="block text-xs text-accent-blue">Refund for {transactionsById.get(tx.refund_of_transaction_id)?.merchant || "linked expense"}</span>}
                             {tx.exclude_from_monthly && !tx.refund_of_transaction_id && (
-                              <span className="inline-flex shrink-0 rounded bg-caution/20 px-1.5 py-0.5 text-[10px] font-semibold text-caution" title="Excluded from reports, summaries, and forecasts">
+                              <span className="inline-flex shrink-0 rounded bg-caution/20 px-1.5 py-0.5 text-xs font-semibold text-caution" title="Excluded from reports, summaries, and forecasts">
                                 Excluded
                               </span>
                             )}
@@ -753,7 +786,8 @@ export function IncomeContent() {
       )}
 
       {/* Add Income Modal */}
-      <TransactionEditDialog open={!!editingId} title="Edit income" saving={saving} onClose={() => setEditingId(null)} onSave={async () => {if (editingId) await handleSaveEdit(editingId);}}>
+      <TransactionEditDialog open={!!editingId} title="Edit income" saving={saving} onClose={() => setEditingId(null)} onSave={async () => {if (editingId) await handleSaveEdit(editingId);}}
+        deleteLabel="Delete income" onDelete={async () => {if (editingId) await handleDelete(editingId);}}>
         <div className="grid gap-5 sm:grid-cols-2"><DateField value={editDate} onChange={setEditDate} /><AmountField value={editAmount} onChange={setEditAmount} currency={(accounts.find(account => account.id === editAccountId)?.currency || baseCurrency) as CurrencyCode} /><EditField label="Category"><select aria-label="Category" value={editSource} onChange={event => setEditSource(event.target.value as IncomeSource)}>{INCOME_SOURCES.map(value => <option key={value} value={value}>{value}</option>)}</select></EditField><EditField label="Deposit to"><select aria-label="Account" required value={editAccountId} onChange={event => setEditAccountId(event.target.value)}><option value="">Select an account</option>{accounts.map(account => <option key={account.id} value={account.id}>{account.name} ({account.currency})</option>)}</select></EditField></div>
         {editSource === "Refund" && <RefundExpensePicker transactions={transactions} value={editRefundId} onChange={setEditRefundId} currency={accounts.find(a=>a.id===editAccountId)?.currency || baseCurrency} amount={Number(editAmount)} restoredAmount={transactions.find(t=>t.id===editingId)?.refund_of_transaction_id === editRefundId ? transactions.find(t=>t.id===editingId)?.amount : 0} />}
         <EditField label="Merchant"><MerchantInput value={editMerchant} onChange={setEditMerchant} records={transactions} /></EditField>
