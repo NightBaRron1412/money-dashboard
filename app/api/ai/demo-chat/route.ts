@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { isGeminiConfigured, generateText } from "@/lib/money/ai";
-import { getServerFxRates, convertToBase, getStockQuotes } from "@/lib/money/server-fx";
+import { fetchServerFxRates, convertToBase, getStockQuotes, RATES_UNAVAILABLE_REPLY } from "@/lib/money/server-fx";
 import { computeAccountBalance } from "@/lib/money/queries";
 import { computeGoalProgress } from "@/lib/money/goal-allocation";
 import { getDemoMoneyData } from "../../../hooks/demo-data";
@@ -73,7 +73,8 @@ export async function POST(request: NextRequest) {
     const ccPayments = demo.creditCardPayments;
     const dividends = demo.dividends;
 
-    const fx = await getServerFxRates();
+    const fx = await fetchServerFxRates();
+    if (!fx) return NextResponse.json({ reply: RATES_UNAVAILABLE_REPLY });
     const base: CurrencyCode = (settings?.base_currency as CurrencyCode) ?? "CAD";
     const toBase = (amount: number, currency: CurrencyCode) =>
       convertToBase(amount, currency, base, fx);
