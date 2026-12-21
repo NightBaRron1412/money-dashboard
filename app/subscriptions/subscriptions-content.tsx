@@ -648,7 +648,7 @@ export function SubscriptionsContent() {
     <>
       <div data-tour="subscriptions-header">
       <PageHeader
-        title="Subscriptions"
+        title="Subscriptions" quiet
         description="Upcoming renewals, what recurring bills cost, and which ones need a payment matched"
         action={
           <button
@@ -740,7 +740,7 @@ export function SubscriptionsContent() {
                   <button
                     onClick={() => handleAddDetected(d)}
                     disabled={saving}
-                    className="inline-flex h-8 items-center rounded-full bg-accent-fill px-3.5 text-footnote font-semibold text-white transition-[transform,opacity] duration-press hover:opacity-90 active:scale-[0.97] disabled:opacity-60"
+                    className="inline-flex h-8 items-center rounded-full bg-bg-secondary px-3.5 text-footnote font-semibold text-text-primary transition-[transform,opacity] duration-press hover:opacity-90 active:scale-[0.97] disabled:opacity-60"
                   >
                     <Plus className="mr-1 inline h-3 w-3" />
                     Add
@@ -758,7 +758,7 @@ export function SubscriptionsContent() {
                     }}
                     className="flex h-8 w-8 items-center justify-center rounded-full text-text-secondary hover:bg-text-primary/[0.06] hover:text-text-primary"
                     aria-label={`Dismiss ${d.merchant}`}
-                    title="Dismiss — won't show again"
+                    title="Dismiss and stop suggesting"
                   >
                     <X className="h-4 w-4" />
                   </button>

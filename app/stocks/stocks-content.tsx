@@ -641,7 +641,7 @@ export function StocksContent() {
     <>
       <div data-tour="stocks-header">
       <PageHeader
-        title="Investments"
+        title="Investments" quiet
         description="Each brokerage in its own currency; totals in the currency you pick"
         action={
           <div className="flex items-center gap-2">
@@ -765,7 +765,7 @@ export function StocksContent() {
                   <h2 className="text-base font-semibold text-text-primary">
                     {acct.name}
                   </h2>
-                  <span className="text-sm font-medium text-text-secondary">
+                  <span className="text-sm font-medium text-text-secondary max-sm:hidden">
                     {showBalances ? ratesMissing || acctHoldings.some(h => !h.hasPrice) ? "Awaiting prices" : tableMoney(acctTotal) + " incl. cash" : HIDDEN_BALANCE}
                   </span>
                 </div>

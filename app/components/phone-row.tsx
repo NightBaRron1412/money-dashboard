@@ -30,7 +30,7 @@ export function PhoneRow({ action, mark, title, recurring, meta, amount, detail,
       {mark && <span className="phone-row-mark">{mark}</span>}
       <span className="min-w-0 flex-1">
         <span className="flex items-baseline justify-between gap-3">
-          <span className="line-clamp-2 min-w-0 break-words text-body font-medium text-text-primary">{action && <span className="sr-only">{action} </span>}{title}{recurring && <Repeat aria-label={`Repeats ${recurring}`} className="ml-1.5 inline h-3.5 w-3.5 align-[-2px] text-text-tertiary" />}</span>
+          <span className="line-clamp-2 min-w-0 break-words text-body font-medium text-text-primary">{action && <span className="sr-only">{action} </span>}{title}{recurring && <span className="whitespace-nowrap">{"\u2060"}<Repeat aria-label={`Repeats ${recurring}`} className="ml-1.5 inline h-3.5 w-3.5 align-[-2px] text-text-tertiary" /></span>}</span>
           <span className="shrink-0 whitespace-nowrap text-body font-semibold tabular-nums text-text-primary">{amount}</span>
         </span>
         {(meta || detail) && (

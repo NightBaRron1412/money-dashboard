@@ -135,7 +135,7 @@ export function InboxContent() {
           onChange={(e) => setPaste(e.target.value)}
           onFocus={() => setPasting(true)}
           rows={pasting || paste ? 3 : 1}
-          placeholder="Your card ending 4821 was charged EGP 250.00 at …"
+          placeholder={pasting || paste ? "Your card ending 4821 was charged EGP 250.00 at …" : "Paste a message"}
           className="money-input resize-y"
         />
         {(pasting || paste) && <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
@@ -652,8 +652,8 @@ function IphoneHelp({ demo }: { demo: boolean }) {
     fetch("/api/capture").then((r) => (r.ok ? r.json() : null)).then((b) => setConfigured(b?.configured ?? null)).catch(() => setConfigured(null));
   }, [demo]);
   return (
-    <details className="money-surface mt-8 p-4 sm:p-5">
-      <summary className="cursor-pointer text-sm font-semibold text-text-primary">Capture from your iPhone</summary>
+    <details className="money-disclosure">
+      <summary>Capture from your iPhone</summary>
       <div className="mt-3 space-y-3 text-sm text-text-secondary">
         <p>Each Shortcut sends text to the same endpoint and lands here as a draft. Nothing is added to your ledger automatically.</p>
         {configured !== null && (

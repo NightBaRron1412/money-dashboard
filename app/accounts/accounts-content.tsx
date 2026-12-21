@@ -519,7 +519,7 @@ export function AccountsContent() {
   return (
     <>
       <PageHeader
-        title="Accounts"
+        title="Accounts" quiet
         description="Balances in each account's currency, transfers, and what your bank or broker shows today"
         action={
           <div className="flex items-center gap-2">
@@ -543,12 +543,12 @@ export function AccountsContent() {
 
       <div className="mb-6 grid gap-4 sm:grid-cols-3">
         <StatCard
-          title={`Posted Checking Cash (≈ ${baseCurrency})`}
+          title={`Cash in bank accounts (${baseCurrency})`}
           value={m(cashTotalBase)}
           icon={<Wallet className="h-5 w-5" />}
         />
         <StatCard
-          title={`Tracked Investment Cash (≈ ${baseCurrency})`}
+          title={`Uninvested cash (${baseCurrency})`}
           value={m(investmentCashTotal)}
           icon={<TrendingUp className="h-5 w-5" />}
         />
@@ -568,7 +568,7 @@ export function AccountsContent() {
       ) : (
         <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
           <SortableContext items={orderedAccounts.map((a) => a.id)} strategy={rectSortingStrategy}>
-        <div className="grid gap-4 lg:grid-cols-2 xl:grid-cols-3">
+        <div className="grid gap-2.5 sm:gap-4 lg:grid-cols-2 xl:grid-cols-3">
           {orderedAccounts.map((acct) => {
             const bal = balances[acct.id] || 0;
             const cash = investmentCashByAccount.get(acct.id);
@@ -589,7 +589,7 @@ export function AccountsContent() {
               <div
                 id={`account-card-${acct.id}`}
                 className={cn(
-                  "flex h-full flex-col rounded-card bg-bg-secondary p-5 shadow-e1 transition-shadow duration-pop ease-out sm:p-6",
+                  "flex h-full flex-col rounded-card bg-bg-secondary p-4 shadow-e1 transition-shadow duration-pop ease-out sm:p-6",
                   ledgerAccountId === acct.id && "ring-2 ring-accent",
                   acct.archived && "opacity-60"
                 )}
@@ -627,11 +627,11 @@ export function AccountsContent() {
                     />
                   </div>
                 </div>
-                <div className="mt-5 flex flex-1 flex-col">
+                <div className="mt-1.5 flex flex-1 flex-col sm:mt-5">
                   {cash ? (
                     <>
                       <p className="text-footnote text-text-secondary">Uninvested cash</p>
-                      <p className="mt-0.5 font-display text-title-2 font-semibold tracking-tight text-text-primary">
+                      <p className="font-display text-headline font-semibold sm:mt-0.5 sm:text-title-2 tracking-tight text-text-primary">
                         {cash.length
                           ? showBalances ? cash.map(([currency, amount]) => (
                             formatMoney(amount, currency as CurrencyCode)
@@ -646,14 +646,14 @@ export function AccountsContent() {
                           </span>
                         </p>
                       )}
-                      <Link href={stocksHref} className="mt-1 inline-block text-footnote font-medium text-accent hover:underline">
+                      <Link href={stocksHref} className="mt-1 inline-block text-footnote font-medium text-accent hover:underline max-sm:hidden">
                         View market value in Investments
                       </Link>
                     </>
                   ) : (
                     <>
-                      <p className="text-footnote text-text-secondary">Balance</p>
-                      <p className="mt-0.5 font-display text-title-1 font-semibold tracking-tight text-text-primary">
+                      <p className="text-footnote text-text-secondary max-sm:sr-only">Balance</p>
+                      <p className="font-display text-title-2 font-semibold sm:mt-0.5 sm:text-title-1 font-semibold tracking-tight text-text-primary">
                         {showBalances ? formatMoney(bal, acct.currency) : HIDDEN_BALANCE}
                       </p>
                     </>
@@ -676,7 +676,7 @@ export function AccountsContent() {
                       </div>
                     ) : null;
                   })()}
-                  <div className="mt-auto flex items-center justify-between pt-3 text-footnote text-text-tertiary">
+                  <div className="mt-auto hidden items-center justify-between pt-3 text-footnote text-text-tertiary sm:flex">
                     <p>
                       {txCount} transaction{txCount !== 1 ? "s" : ""}
                     </p>
@@ -686,7 +686,7 @@ export function AccountsContent() {
                       </p>
                     )}
                   </div>
-                  <div className="money-account-actions mt-4 flex gap-2">
+                  <div className="money-account-actions mt-3 flex gap-2 sm:mt-4">
                     <Button
                       size="sm"
                       variant={ledgerAccountId === acct.id ? "primary" : "secondary"}
@@ -734,7 +734,7 @@ export function AccountsContent() {
         return (
           <section className="mt-8">
             <h2 className="mb-3 text-base font-semibold text-text-primary flex items-center gap-2">
-              <ArrowRightLeft className="h-4 w-4 text-accent-blue" />
+              <ArrowRightLeft className="h-4 w-4 text-text-tertiary" />
               Transfer history
             </h2>
             <div className="ledger-frame overflow-x-auto rounded-2xl border border-border-subtle">

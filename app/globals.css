@@ -630,12 +630,12 @@ input[type="date"]::-webkit-calendar-picker-indicator {
 .money-disclosure[open] { padding-bottom: 20px; }
 .money-disclosure > summary { display: flex; justify-content: space-between; align-items: center; gap: 16px; cursor: pointer; font-size: 15px; font-weight: 600; list-style: none; min-height: 44px; }
 .money-disclosure > summary::-webkit-details-marker { display: none; }
-.money-disclosure > summary::after {
+:is(.money-disclosure, .money-settings-group) > summary::after {
   content: ''; flex: none; width: 7px; height: 7px; margin: -4px 4px 0 0;
   border: solid var(--text-secondary); border-width: 0 1.75px 1.75px 0;
   rotate: 45deg; transition: rotate 180ms var(--ease-out);
 }
-.money-disclosure[open] > summary::after { rotate: 225deg; margin-top: 4px; }
+:is(.money-disclosure, .money-settings-group)[open] > summary::after { rotate: 225deg; margin-top: 4px; }
 .money-disclosure[open] > summary { margin-bottom: 24px; }
 .money-filter-search { min-height: 44px; width: min(100%, 340px); border-radius: 12px; border: 1px solid transparent; background: var(--card-bg); box-shadow: var(--elevation-1); padding: 10px 14px; font-size: 15px; }
 .money-settings-nav { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 24px; }
@@ -663,9 +663,7 @@ input[type="date"]::-webkit-calendar-picker-indicator {
 
 .money-settings-group > summary { display: flex; align-items: center; justify-content: space-between; min-height: 44px; cursor: pointer; list-style: none; }
 .money-settings-group > summary::-webkit-details-marker { display: none; }
-.money-settings-group > summary::after { content: '+'; color: var(--text-secondary); font-size: 22px; }
 .money-settings-group[open] > summary { margin-bottom: 20px; }
-.money-settings-group[open] > summary::after { content: '−'; }
 @media (max-width: 639px) {
  main .overflow-x-auto:has(> table)::before { content: 'Swipe to see all columns'; display: block; padding: 10px 16px; font-size: 11px; color: var(--text-secondary); }
 }
@@ -1684,6 +1682,10 @@ textarea.money-input { resize: vertical; }
 
 /* Folded sections on a phone read as one even stack. */
 @media (max-width: 639px) {
+  .brokerage-list { border-radius: var(--radius-card); background: var(--bg-secondary); box-shadow: var(--elevation-1); overflow: hidden; }
+  .brokerage-list > .money-surface { border-radius: 0; background: none; box-shadow: none; }
+  .brokerage-list > * + * { border-top: 1px solid var(--border-subtle); }
+  .money-content .brokerage-row { min-height: 60px; }
   .overview-note nav > a { min-height: 44px; }
   .money-content .overview-activity { gap: 0; }
   .money-content .overview-activity > .phone-collapse { padding: 0; }
