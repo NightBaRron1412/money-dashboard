@@ -272,8 +272,7 @@ export function DashboardContent({
         if (window.localStorage.getItem(storageKey) === "1") return;
         window.localStorage.setItem(storageKey, "1");
       } catch { return; }
-      toast(body, { duration: 6000 });
-
+      // The page itself already lists what is due; this only reaches people outside it.
       if (!("Notification" in window)) return;
       try {
         if (Notification.permission === "granted") {
@@ -769,9 +768,9 @@ export function DashboardContent({
       <div className="overview-grid grid gap-3 sm:gap-4 lg:grid-cols-[minmax(0,1.38fr)_minmax(345px,1fr)]">
         <div data-tour="summary-stats" className="h-full min-w-0">
           <NetWorthHero
-            saleSummary={esp && sale && sale.securities.length ? {
+            saleSummary={esp?.balance_details?.ontario_sale_2026 && sale && sale.securities.length ? {
               afterTax,
-              setup: !esp.balance_details?.ontario_sale_2026 || sale.changed,
+              setup: sale.changed,
               settingsHref: `${appBase}/settings#settings-esp`,
               stocksHref: `${appBase}/stocks#esp-sale`,
             } : undefined}

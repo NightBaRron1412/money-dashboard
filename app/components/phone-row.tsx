@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils";
  * It is a cell of the same row; globals.css shows either this cell or the columns,
  * never both. The whole row opens the record, so actions live in its dialog.
  */
-export function PhoneRow({ action, mark, title, recurring, meta, amount, detail, tags, trailing, onOpen }: {
+type RowProps = {
   /** Read before the title by screen readers, such as "Edit expense". */
   action?: string;
   mark?: ReactNode;
@@ -24,7 +24,14 @@ export function PhoneRow({ action, mark, title, recurring, meta, amount, detail,
   /** A second target beside the row, such as "Mark paid". */
   trailing?: ReactNode;
   onOpen?: () => void;
-}) {
+};
+
+export function PhoneRow(props: RowProps) {
+  return <td className="phone-row"><RowContent {...props} /></td>;
+}
+
+/** The same row in a plain list, for records that are not a table on larger screens. */
+export function RowContent({ action, mark, title, recurring, meta, amount, detail, tags, trailing, onOpen }: RowProps) {
   const body = (
     <>
       {mark && <span className="phone-row-mark">{mark}</span>}
@@ -44,14 +51,12 @@ export function PhoneRow({ action, mark, title, recurring, meta, amount, detail,
     </>
   );
   return (
-    <td className="phone-row">
-      <div className="flex items-center">
-        {onOpen
-          ? <button type="button" onClick={onOpen} className="phone-row-main">{body}</button>
-          : <div className="phone-row-main">{body}</div>}
-        {trailing && <div className="shrink-0 pr-4">{trailing}</div>}
-      </div>
-    </td>
+    <div className="flex items-center">
+      {onOpen
+        ? <button type="button" onClick={onOpen} className="phone-row-main">{body}</button>
+        : <div className="phone-row-main">{body}</div>}
+      {trailing && <div className="shrink-0 pr-4">{trailing}</div>}
+    </div>
   );
 }
 
@@ -60,6 +65,20 @@ export function RowTag({ children, tone = "neutral" }: { children: ReactNode; to
     <span className={cn("inline-flex max-w-full items-center gap-1 rounded-full px-2 py-0.5 text-caption font-medium", tone === "caution" ? "bg-caution/[0.12] text-caution" : "bg-bg-elevated text-text-secondary")}>
       {children}
     </span>
+  );
+}
+
+/** Label and value pairs at the top of a record's sheet. */
+export function DetailList({ rows }: { rows: [string, ReactNode][] }) {
+  return (
+    <dl className="divide-y divide-border-subtle">
+      {rows.map(([label, value]) => (
+        <div key={label} className="flex items-baseline justify-between gap-4 py-3 text-subhead">
+          <dt className="text-text-secondary">{label}</dt>
+          <dd className="text-right font-medium tabular-nums text-text-primary">{value}</dd>
+        </div>
+      ))}
+    </dl>
   );
 }
 

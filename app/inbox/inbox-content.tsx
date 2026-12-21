@@ -122,7 +122,7 @@ export function InboxContent() {
   return (
     <div className="mx-auto max-w-3xl">
       <PageHeader
-        title="Inbox"
+        title="Inbox" quiet
         description="Alerts, receipts and Wallet taps waiting for a quick check. Nothing reaches your ledger until you confirm it."
       />
 

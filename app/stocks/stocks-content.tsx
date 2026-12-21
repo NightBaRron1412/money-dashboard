@@ -1,6 +1,6 @@
 "use client";
 
-import { PhoneRow, SORT_WORTH_IT, metaLine, shortDate } from "../components/phone-row";
+import { DetailList, PhoneRow, SORT_WORTH_IT, metaLine, shortDate } from "../components/phone-row";
 import { confirmAction } from "../components/confirm-dialog";
 import { CompanyMark } from "../components/company-mark";
 
@@ -20,6 +20,7 @@ import { holdingsPerformance } from "@/lib/money/investment-comparison";
 import { computeInvestmentsBase, CASH_SYMBOL_CURRENCY, isCashSymbol, quoteCurrency as currencyOf } from "@/lib/money/net-worth";
 import { BrokerageSummary } from "./brokerage-summary";
 import {
+  useIsPhone,
   PageHeader,
   Modal,
   formatMoney,
@@ -348,9 +349,17 @@ export function StocksContent() {
   const perfData = useMemo(() => symbolGains(holdingsWithPrices, perfAccountFilter),
     [holdingsWithPrices, perfAccountFilter]);
 
+  // On a phone each brokerage's figures sit on top of its own holdings, so it is named once.
+  const phone = useIsPhone();
+  const merged = phone && fxReady && holdings.length > 0;
   const openHolding = openHoldingId ? holdingsWithPrices.find((h) => h.id === openHoldingId) : undefined;
   // Still on the way, as opposed to tried and unavailable.
   const valuesPending = !fxReady || (missingPrices && !lastFetched && !quotesError);
+
+  const brokerage = {
+    onSaved: () => refresh(["accounts"]), accounts, balances, holdings, quotes, fx, showBalances,
+    ratesPending: !fxReady || ratesMissing,
+  };
 
   /* ---------- Form handlers ---------- */
 
@@ -706,16 +715,7 @@ export function StocksContent() {
       </div>
 
       {fxReady && ratesMissing && <Notice tone="caution" className="mb-6">Portfolio totals will appear when exchange rates are available.</Notice>}
-      <BrokerageSummary
-        onSaved={() => refresh(["accounts"])}
-        accounts={accounts}
-        balances={balances}
-        holdings={holdings}
-        quotes={quotes}
-        ratesPending={!fxReady || ratesMissing}
-        fx={fx}
-        showBalances={showBalances}
-      />
+      {!merged && <BrokerageSummary {...brokerage} />}
 
 
       {fxReady && <>
@@ -740,7 +740,10 @@ export function StocksContent() {
           {/* Holdings table per account */}
           {investingAccounts.map((acct) => {
             const acctHoldings = byAccount[acct.id];
-            if (!acctHoldings || acctHoldings.length === 0) return null;
+            const summary = merged && !acct.archived;
+            if (!acctHoldings || acctHoldings.length === 0) {
+              return summary ? <div key={acct.id} className="brokerage-list mb-4"><BrokerageSummary {...brokerage} only={acct.id} /></div> : null;
+            }
             const tableCurrency = acct.currency;
             const tableMoney = (value: number) =>
               currency !== tableCurrency && !plausibleFx(fx) ? "—" : formatMoney(convertCurrency(value, currency, tableCurrency, fx), tableCurrency);
@@ -760,15 +763,15 @@ export function StocksContent() {
             }).totalBase;
 
             return (
-              <div key={acct.id} className="mb-6">
-                <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <div key={acct.id} className={summary ? "brokerage-list mb-4" : "mb-6"}>
+                {summary ? <BrokerageSummary {...brokerage} only={acct.id} /> : <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                   <h2 className="text-base font-semibold text-text-primary">
                     {acct.name}
                   </h2>
                   <span className="text-sm font-medium text-text-secondary max-sm:hidden">
                     {showBalances ? ratesMissing || acctHoldings.some(h => !h.hasPrice) ? "Awaiting prices" : tableMoney(acctTotal) + " incl. cash" : HIDDEN_BALANCE}
                   </span>
-                </div>
+                </div>}
                 <div className="ledger-frame overflow-x-auto rounded-2xl border border-border-subtle">
                   <div className="ledger-order" hidden={sortedHoldings.length < SORT_WORTH_IT}>
                     <label htmlFor={`holdings-order-${acct.id}`}>Sort by</label>
@@ -1417,14 +1420,7 @@ function HoldingDetails({ holding: h, account, money, visible, gainKnown, onEdit
   return (
     <div className="space-y-5">
       {!cash && h.quote?.name && h.quote.name !== h.sym && <p className="-mt-4 text-subhead text-text-secondary">{h.quote.name}</p>}
-      <dl className="divide-y divide-border-subtle">
-        {rows.map(([label, value]) => (
-          <div key={label} className="flex items-baseline justify-between gap-4 py-3 text-subhead">
-            <dt className="text-text-secondary">{label}</dt>
-            <dd className="text-right font-medium tabular-nums text-text-primary">{value}</dd>
-          </div>
-        ))}
-      </dl>
+      <DetailList rows={rows} />
       <EditActions actions={[
         { label: cash ? "Edit cash" : "Edit holding", icon: <Pencil aria-hidden />, onSelect: onEdit },
         ...(cash ? [] : [{ label: "Log dividend", icon: <DollarSign aria-hidden />, onSelect: onDividend }]),

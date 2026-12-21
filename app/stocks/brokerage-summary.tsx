@@ -31,7 +31,10 @@ export function BrokerageSummary({
   fx,
   showBalances,
   onSaved,
+  only,
 }: {
+  /** Just this account's card, without the section around it. */
+  only?: string;
   accounts: Account[];
   balances: Record<string, number>;
   holdings: Holding[];
@@ -41,7 +44,7 @@ export function BrokerageSummary({
   showBalances: boolean;
   onSaved: () => Promise<void>;
 }) {
-  const brokers = accounts.filter((a) => a.type === "investing" && !a.archived);
+  const brokers = accounts.filter((a) => a.type === "investing" && !a.archived && (!only || a.id === only));
   const esp = espAccount(accounts);
   // Phones start with the totals; the rest of each brokerage opens on request.
   const [opened, setOpened] = useState<string[]>([]);
@@ -53,11 +56,7 @@ export function BrokerageSummary({
   }, [esp?.id]);
   if (brokers.length === 0) return null;
 
-  return (
-    <section aria-labelledby="brokerages-heading" className="mb-6">
-      <h2 id="brokerages-heading" className="mb-3 font-display text-title-2 text-text-primary">Brokerages</h2>
-      <div className="brokerage-list grid sm:gap-4 lg:grid-cols-2 xl:grid-cols-3">
-        {brokers.map((acct) => {
+  const cards = brokers.map((acct) => {
           const native = acct.currency;
           const open = opened.includes(acct.id);
           const to = (v: number, from: CurrencyCode) => convertCurrency(v, from, native, fx);
@@ -95,7 +94,7 @@ export function BrokerageSummary({
             <article key={acct.id} id={esp?.id === acct.id ? "esp-sale" : undefined} className="money-surface scroll-mt-20 sm:p-6" aria-label={`${acct.name} summary`}>
               <button type="button" aria-expanded={open} onClick={() => toggle(acct.id)} className="brokerage-row flex w-full items-center gap-3 px-4 py-2 text-left sm:hidden">
                 <CompanyMark name={acct.name} kind="account" size={32} />
-                <span className="min-w-0 flex-1 break-words text-body font-medium text-text-primary">{acct.name}</span>
+                <span className="min-w-0 flex-1 break-words text-body font-semibold text-text-primary">{acct.name}</span>
                 <span className="shrink-0 text-body font-semibold tabular-nums text-text-primary">{ratesPending ? "…" : missing.length ? "—" : m(total)}</span>
                 <ChevronDown aria-hidden className={`h-4 w-4 shrink-0 text-text-tertiary transition-transform ${open ? "rotate-180" : ""}`} />
               </button>
@@ -160,8 +159,12 @@ export function BrokerageSummary({
               </div>
             </article>
           );
-        })}
-      </div>
+  });
+  if (only) return <>{cards}</>;
+  return (
+    <section aria-labelledby="brokerages-heading" className="mb-6">
+      <h2 id="brokerages-heading" className="mb-3 font-display text-title-2 text-text-primary max-sm:sr-only">Brokerages</h2>
+      <div className="brokerage-list grid sm:gap-4 lg:grid-cols-2 xl:grid-cols-3">{cards}</div>
     </section>
   );
 }

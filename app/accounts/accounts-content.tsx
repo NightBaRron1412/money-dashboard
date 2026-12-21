@@ -2,12 +2,12 @@
 
 import { RatesNotice } from "../components/rates-notice";
 import { Menu } from "../components/ds/overlays";
-import { PhoneRow, SORT_WORTH_IT, metaLine, shortDate } from "../components/phone-row";
+import { DetailList, PhoneRow, RowContent, SORT_WORTH_IT, metaLine, shortDate } from "../components/phone-row";
 import { confirmAction } from "../components/confirm-dialog";
 import { CompanyMark } from "../components/company-mark";
 
 import { PagedList } from "../components/paged-list";
-import { TransactionEditDialog, EditField } from "../components/transaction-edit-dialog";
+import { EditActions, TransactionEditDialog, EditField } from "../components/transaction-edit-dialog";
 import { useAddIntent } from "../hooks/use-add-intent";
 
 import { useState, useMemo, useCallback, useEffect } from "react";
@@ -26,6 +26,7 @@ import {
   PageSkeleton,
   PageLoadError,
   Skeleton,
+  useIsPhone,
 } from "../components/money-ui";
 import {
   PiggyBank,
@@ -96,8 +97,12 @@ export function AccountsContent() {
   const handleDragEnd = async (event: DragEndEvent) => {
     const { active, over } = event;
     if (!over || active.id === over.id) return;
-    const oldIdx = orderedAccounts.findIndex((a) => a.id === active.id);
-    const newIdx = orderedAccounts.findIndex((a) => a.id === over.id);
+    await moveAccount(
+      orderedAccounts.findIndex((a) => a.id === active.id),
+      orderedAccounts.findIndex((a) => a.id === over.id)
+    );
+  };
+  const moveAccount = async (oldIdx: number, newIdx: number) => {
     if (oldIdx < 0 || newIdx < 0) return;
     // Only allow reorder within the same archived group (active or archived)
     if (orderedAccounts[oldIdx].archived !== orderedAccounts[newIdx].archived) return;
@@ -178,6 +183,9 @@ export function AccountsContent() {
     return acct ? buildLedger(acct, transactions, creditCardPayments, creditCards) : [];
   }, [ledgerAccountId, accounts, transactions, creditCardPayments, creditCards]);
   const ledgerLoading = false;
+  // Phones list one row per account; its sheet holds the details and actions.
+  const phone = useIsPhone();
+  const [openAccountId, setOpenAccountId] = useState<string | null>(null);
   const loadLedger = useCallback((accountId: string) => { if (accountId) setLedgerAccountId(accountId); }, []);
   // The ledger renders below the cards: bring it into view once it's on the page.
   useEffect(() => {
@@ -510,6 +518,12 @@ export function AccountsContent() {
     });
   };
 
+  /** What the cards paid from this account still owe. */
+  const pendingCardPayments = (id: string) => creditCards
+    .filter((c) => c.linked_account_id === id)
+    .reduce((sum, c) => sum + Math.max(0, computeCreditCardBalance(c.id, creditCardCharges, creditCardPayments)), 0);
+  const openAccount = orderedAccounts.find((a) => a.id === openAccountId);
+
   if (loadError) return <PageLoadError retry={refresh} />;
   if (loading || !fxReady) {
     return (
@@ -545,7 +559,7 @@ export function AccountsContent() {
 
       <div className="mb-6 grid gap-4 sm:grid-cols-3">
         <StatCard
-          title={`Cash in bank accounts (${baseCurrency})`}
+          title={`${phone ? "Bank cash" : "Cash in bank accounts"} (${baseCurrency})`}
           value={m(cashTotalBase)}
           icon={<Wallet className="h-5 w-5" />}
         />
@@ -554,11 +568,11 @@ export function AccountsContent() {
           value={m(investmentCashTotal)}
           icon={<TrendingUp className="h-5 w-5" />}
         />
-        <StatCard
+        {!phone && <StatCard
           title="Accounts"
           value={accounts.length.toString()}
           icon={<PiggyBank className="h-5 w-5" />}
-        />
+        />}
       </div>
 
       {accounts.length === 0 ? (
@@ -567,6 +581,28 @@ export function AccountsContent() {
           title="No accounts"
           description="Create your first account to start tracking"
         />
+      ) : phone ? (
+        <ul aria-label="Accounts" className="money-surface divide-y divide-[color:var(--border-subtle)] overflow-hidden">
+          {orderedAccounts.map((acct) => {
+            const cash = investmentCashByAccount.get(acct.id);
+            const owed = cash ? 0 : pendingCardPayments(acct.id);
+            const [first, ...rest] = (cash ?? []).map(([currency, amount]) => formatMoney(amount, currency as CurrencyCode));
+            return (
+              <li key={acct.id} id={`account-card-${acct.id}`} className={acct.archived ? "opacity-60" : undefined}>
+                <RowContent
+                  onOpen={() => setOpenAccountId(acct.id)}
+                  mark={<CompanyMark name={acct.name} kind="account" size={36} initial />}
+                  title={acct.name}
+                  meta={metaLine(cash ? "Uninvested cash" : "Checking", acct.archived && "Archived")}
+                  amount={cash && !first ? "—" : !showBalances ? HIDDEN_BALANCE : cash ? first : formatMoney(balances[acct.id] || 0, acct.currency)}
+                  detail={showBalances && (rest.length > 0
+                    ? `+ ${rest.join(" + ")}`
+                    : owed > 0 && `After cards ${formatMoney((balances[acct.id] || 0) - owed, acct.currency)}`)}
+                />
+              </li>
+            );
+          })}
+        </ul>
       ) : (
         <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
           <SortableContext items={orderedAccounts.map((a) => a.id)} strategy={rectSortingStrategy}>
@@ -659,13 +695,7 @@ export function AccountsContent() {
                     </>
                   )}
                   {(() => {
-                    // Pending CC payments for this account
-                    const pendingCC = creditCards
-                      .filter((c) => c.linked_account_id === acct.id)
-                      .reduce((sum, c) => {
-                        const ccBal = computeCreditCardBalance(c.id, creditCardCharges, creditCardPayments);
-                        return sum + (ccBal > 0 ? ccBal : 0);
-                      }, 0);
+                    const pendingCC = pendingCardPayments(acct.id);
                     const afterCC = bal - pendingCC;
                     return showBalances && pendingCC > 0 ? (
                       <div className="mt-3 flex items-center justify-between rounded-tile bg-bg-elevated px-3.5 py-2.5 text-footnote">
@@ -936,6 +966,44 @@ export function AccountsContent() {
           </section>
         );
       })()}
+
+      <Modal open={!!openAccount} onClose={() => setOpenAccountId(null)} title={openAccount?.name ?? "Account"}>
+        {openAccount && (() => {
+          const acct = openAccount;
+          const cash = investmentCashByAccount.get(acct.id);
+          const contributions = acct.balance_details?.contributions;
+          const balance = balances[acct.id] || 0;
+          const owed = cash ? 0 : pendingCardPayments(acct.id);
+          const show = (amount: number, currency: CurrencyCode) => showBalances ? formatMoney(amount, currency) : HIDDEN_BALANCE;
+          const index = orderedAccounts.indexOf(acct);
+          const canMove = (to: number) => orderedAccounts[to] !== undefined && orderedAccounts[to].archived === acct.archived;
+          const leave = (then: () => void) => () => { setOpenAccountId(null); then(); };
+          const rows: [string, React.ReactNode][] = [
+            ["Type", `${cash ? "Investing" : "Checking"} · ${acct.currency}${acct.archived ? " · Archived" : ""}`],
+            cash
+              ? ["Uninvested cash", !cash.length ? "Not tracked" : !showBalances ? HIDDEN_BALANCE : cash.map(([currency, amount]) => formatMoney(amount, currency as CurrencyCode)).join(" + ")]
+              : ["Balance", show(balance, acct.currency)],
+          ];
+          if (owed > 0) rows.push(["After card payments", show(balance - owed, acct.currency)]);
+          if (contributions) rows.push([`Contributions as of ${shortDate(contributions.date)}`, show(contributions.amount, contributions.currency)]);
+          return (
+            <div className="space-y-5">
+              <DetailList rows={rows} />
+              <EditActions actions={[
+                { label: "View ledger", icon: <BookOpen aria-hidden />, onSelect: leave(() => loadLedger(acct.id)) },
+                ...(acct.type === "investing" ? [{ label: "Update balances", icon: <RefreshCw aria-hidden />, onSelect: leave(() => setBalanceAccount(acct)) }] : []),
+                { label: "Correct balance", icon: <Scale aria-hidden />, onSelect: leave(() => openCorrection(acct.id)) },
+                { label: "Edit account", icon: <Pencil aria-hidden />, onSelect: leave(() => openEdit(acct)) },
+              ]} />
+              <EditActions actions={[
+                ...(canMove(index - 1) ? [{ label: "Move up", icon: <ArrowUp aria-hidden />, onSelect: () => moveAccount(index, index - 1) }] : []),
+                ...(canMove(index + 1) ? [{ label: "Move down", icon: <ArrowDown aria-hidden />, onSelect: () => moveAccount(index, index + 1) }] : []),
+                { label: "Delete account", icon: <Trash2 aria-hidden />, destructive: true, onSelect: () => handleDelete(acct.id, acct.name) },
+              ]} />
+            </div>
+          );
+        })()}
+      </Modal>
 
       <BalanceDetailsDialog
         account={balanceAccount}
