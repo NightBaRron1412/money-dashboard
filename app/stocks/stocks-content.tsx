@@ -681,7 +681,7 @@ export function StocksContent() {
         <StatCard
           className="col-span-2 lg:col-span-1"
           title={`Portfolio incl. cash (${currency})`}
-          value={valuesPending ? <Skeleton className="h-7 w-40" /> : missingPrices || ratesMissing ? "Unavailable" : m(totalMarketValue)}
+          value={valuesPending ? <Skeleton className="h-[1.2em] w-40" /> : missingPrices || ratesMissing ? "Unavailable" : m(totalMarketValue)}
           subtitle={[
             lastFetched && `Updated ${lastFetched.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`,
             currency === "CAD" && fx.USDCAD !== 1 && `1 USD = ${fx.USDCAD.toFixed(4)} CAD`,
@@ -689,7 +689,7 @@ export function StocksContent() {
         />
         <StatCard
           title="Unrealized gain/loss"
-          value={valuesPending ? <Skeleton className="h-7 w-28" /> : missingPrices || ratesMissing ? "Unavailable" : showBalances ? <span className={totalGain < 0 ? "text-negative" : totalGain > 0 ? "text-positive" : undefined}>{totalGain > 0 ? "+" : ""}{formatMoney(totalGain, currency)}</span> : HIDDEN_BALANCE}
+          value={valuesPending ? <Skeleton className="h-[1.2em] w-28" /> : missingPrices || ratesMissing ? "Unavailable" : showBalances ? <span className={totalGain < 0 ? "text-negative" : totalGain > 0 ? "text-positive" : undefined}>{totalGain > 0 ? "+" : ""}{formatMoney(totalGain, currency)}</span> : HIDDEN_BALANCE}
           subtitle={
             !valuesPending && !missingPrices && !ratesMissing && showBalances && totalCostBasis > 0
               ? `${totalGainPercent >= 0 ? "+" : ""}${totalGainPercent.toFixed(2)}% on cost`
@@ -698,7 +698,7 @@ export function StocksContent() {
         />
         <StatCard
           title="Today’s change"
-          value={valuesPending ? <Skeleton className="h-7 w-28" /> : missingPrices || dayMissing || ratesMissing ? "Unavailable" : showBalances
+          value={valuesPending ? <Skeleton className="h-[1.2em] w-28" /> : missingPrices || dayMissing || ratesMissing ? "Unavailable" : showBalances
             ? <span className={totalDayChange < 0 ? "text-negative" : totalDayChange > 0 ? "text-positive" : undefined}>{totalDayChange > 0 ? "+" : ""}{formatMoney(totalDayChange, currency)}</span>
             : HIDDEN_BALANCE}
           subtitle="Since the last close"

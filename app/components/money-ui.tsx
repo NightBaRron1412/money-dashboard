@@ -260,20 +260,20 @@ function useIsPhone() {
 }
 
 /** Progressive disclosure for long pages: phones see a one-line summary that expands. */
-export function PhoneCollapse({ title, summary, children }: { title: string; summary?: ReactNode; children: ReactNode }) {
+export function PhoneCollapse({ title, summary, tour, children }: { title: string; summary?: ReactNode; tour?: string; children: ReactNode }) {
   const phone = useIsPhone();
   const [open, setOpen] = useState(false);
   if (!phone) return <>{children}</>;
   return (
-    <section className="phone-collapse mt-2.5">
+    <section className="phone-collapse mt-2.5" data-tour={open ? undefined : tour}>
       <button
         type="button"
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
         className="money-surface flex min-h-14 w-full items-center justify-between gap-3 px-4 py-3 text-left"
       >
-        <span className="text-sm font-semibold text-text-primary">{title}</span>
-        <span className="flex items-center gap-2 text-sm tabular-nums text-text-secondary">
+        <span className="text-subhead font-semibold text-text-primary">{title}</span>
+        <span className="flex items-center gap-2 text-subhead tabular-nums text-text-secondary">
           {summary}
           <ChevronDown className={cn("h-4 w-4 transition-transform", open && "rotate-180")} aria-hidden />
         </span>
