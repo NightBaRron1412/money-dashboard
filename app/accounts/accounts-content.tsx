@@ -1,5 +1,6 @@
 "use client";
 
+import { RatesNotice } from "../components/rates-notice";
 import { Menu } from "../components/ds/overlays";
 import { PhoneRow, SORT_WORTH_IT, metaLine, shortDate } from "../components/phone-row";
 import { confirmAction } from "../components/confirm-dialog";
@@ -540,6 +541,7 @@ export function AccountsContent() {
           </div>
         }
       />
+      <RatesNotice fx={fx} base={baseCurrency} currencies={accounts.map((x) => x.currency)} />
 
       <div className="mb-6 grid gap-4 sm:grid-cols-3">
         <StatCard
@@ -579,9 +581,7 @@ export function AccountsContent() {
                 t.from_account_id === acct.id ||
                 t.to_account_id === acct.id
             ).length;
-            const fallbackClasses = acct.type === "investing"
-              ? { icon: "bg-positive/10 text-positive", bar: "bg-positive" }
-              : { icon: "bg-accent-blue/10 text-accent-blue", bar: "bg-accent-blue" };
+            const fallbackClasses = { icon: "bg-bg-elevated text-text-secondary", bar: "bg-text-secondary" };
             const colorClasses = cardColorClasses(acct.color, fallbackClasses);
             return (
               <SortableCard key={acct.id} id={acct.id}>

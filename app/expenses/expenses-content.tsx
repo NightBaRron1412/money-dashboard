@@ -1,5 +1,6 @@
 "use client";
 
+import { RatesNotice } from "../components/rates-notice";
 import { PhoneRow, RowTag, metaLine, shortDate } from "../components/phone-row";
 import { confirmAction } from "../components/confirm-dialog";
 import { CompanyMark } from "../components/company-mark";
@@ -578,6 +579,7 @@ export function ExpensesContent() {
           </button>
         }
       />
+      <RatesNotice fx={fx} base={baseCurrency} currencies={transactions.map((x) => x.currency)} />
       </div>
 
       <div className="money-expense-summary mb-5 grid gap-3 sm:grid-cols-2">

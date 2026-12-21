@@ -1008,7 +1008,7 @@ export function DashboardContent({
                         ? showBalances && contributions
                           ? `Uninvested cash · Contributions ${formatMoney(contributions.amount, contributions.currency)} as of ${shortDate(contributions.date)}`
                           : "Uninvested cash"
-                        : showBalances && acct.currency !== baseCurrency
+                        : showBalances && !fxMissing && acct.currency !== baseCurrency
                           ? `≈ ${formatMoney(convertCurrency(balance, acct.currency, baseCurrency, fx), baseCurrency)}`
                           : "Bank account";
                       return (
