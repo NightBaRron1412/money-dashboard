@@ -297,7 +297,7 @@ function DraftCard({ draft, data, onDone }: { draft: CaptureDraft; data: ReturnT
     const t = txById.get(id);
     if (!t) return id;
     const label = t.merchant ?? t.notes ?? t.category ?? t.type;
-    return `${t.date} · ${label} · ${showBalances ? formatMoney(t.amount, t.currency) : HIDDEN_BALANCE}`;
+    return `${shortDate(t.date)} · ${label} · ${showBalances ? formatMoney(t.amount, t.currency) : HIDDEN_BALANCE}`;
   };
 
   const dismiss = async () => {

@@ -1,5 +1,6 @@
 "use client";
 
+import { RatesNotice } from "../components/rates-notice";
 import { Menu } from "../components/ds/overlays";
 import { confirmAction } from "../components/confirm-dialog";
 import { useState, useEffect } from "react";
@@ -594,6 +595,7 @@ export function GoalsContent() {
           </Button>
         }
       />
+      <RatesNotice fx={fx} base={baseCurrency} currencies={accounts.map((x) => x.currency)} />
       </div>
 
       {goals.length === 0 ? (

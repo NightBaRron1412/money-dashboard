@@ -1,5 +1,6 @@
 "use client";
 
+import { RatesNotice } from "../components/rates-notice";
 import { useEffect, useState, useMemo } from "react";
 import { useSharedMonth } from "../hooks/use-shared-month";
 import Link from "next/link";
@@ -260,6 +261,7 @@ export function ReportsContent() {
             </div>
           }
         />
+        <RatesNotice fx={fx} base={baseCurrency} currencies={transactions.map((x) => x.currency)} />
       </div>
 
       <Stagger className="report-totals grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">

@@ -1,5 +1,6 @@
 "use client";
 
+import { RatesNotice } from "../components/rates-notice";
 import { Menu } from "../components/ds/overlays";
 import { PhoneRow, RowTag, metaLine, shortDate } from "../components/phone-row";
 import { confirmAction } from "../components/confirm-dialog";
@@ -827,6 +828,7 @@ export function CreditCardsContent() {
           </div>
         }
       />
+      <RatesNotice fx={fx} base={baseCurrency} currencies={creditCards.map((x) => x.currency)} />
       </div>
 
       {/* Stats */}
