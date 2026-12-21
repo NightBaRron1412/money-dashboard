@@ -821,7 +821,7 @@ export function StocksContent() {
                             onOpen={() => setOpenHoldingId(h.id)}
                             mark={<CompanyMark name={h.sym} kind="stock" size={36} initial />}
                             title={cash ? `${cash} cash` : h.sym}
-                            meta={cash ? "Uninvested" : h.quote?.name && h.quote.name !== h.sym ? h.quote.name : `${formatShares(h.shares)} shares`}
+                            meta={cash ? "Uninvested" : h.quote?.name && h.quote.name !== h.sym ? h.quote.name : showBalances ? `${formatShares(h.shares)} shares` : `${HIDDEN_BALANCE} shares`}
                             amount={!h.hasPrice ? "—" : showBalances ? tableMoney(h.marketValue) : HIDDEN_BALANCE}
                             detail={!cash && gainKnown && showBalances && <Change value={h.gain}>{tableMoney(Math.abs(h.gain))}{h.costInCurrency > 0 && ` (${Math.abs(h.gainPercent).toFixed(1)}%)`}</Change>}
                           />
@@ -1295,7 +1295,7 @@ export function StocksContent() {
                 .filter((h) => h.symbol.toUpperCase() !== "CASH" && h.symbol.toUpperCase() !== "CASHCAD")
                 .map((h) => (
                   <option key={h.id} value={h.id}>
-                    {h.symbol.toUpperCase()} — {h.shares} shares ({h.cost_currency ?? "USD"})
+                    {h.symbol.toUpperCase()} — {showBalances ? h.shares : HIDDEN_BALANCE} shares ({h.cost_currency ?? "USD"})
                   </option>
                 ))}
             </select>

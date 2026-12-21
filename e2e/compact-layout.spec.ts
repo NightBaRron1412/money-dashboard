@@ -76,3 +76,15 @@ for (const section of ["credit-cards", "income", "subscriptions"]) {
     }
   });
 }
+
+test("hidden balances also hide share counts when quotes are missing", async ({ page }) => {
+  await page.route("**/api/stocks**", route => route.fulfill({ json: { results: {} } }));
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/demo/stocks");
+  const meta = page.locator(".phone-row").filter({ hasText: / shares/ }).first();
+  await expect(meta).toContainText(/\d shares/);
+  await page.evaluate(key => localStorage.setItem(key, "0"), "money_show_balances");
+  await page.reload();
+  await expect(meta).toContainText("•• shares");
+  await expect(page.locator(".phone-row").filter({ hasText: /\d shares/ })).toHaveCount(0);
+});
