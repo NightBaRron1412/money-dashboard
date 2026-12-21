@@ -56,7 +56,7 @@ export function BrokerageSummary({
   return (
     <section aria-labelledby="brokerages-heading" className="mb-6">
       <h2 id="brokerages-heading" className="mb-3 font-display text-title-2 text-text-primary">Brokerages</h2>
-      <div className="grid gap-2 sm:gap-4 lg:grid-cols-2 xl:grid-cols-3">
+      <div className="brokerage-list grid sm:gap-4 lg:grid-cols-2 xl:grid-cols-3">
         {brokers.map((acct) => {
           const native = acct.currency;
           const open = opened.includes(acct.id);
@@ -93,7 +93,7 @@ export function BrokerageSummary({
 
           return (
             <article key={acct.id} id={esp?.id === acct.id ? "esp-sale" : undefined} className="money-surface scroll-mt-20 sm:p-6" aria-label={`${acct.name} summary`}>
-              <button type="button" aria-expanded={open} onClick={() => toggle(acct.id)} className="flex min-h-[64px] w-full items-center gap-3 px-4 text-left sm:hidden">
+              <button type="button" aria-expanded={open} onClick={() => toggle(acct.id)} className="brokerage-row flex w-full items-center gap-3 px-4 py-2 text-left sm:hidden">
                 <CompanyMark name={acct.name} kind="account" size={32} />
                 <span className="min-w-0 flex-1 break-words text-body font-medium text-text-primary">{acct.name}</span>
                 <span className="shrink-0 text-body font-semibold tabular-nums text-text-primary">{ratesPending ? "…" : missing.length ? "—" : m(total)}</span>

@@ -586,7 +586,7 @@ export function GoalsContent() {
     <>
       <div data-tour="goals-header">
       <PageHeader
-        title="Goals"
+        title="Goals" quiet
         description="Progress toward each goal. Investment accounts count at market value plus cash."
         action={
           <Button onClick={openAdd}>

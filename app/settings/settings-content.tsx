@@ -234,7 +234,7 @@ export function SettingsContent() {
   return (
     <>
       <PageHeader
-        title="Settings"
+        title="Settings" quiet
         description="Currency, categories, reminders, budget and notifications"
         action={
           <Button onClick={handleSave} loading={saving} variant="primary">
@@ -1054,7 +1054,7 @@ function ChangePinSection() {
   return (
     <section className="rounded-2xl border border-border-subtle bg-bg-secondary p-6">
       <div className="mb-4 flex items-center gap-2">
-        <KeyRound className="h-4 w-4 text-accent-purple" />
+        <KeyRound className="h-4 w-4 text-text-tertiary" />
         <h2 className="text-base font-semibold text-text-primary">Change PIN</h2>
       </div>
       <div className="grid gap-4 sm:grid-cols-3">

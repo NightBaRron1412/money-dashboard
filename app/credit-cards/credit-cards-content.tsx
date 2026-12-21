@@ -806,7 +806,7 @@ export function CreditCardsContent() {
     <>
       <div data-tour="credit-cards-header">
       <PageHeader
-        title="Credit cards"
+        title="Credit cards" quiet
         description="What you owe on each card, plus purchases, payments, refunds and credits"
         action={
           <div className="flex items-center gap-2">
@@ -1010,7 +1010,7 @@ export function CreditCardsContent() {
       {creditCardCharges.length > 0 && (
         <section className="mt-8">
           <h2 className="mb-3 flex items-center gap-2 text-base font-semibold text-text-primary">
-            <ShoppingCart className="h-4 w-4 text-accent-purple" />
+            <ShoppingCart className="h-4 w-4 text-text-tertiary" />
             Recent charges
           </h2>
           <div className="activity-filters mb-3 flex flex-wrap items-center gap-3">
@@ -1216,7 +1216,7 @@ export function CreditCardsContent() {
       {creditCardPayments.length > 0 && (
         <section className="mt-8">
           <h2 className="mb-3 flex items-center gap-2 text-base font-semibold text-text-primary">
-            <DollarSign className="h-4 w-4 text-positive" />
+            <DollarSign className="h-4 w-4 text-text-tertiary" />
             Payment history
           </h2>
           <div className="activity-filters mb-3 flex flex-wrap items-center gap-3">
