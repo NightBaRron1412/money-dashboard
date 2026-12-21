@@ -3,7 +3,7 @@ import { allRows } from "@/lib/money/all-rows";
 import { getServerSupabase, requireAuth } from "@/lib/supabase-server";
 import { OWNER_ID } from "@/lib/money/constants";
 import { isGeminiConfigured, generateText } from "@/lib/money/ai";
-import { getServerFxRates, convertToBase, getStockQuotes } from "@/lib/money/server-fx";
+import { fetchServerFxRates, convertToBase, getStockQuotes, RATES_UNAVAILABLE_REPLY } from "@/lib/money/server-fx";
 import { computeAccountBalance } from "@/lib/money/queries";
 import { computeGoalProgress } from "@/lib/money/goal-allocation";
 import type { CurrencyCode, RecurrenceFrequency } from "@/lib/money/database.types";
@@ -54,10 +54,12 @@ export async function POST(request: NextRequest) {
       allRows((from, to) => supabase.from("money_credit_card_charges").select("*").eq("user_id", OWNER_ID).order("id").range(from, to)),
       allRows((from, to) => supabase.from("money_credit_card_payments").select("*").eq("user_id", OWNER_ID).order("id").range(from, to)),
       supabase.from("money_dividends").select("*").eq("user_id", OWNER_ID).gte("date", sixMonthCutoff).order("date", { ascending: false }),
-      getServerFxRates(),
+      fetchServerFxRates(),
       allRows((from, to) => supabase.from("money_transactions").select("*").eq("user_id", OWNER_ID).order("id").range(from, to)),
       allRows((from, to) => supabase.from("money_credit_card_payments").select("*").eq("user_id", OWNER_ID).order("id").range(from, to)),
     ]);
+
+    if (!fx) return NextResponse.json({ reply: RATES_UNAVAILABLE_REPLY });
 
     const txs = txRes.data ?? [];
     const subs = subRes.data ?? [];
