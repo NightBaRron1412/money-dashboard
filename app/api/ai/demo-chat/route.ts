@@ -5,6 +5,7 @@ import { computeAccountBalance } from "@/lib/money/queries";
 import { computeGoalProgress } from "@/lib/money/goal-allocation";
 import { getDemoMoneyData } from "../../../hooks/demo-data";
 import { checkDemoRateLimit } from "@/lib/money/demo-rate-limit";
+import { describeHoldings, MISSING_PRICE_RULE } from "@/lib/money/ai-holdings";
 import type { CurrencyCode, RecurrenceFrequency } from "@/lib/money/database.types";
 import { computeInvestmentsBase, computeNetWorthBase, valueBalances } from "@/lib/money/net-worth";
 import { isIncludedInMonthlyTotals, monthlyAmount } from "@/lib/money/transaction-filters";
@@ -89,32 +90,13 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const holdingSymbols = [...new Set(holdings.map((h) => h.symbol))];
+    const holdingSymbols = [...new Set(holdings.map((h) => h.symbol.toUpperCase()))];
     const stockQuotes = await getStockQuotes(holdingSymbols);
 
-    let portfolioValue = 0;
-    const holdingDetails = holdings.map((h) => {
-      const quote = stockQuotes[h.symbol];
-      const price = quote?.price ?? 0;
-      const marketValue = h.shares * price;
-      const marketValueBase = quote?.currency
-        ? toBase(marketValue, quote.currency as CurrencyCode)
-        : toBase(marketValue, h.cost_currency);
-      const costBase = toBase(h.cost_basis, h.cost_currency);
-      const gainLoss = marketValueBase - costBase;
-      portfolioValue += marketValueBase;
-      return {
-        symbol: h.symbol,
-        shares: h.shares,
-        price,
-        marketValueBase,
-        costBase,
-        gainLoss,
-        pctChange: costBase > 0 ? (gainLoss / costBase) * 100 : 0,
-        dayChange: quote?.changePercent ?? 0,
-        name: quote?.name ?? h.symbol,
-      };
-    });
+    const { lines: holdingLines, valueBase: portfolioValue } = describeHoldings(holdings, stockQuotes, toBase);
+    const investments = computeInvestmentsBase({ accounts, balances, holdings, quotes: stockQuotes, toBase });
+    const pricesReady = investments.missingSymbols.length === 0;
+    const missingPrices = `unavailable, no current price for ${investments.missingSymbols.join(", ")}`;
 
     const cashNetWorth = accounts
       .filter((a) => a.type === "checking")
@@ -140,7 +122,7 @@ export async function POST(request: NextRequest) {
     const creditCardDebt = ccDetails.reduce((sum, card) => sum + card.balance, 0);
     const totalNetWorth = computeNetWorthBase({
       cashBase: cashNetWorth,
-      holdingsBase: computeInvestmentsBase({ accounts, balances, holdings, quotes: stockQuotes, toBase }).totalBase,
+      holdingsBase: investments.totalBase,
       creditCardDebtBase: creditCardDebt,
     });
 
@@ -187,21 +169,21 @@ Demo User's Financial Data (all amounts in ${base}, as of ${now.toLocaleDateStri
 USD/CAD: ${fx.USDCAD.toFixed(4)}
 USD/EGP: ${fx.USDEGP.toFixed(2)}
 
-=== NET WORTH: ${totalNetWorth.toFixed(0)} ${base} ===
+=== NET WORTH: ${pricesReady ? `${totalNetWorth.toFixed(0)} ${base}` : missingPrices} ===
 Cash/Bank accounts: ${cashNetWorth.toFixed(0)}
-Investment portfolio: ${portfolioValue.toFixed(0)}
+Investment portfolio: ${pricesReady ? portfolioValue.toFixed(0) : missingPrices}
 
 === ACCOUNTS ===
 ${accounts.map((a) => `${a.name} (${a.type}, ${a.currency}): balance ${toBase(balances[a.id] ?? 0, a.currency).toFixed(0)} ${base}`).join("\n")}
 
 === INVESTMENTS ===
-${holdingDetails.length > 0 ? holdingDetails.map((h) => `${h.symbol} (${h.name}): ${h.shares} shares @ ${h.price.toFixed(2)}, value ${h.marketValueBase.toFixed(0)}, gain/loss ${h.gainLoss >= 0 ? "+" : ""}${h.gainLoss.toFixed(0)} (${h.pctChange >= 0 ? "+" : ""}${h.pctChange.toFixed(1)}%), today ${h.dayChange >= 0 ? "+" : ""}${h.dayChange.toFixed(2)}%`).join("\n") : "No holdings"}
+${holdingLines.join("\n") || "No holdings"}
 
 === CREDIT CARDS ===
 ${ccDetails.length > 0 ? ccDetails.map((c) => `${c.name}: balance ${c.balance.toFixed(0)}, limit ${c.limit.toFixed(0)}, utilization ${c.utilization.toFixed(0)}%`).join("\n") : "No credit cards"}
 
 === GOALS ===
-${goals.length > 0 ? goals.map((g) => {
+${!pricesReady ? "Progress unavailable while prices are missing" : goals.length > 0 ? goals.map((g) => {
   const current = goalProgress.goalCurrentById[g.id] ?? 0;
   const target = g.target_amount;
   const pct = target ? ((current / target) * 100).toFixed(0) : "N/A";
@@ -245,6 +227,7 @@ ${Object.entries(topMerchants).sort((a, b) => b[1] - a[1]).slice(0, 15).map(([m,
 
     const systemPrompt = `You are a knowledgeable personal finance advisor built into a money management app. This is a demo with sample data — the user is exploring the app's AI chat feature.
 Always label money with its currency the way the app does (CA$, US$, EGP); never write a bare "$". Contributions to investment accounts are not cash.
+${MISSING_PRICE_RULE}
 
 You should:
 - Use specific numbers from the data whenever possible.
