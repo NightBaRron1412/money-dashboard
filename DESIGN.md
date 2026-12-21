@@ -170,7 +170,9 @@ at 70 characters. Content max width 1400px.
 
 On phones a table row becomes a `PhoneRow`: name and amount, one quiet line, and the whole row opens
 the record. Delete and other actions live in that dialog, and `confirmAction` asks before removing.
-Secondary Overview sections fold with `PhoneCollapse`.
+Secondary Overview sections fold with `PhoneCollapse`. Records that are cards on desktop
+(accounts) list as `RowContent` rows on phones, with details and actions in a sheet. List filters fold
+behind a button (`SectionFilters`), and the toolbar takes over the page title once it scrolls away.
 
 ## Elevation & Depth
 

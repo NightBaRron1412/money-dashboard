@@ -152,6 +152,7 @@ export function IncomeContent() {
   const [showAdd, setShowAdd] = useState(false);
   const [saving, setSaving] = useState(false);
   const [search, setSearch] = useState("");
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [filterBankId, setFilterBankId] = useState("");
 
   // Form state
@@ -588,8 +589,15 @@ export function IncomeContent() {
       </div>
 
       <div className="money-income-filters mb-4 flex flex-wrap items-center gap-2">
-        <input type="search" aria-label="Search income" placeholder="Search income…" value={search} onChange={event => setSearch(event.target.value)} className="money-filter-search" /><select aria-label="Sort transactions" className="rounded-xl border border-border-subtle bg-bg-elevated px-3 py-2 text-xs sm:hidden" value={`${sortKey}:${sortDir}`} onChange={event=>{const [key,dir]=event.target.value.split(":");setSortKey(key as typeof sortKey);setSortDir(dir as "asc"|"desc");}}><option value="date:desc">Newest first</option><option value="date:asc">Oldest first</option><option value="amount:desc">Largest first</option><option value="amount:asc">Smallest first</option></select>
-        <Filter className="h-4 w-4 text-text-secondary" />
+        <input type="search" aria-label="Search income" placeholder="Search income…" value={search} onChange={event => setSearch(event.target.value)} className="money-filter-search min-w-0 max-sm:!w-auto max-sm:flex-1" />
+        <button type="button" aria-label="Filters" aria-controls="income-filters" aria-expanded={filtersOpen}
+          onClick={() => setFiltersOpen(open => !open)}
+          className="inline-flex h-11 items-center gap-2 rounded-xl bg-bg-secondary px-3 font-medium text-text-primary shadow-e1 sm:hidden">
+          <Filter className="h-4 w-4" /> Filters {filterBankId ? 1 : ""}
+        </button>
+        <div id="income-filters" className={filtersOpen ? "flex w-full flex-wrap gap-2 sm:contents" : "hidden sm:contents"}>
+        <select aria-label="Sort transactions" className="rounded-xl border border-border-subtle bg-bg-elevated px-3 py-2 text-xs sm:hidden" value={`${sortKey}:${sortDir}`} onChange={event=>{const [key,dir]=event.target.value.split(":");setSortKey(key as typeof sortKey);setSortDir(dir as "asc"|"desc");}}><option value="date:desc">Newest first</option><option value="date:asc">Oldest first</option><option value="amount:desc">Largest first</option><option value="amount:asc">Smallest first</option></select>
+        <Filter className="h-4 w-4 text-text-secondary max-sm:hidden" />
         <select
           aria-label="Filter by bank"
           value={filterBankId}
@@ -603,6 +611,7 @@ export function IncomeContent() {
             </option>
           ))}
         </select>
+        </div>
         {(filterBankId || search) && (
           <button
             onClick={() => { setFilterBankId(""); setSearch(""); }}

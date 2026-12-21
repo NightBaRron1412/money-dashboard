@@ -62,7 +62,7 @@ test("daily changes replace the current estimate without scrolling or shifting t
 
   const hero = page.locator(".money-worth-surface");
   const chart = hero.locator('[tabindex="0"][role="img"]');
-  const estimate = hero.getByText("After-tax net worth");
+  const estimate = hero.getByText(/^Range start/);
   for (const width of page.viewportSize()!.width < 600 ? [320, 390] : [1440]) {
     await page.setViewportSize({ width, height: 1000 });
     await page.goto("/demo", { waitUntil: "domcontentloaded" });
@@ -113,7 +113,7 @@ test("a selected day stays visible after release and can be stepped and dismisse
   await expect(day).toHaveAttribute("datetime", first!);
   await hero.getByRole("button", { name: "Done" }).click();
   await expect(hero.locator(".worth-tip")).toHaveCount(0);
-  await expect(hero.getByText("After-tax net worth")).toBeVisible();
+  await expect(hero.getByText(/^Range start/)).toBeVisible();
 });
 
 test("category tiles open the selected month and override stale filters", async ({ page, isMobile }) => {

@@ -98,7 +98,7 @@ export function ChatContent({
   return (
     <>
       <PageHeader
-        title="AI Assistant"
+        title="AI Assistant" quiet
         description="Ask about your balances, spending, goals or investments. Answers use your live data."
       />
 

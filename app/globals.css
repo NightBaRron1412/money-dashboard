@@ -574,7 +574,7 @@ input[type="date"]::-webkit-calendar-picker-indicator {
 }
 /* The page title joins the toolbar only once the large title scrolls away. */
 .money-toolbar-title { opacity: 0; transform: translateY(4px); transition: opacity 200ms var(--ease-out), transform 200ms var(--ease-out); }
-.money-toolbar[data-scrolled] .money-toolbar-title { opacity: 1; transform: none; }
+.money-toolbar[data-titled] .money-toolbar-title { opacity: 1; transform: none; }
 .money-tool-button { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; border-radius: 999px; color: var(--text-secondary); transition: background-color 150ms var(--ease-out), color 150ms var(--ease-out); }
 .money-tool-button:hover { background: color-mix(in srgb, var(--text-primary) 6%, transparent); color: var(--text-primary); }
 .money-sidebar {
@@ -691,7 +691,7 @@ input[type="date"]::-webkit-calendar-picker-indicator {
 .money-voice-tool > div:not(:last-child) { position: absolute; top: calc(100% + 12px); right: 0; width: max-content; max-width: min(300px, 80vw); z-index: 60; }
 .money-chat-panel { height: calc(100dvh - 270px); min-height: 300px; }
 @media (max-width: 639px) {
- .money-chat-panel { height: calc(100dvh - 290px - env(safe-area-inset-bottom)); min-height: 260px; }
+ .money-chat-panel { height: calc(100dvh - 234px - env(safe-area-inset-bottom)); min-height: 260px; }
 }
 /* Rows on narrow screens. A table row holds its columns plus one <PhoneRow> cell; only one of them shows. */
 .phone-row { display: none; }
@@ -1683,9 +1683,11 @@ textarea.money-input { resize: vertical; }
 /* Folded sections on a phone read as one even stack. */
 @media (max-width: 639px) {
   .brokerage-list { border-radius: var(--radius-card); background: var(--bg-secondary); box-shadow: var(--elevation-1); overflow: hidden; }
-  .brokerage-list > .money-surface { border-radius: 0; background: none; box-shadow: none; }
+  .brokerage-list > :is(.money-surface, .ledger-frame) { border-radius: 0; border-inline: 0; border-bottom: 0; background: none; box-shadow: none; }
   .brokerage-list > * + * { border-top: 1px solid var(--border-subtle); }
   .money-content .brokerage-row { min-height: 60px; }
+  .money-content .brokerage-list > .ledger-frame { border-top: 1px solid var(--border-subtle); }
+  .money-toolbar[data-titled] [data-tour="nav-anchor"] { display: none; }
   .overview-note nav > a { min-height: 44px; }
   .money-content .overview-activity { gap: 0; }
   .money-content .overview-activity > .phone-collapse { padding: 0; }

@@ -1052,11 +1052,7 @@ function ChangePinSection() {
   };
 
   return (
-    <section className="rounded-2xl border border-border-subtle bg-bg-secondary p-6">
-      <div className="mb-4 flex items-center gap-2">
-        <KeyRound className="h-4 w-4 text-text-tertiary" />
-        <h2 className="text-base font-semibold text-text-primary">Change PIN</h2>
-      </div>
+    <details className="money-settings-group rounded-2xl border border-border-subtle bg-bg-secondary p-6"><summary><h2 className="text-base font-semibold text-text-primary">Change PIN</h2></summary>
       <div className="grid gap-4 sm:grid-cols-3">
         <div>
           <label className="money-label">
@@ -1143,6 +1139,6 @@ function ChangePinSection() {
         )}
         Update PIN
       </button>
-    </section>
+    </details>
   );
 }

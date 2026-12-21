@@ -250,7 +250,7 @@ export function getCategoryColorHex(category: string): string {
 /* ------------------------------------------------------------------ */
 /*  Phone collapse: summary row on phones, full content on larger     */
 /* ------------------------------------------------------------------ */
-function useIsPhone() {
+export function useIsPhone() {
   const [phone, setPhone] = useState(() => typeof window !== "undefined" && window.matchMedia("(max-width: 639px)").matches);
   useEffect(() => {
     const mq = window.matchMedia("(max-width: 639px)");

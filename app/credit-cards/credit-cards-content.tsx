@@ -5,6 +5,7 @@ import { Menu } from "../components/ds/overlays";
 import { PhoneRow, RowTag, metaLine, shortDate } from "../components/phone-row";
 import { confirmAction } from "../components/confirm-dialog";
 import { displayNote } from "@/lib/money/transaction-filters";
+import { SectionFilters } from "../components/section-filters";
 import { CompanyMark } from "../components/company-mark";
 
 import { PagedList } from "../components/paged-list";
@@ -46,7 +47,6 @@ import {
   ArrowUp,
   Wallet,
   AlertTriangle,
-  Filter,
   Check,
   X,
   Scale,
@@ -1011,12 +1011,8 @@ export function CreditCardsContent() {
       {/* Recent charges table */}
       {creditCardCharges.length > 0 && (
         <section className="mt-8">
-          <h2 className="mb-3 flex items-center gap-2 text-base font-semibold text-text-primary">
-            <ShoppingCart className="h-4 w-4 text-text-tertiary" />
-            Recent charges
-          </h2>
-          <div className="activity-filters mb-3 flex flex-wrap items-center gap-3">
-            <Filter className="h-4 w-4 text-text-secondary" />
+          <SectionFilters title="Recent charges" icon={<ShoppingCart className="h-4 w-4 text-text-tertiary" />} label="Filter charges"
+            active={[filterChargeCard, filterChargeCategory, filterChargeMonth].filter(Boolean).length} count={creditCardCharges.length}>
             <select
               aria-label="Filter purchases by card"
               value={filterChargeCard}
@@ -1058,7 +1054,7 @@ export function CreditCardsContent() {
                 Clear filters
               </button>
             )}
-          </div>
+          </SectionFilters>
 
           {sortedCharges.length === 0 ? (
             <p className="rounded-2xl border border-border-subtle bg-bg-secondary px-6 py-8 text-center text-sm text-text-secondary">
@@ -1217,12 +1213,8 @@ export function CreditCardsContent() {
       {/* Recent payments table */}
       {creditCardPayments.length > 0 && (
         <section className="mt-8">
-          <h2 className="mb-3 flex items-center gap-2 text-base font-semibold text-text-primary">
-            <DollarSign className="h-4 w-4 text-text-tertiary" />
-            Payment history
-          </h2>
-          <div className="activity-filters mb-3 flex flex-wrap items-center gap-3">
-            <Filter className="h-4 w-4 text-text-secondary" />
+          <SectionFilters title="Payment history" icon={<DollarSign className="h-4 w-4 text-text-tertiary" />} label="Filter payments"
+            active={[filterPayCard, filterPayAccount, filterPayMonth].filter(Boolean).length} count={creditCardPayments.length}>
             <select
               aria-label="Filter payments by card"
               value={filterPayCard}
@@ -1268,7 +1260,7 @@ export function CreditCardsContent() {
                 Clear filters
               </button>
             )}
-          </div>
+          </SectionFilters>
           {filteredPayments.length === 0 ? (
             <p className="rounded-2xl border border-border-subtle bg-bg-secondary px-6 py-8 text-center text-sm text-text-secondary">
               No payments match the selected filters.

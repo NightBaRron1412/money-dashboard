@@ -100,7 +100,7 @@ test("shared card expense keeps full payment and counts only the personal share"
   await page.getByRole("spinbutton",{name:"Your share (%)"}).fill("40");
   await page.getByRole("button",{name:"Save",exact:true}).click();
   await expect(row.getByText("Shared with Alex · 40% yours").filter({visible:true})).toBeVisible();
-  await page.getByRole("button",{name:"Search pages and actions"}).click();
+  await page.keyboard.press("Control+k");
   await page.getByRole("dialog").getByRole("combobox").fill("expenses");
   await page.keyboard.press("Enter");
   await page.getByRole("searchbox",{name:"Search expenses"}).fill("Shared dinner test");
