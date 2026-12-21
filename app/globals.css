@@ -1789,3 +1789,33 @@ textarea.money-input { resize: vertical; }
   .watch-row, .forecast-grid > div, .forecast-grid > dl { animation: money-arrive 260ms var(--ease-out) backwards; }
   .home-order li > :is(span,svg) { transition: opacity 180ms ease; }
 }
+
+.finance-review {
+  width:100%; display:flex; gap:14px; align-items:center; text-align:left;
+  padding:16px 18px; margin-bottom:24px; background:var(--bg-secondary);
+  border:1px solid var(--border-subtle); border-radius:20px; font-size: .9375rem;
+}
+.finance-review > span { flex:1; min-width:0; overflow-wrap:anywhere; }
+.finance-review span span { display:block; font-size:.8125rem; color:var(--text-secondary); margin-top:3px; }
+.finance-review svg { color:var(--accent); flex:none; width:18px; }
+.finance-review svg:first-child { width:40px; height:40px; padding:9px; border-radius:13px; background:color-mix(in srgb, currentColor 10%, transparent); }
+.finance-review:hover { border-color:var(--accent); }
+.review-form { display:grid; grid-template-columns:minmax(0,1fr); gap:16px; font-size:.875rem; }
+.review-form p { color:var(--text-secondary); line-height:1.5; }
+.review-pair { min-width:0; display:grid; grid-template-columns:repeat(auto-fit,minmax(min(165px,100%),1fr)); gap:12px; align-items:center; }
+.review-pair label { font-weight:500; min-width:0; }
+.review-pair label input { margin-top:6px; }
+.review-pair .money-input { width:100%; min-width:0; max-width:100%; }
+.review-form fieldset { padding-block:12px; border-top:1px solid var(--border-subtle); }
+.review-result { display:grid; gap:8px; border-radius:18px; padding:16px; background:var(--bg-elevated); font-variant-numeric:tabular-nums; }
+.review-result span { display:flex; flex-wrap:wrap; gap:4px 12px; justify-content:space-between; }
+.review-result span:last-child strong { color:var(--accent); }
+.review-plan { display:flex; flex-wrap:wrap; align-items:center; gap:10px; padding:12px 2px; cursor:pointer; }
+.review-plan input { width:19px; height:19px; accent-color:var(--accent); }
+.review-plan > span:not(.brand-mark) { flex:1 1 86px; overflow-wrap:anywhere; }
+.review-plan strong { margin-left:auto; font-variant-numeric:tabular-nums; }
+@media (prefers-reduced-motion:no-preference) {
+  .finance-review { transition: transform 160ms, border-color 160ms; }
+  .finance-review:active { transform:scale(.985); }
+  .review-form fieldset { animation:money-arrive 220ms var(--ease-out) backwards; }
+}

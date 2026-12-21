@@ -10,9 +10,11 @@ import { useState, useEffect, useMemo, useCallback } from "react";
 import { useMoneyData } from "../hooks/use-money-data";
 import { useMoneyFx } from "../hooks/use-money-fx";
 import { useBalanceVisibility } from "../balance-visibility-provider";
-import { convertCurrency } from "@/lib/money/fx";
+import { ReturnReview } from "./return-review";
+import { allocation, symbolGains } from "@/lib/money/portfolio-analysis";
+import { convertCurrency, plausibleFx } from "@/lib/money/fx";
 import { holdingsPerformance } from "@/lib/money/investment-comparison";
-import { computeInvestmentsBase } from "@/lib/money/net-worth";
+import { computeInvestmentsBase, isCashSymbol, quoteCurrency as currencyOf } from "@/lib/money/net-worth";
 import { BrokerageSummary } from "./brokerage-summary";
 import {
   PageHeader,
@@ -261,7 +263,7 @@ export function StocksContent() {
       const quoteCurrency: CurrencyCode = isUsdCash ? "USD" : isCadCash ? "CAD"
         : quotedCurrency === "CAD" || quotedCurrency === "USD" || quotedCurrency === "EGP"
           ? quotedCurrency
-          : h.cost_currency;
+          : currencyOf(quotedCurrency);
       const priceQuote = isCash ? 1 : (quote?.price ?? 0);
       const price = convertCurrency(priceQuote, quoteCurrency, currency, fx);
       const marketValue = h.shares * price;
@@ -277,7 +279,7 @@ export function StocksContent() {
         ...h,
         sym,
         quote,
-        hasPrice: isCash || !!(quote && quote.price > 0),
+        hasPrice: (quoteCurrency === currency || plausibleFx(fx)) && (isCash || !!(quote && quote.price > 0)),
         price,
         costInCurrency,
         marketValue,
@@ -298,7 +300,13 @@ export function StocksContent() {
     toBase: (amount, from) => convertCurrency(amount, from, currency, fx),
   }).totalBase;
   const { cost: totalCostBasis, gain: totalGain } = holdingsPerformance(holdingsWithPrices);
-  const missingPrices = holdingsWithPrices.some(h => !h.hasPrice);
+  const ratesMissing = !plausibleFx(fx) && (
+    holdingsWithPrices.some(h => !h.hasPrice || (!isCashSymbol(h.sym) && h.cost_currency !== currency)) ||
+    investingAccounts.some(a => a.currency !== currency || (a.balance_details?.contributions && a.balance_details.contributions.currency !== currency) ||
+      (a.balance_details?.broker_value && a.balance_details.broker_value.currency !== currency))
+  );
+  const missingPrices = ratesMissing || holdingsWithPrices.some(h => h.shares > 0 && !h.hasPrice);
+  const dayMissing = holdingsWithPrices.some(h => h.shares > 0 && !["CASH","CASHCAD"].includes(h.sym) && !Number.isFinite(h.quote?.change));
   const totalGainPercent =
     totalCostBasis > 0 ? (totalGain / totalCostBasis) * 100 : 0;
   const totalDayChange = holdingsWithPrices.reduce(
@@ -318,20 +326,10 @@ export function StocksContent() {
   // Allocation pie: filter by account or show all
   const [pieAccountFilter, setPieAccountFilter] = useState<string>("");
 
-  const pieData = useMemo(() => {
-    const source = pieAccountFilter
-      ? holdingsWithPrices.filter((h) => h.account_id === pieAccountFilter)
-      : holdingsWithPrices;
-    const map: Record<string, number> = {};
-    for (const h of source) {
-      if (!h.hasPrice || !Number.isFinite(h.marketValue) || h.marketValue <= 0) continue;
-      map[h.sym] = (map[h.sym] || 0) + h.marketValue;
-    }
-    return Object.entries(map)
-      .map(([name, value]) => ({ name, value }))
-      .sort((a, b) => b.value - a.value);
-  }, [holdingsWithPrices, pieAccountFilter]);
-
+  const mix = useMemo(() => allocation(holdingsWithPrices, accounts, holdings, balances,
+    (amount, from) => convertCurrency(amount, from, currency, fx), pieAccountFilter),
+    [holdingsWithPrices, accounts, holdings, balances, currency, fx, pieAccountFilter]);
+  const pieData = mix ?? [];
   const allocationTotal = pieData.reduce((sum, holding) => sum + holding.value, 0);
   const hasOtherHoldings = pieData.length > MAX_ALLOCATION_SLICES;
   const largestHoldings = hasOtherHoldings ? pieData.slice(0, MAX_ALLOCATION_SLICES - 1) : pieData;
@@ -350,18 +348,8 @@ export function StocksContent() {
   // Performance bar: separate account filter
   const [perfAccountFilter, setPerfAccountFilter] = useState<string>("");
 
-  const perfData = useMemo(() => {
-    const source = perfAccountFilter
-      ? holdingsWithPrices.filter((h) => h.account_id === perfAccountFilter)
-      : holdingsWithPrices;
-    return source
-      .filter((h) => h.hasPrice && h.sym !== "CASH" && h.sym !== "CASHCAD")
-      .map((h) => ({
-        name: h.sym,
-        gain: Math.round(h.gainPercent * 100) / 100,
-      }))
-      .sort((a, b) => b.gain - a.gain);
-  }, [holdingsWithPrices, perfAccountFilter]);
+  const perfData = useMemo(() => symbolGains(holdingsWithPrices, perfAccountFilter),
+    [holdingsWithPrices, perfAccountFilter]);
 
   /* ---------- Form handlers ---------- */
 
@@ -456,6 +444,7 @@ export function StocksContent() {
 
   /* ---------- Dividend helpers ---------- */
 
+  const dividendFxMissing = !plausibleFx(fx) && dividends.some(d => d.currency !== currency);
   const totalDividends = useMemo(
     () => dividends.reduce((s, d) => s + convertCurrency(d.amount, d.currency, currency, fx), 0),
     [dividends, currency, fx]
@@ -470,9 +459,9 @@ export function StocksContent() {
   }, [dividends, currency, fx]);
 
   const ytdDividends = useMemo(() => {
-    const year = new Date().getFullYear();
+    const today = todayEST();
     return dividends
-      .filter((d) => new Date(d.date).getFullYear() === year)
+      .filter((d) => d.date >= today.slice(0,4) + "-01-01" && d.date <= today)
       .reduce((s, d) => s + convertCurrency(d.amount, d.currency, currency, fx), 0);
   }, [dividends, currency, fx]);
 
@@ -680,11 +669,12 @@ export function StocksContent() {
         balances={balances}
         holdings={holdings}
         quotes={quotes}
-        ratesPending={!fxReady}
+        ratesPending={!fxReady || ratesMissing}
         fx={fx}
         showBalances={showBalances}
       />
 
+      {fxReady && ratesMissing && <Notice tone="caution">Portfolio totals will appear when exchange rates are available.</Notice>}
       {fxReady && <>
       {/* Summary stats */}
       <div data-tour="stocks-holdings" className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -713,7 +703,7 @@ export function StocksContent() {
         <StatCard
           title="Today's change"
           value={
-            missingPrices ? "Unavailable" : showBalances
+            missingPrices || dayMissing ? "Unavailable" : showBalances
               ? `${totalDayChange >= 0 ? "+" : ""}${formatMoney(totalDayChange, currency)}`
               : HIDDEN_BALANCE
           }
@@ -745,6 +735,10 @@ export function StocksContent() {
         />
       ) : (
         <>
+          {showBalances && !missingPrices && totalMarketValue > 0 && (
+            <ReturnReview key={currency} total={totalMarketValue} currency={currency} />
+          )}
+          {!ratesMissing && <>
           {/* Charts */}
           <div className="mb-6 grid gap-6 lg:grid-cols-2">
             {/* Allocation pie */}
@@ -757,7 +751,7 @@ export function StocksContent() {
                     aria-label="Portfolio allocation account"
                     value={pieAccountFilter}
                     onChange={(e) => setPieAccountFilter(e.target.value)}
-                    className="h-9 rounded-full bg-bg-elevated px-3.5 text-footnote font-medium text-text-primary outline-none focus-visible:ring-4 focus-visible:ring-accent/20"
+                    className="h-11 min-w-0 max-w-full rounded-full bg-bg-elevated px-3.5 text-footnote font-medium text-text-primary outline-none focus-visible:ring-4 focus-visible:ring-accent/20"
                   >
                     <option value="">All accounts</option>
                     {investingAccounts.map((a) => (
@@ -841,22 +835,22 @@ export function StocksContent() {
                   </div>
                 ) : (
                   <p className="py-8 text-center text-sm text-text-secondary">
-                    {quotesLoading ? "Loading allocation…" : "No priced holdings for this selection."}
+                    {quotesLoading ? "Loading allocation…" : !mix ? "Allocation requires all prices and a non-negative cash balance." : "No priced holdings for this selection."}
                   </p>
                 )}
               </section>
 
             {/* Performance bar */}
-            {perfData.length > 0 && (
+            {(perfData.length > 0 || perfAccountFilter) && (
               <div className="rounded-2xl border border-border-subtle bg-bg-secondary p-5">
-                <div className="mb-4 flex items-center justify-between gap-2">
+                <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
                   <h3 className="font-display text-headline text-text-primary">
                     Unrealized gain/loss by holding
                   </h3>
                   <select
-                    value={perfAccountFilter}
+                    aria-label="Gain by holding account" value={perfAccountFilter}
                     onChange={(e) => setPerfAccountFilter(e.target.value)}
-                    className="h-9 rounded-full bg-bg-elevated px-3.5 text-footnote font-medium text-text-primary outline-none focus-visible:ring-4 focus-visible:ring-accent/20"
+                    className="h-11 min-w-0 max-w-full rounded-full bg-bg-elevated px-3.5 text-footnote font-medium text-text-primary outline-none focus-visible:ring-4 focus-visible:ring-accent/20"
                   >
                     <option value="">All accounts</option>
                     {investingAccounts.map((a) => (
@@ -864,7 +858,8 @@ export function StocksContent() {
                     ))}
                   </select>
                 </div>
-                <ResponsiveContainer width="100%" height={280}>
+                <p className="mb-3 text-footnote text-text-secondary">{perfData.length ? "Combined by symbol, weighted by cost. Requires prices and positive cost bases." : "No holdings with both a price and a positive cost basis."}</p>
+                {!!perfData.length && <ResponsiveContainer width="100%" height={Math.max(220,perfData.length*34)}>
                   <BarChart data={perfData} layout="vertical">
                     <CartesianGrid
                       strokeDasharray="3 3"
@@ -912,18 +907,19 @@ export function StocksContent() {
                       ))}
                     </Bar>
                   </BarChart>
-                </ResponsiveContainer>
+                </ResponsiveContainer>}
               </div>
             )}
           </div>
 
+          </>}
           {/* Holdings table per account */}
           {investingAccounts.map((acct) => {
             const acctHoldings = byAccount[acct.id];
             if (!acctHoldings || acctHoldings.length === 0) return null;
             const tableCurrency = acct.currency;
             const tableMoney = (value: number) =>
-              formatMoney(convertCurrency(value, currency, tableCurrency, fx), tableCurrency);
+              currency !== tableCurrency && !plausibleFx(fx) ? "—" : formatMoney(convertCurrency(value, currency, tableCurrency, fx), tableCurrency);
             const sortedHoldings = [...acctHoldings].sort((a, b) => {
               let cmp = 0;
               switch (hSortKey) {
@@ -934,19 +930,19 @@ export function StocksContent() {
               }
               return hSortDir === "asc" ? cmp : -cmp;
             });
-            const acctTotal = acctHoldings.reduce(
-              (s, h) => s + h.marketValue,
-              0
-            );
+            const acctTotal = computeInvestmentsBase({
+              accounts: [acct], balances, holdings: acctHoldings, quotes,
+              toBase: (amount, from) => convertCurrency(amount, from, currency, fx),
+            }).totalBase;
 
             return (
               <div key={acct.id} className="mb-6">
-                <div className="mb-3 flex items-center justify-between">
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                   <h2 className="text-base font-semibold text-text-primary">
                     {acct.name}
                   </h2>
                   <span className="text-sm font-medium text-text-secondary">
-                    {showBalances ? acctHoldings.some(h => !h.hasPrice) ? "Awaiting prices" : tableMoney(acctTotal) : HIDDEN_BALANCE}
+                    {showBalances ? ratesMissing || acctHoldings.some(h => !h.hasPrice) ? "Awaiting prices" : tableMoney(acctTotal) + " incl. cash" : HIDDEN_BALANCE}
                   </span>
                 </div>
                 <div className="ledger-frame overflow-x-auto rounded-2xl border border-border-subtle">
@@ -1027,7 +1023,7 @@ export function StocksContent() {
                             {h.hasPrice ? showBalances ? tableMoney(h.marketValue) : HIDDEN_BALANCE : "—"}
                           </td>
                           <td data-label="Day change" className="hidden md:table-cell px-4 py-3 text-right">
-                            {!h.hasPrice ? "—" : showBalances ? (
+                            {!h.hasPrice || (!["CASH","CASHCAD"].includes(h.sym) && (!Number.isFinite(h.quote?.change) || !Number.isFinite(h.quote?.changePercent))) ? "—" : showBalances ? (
                               <span
                                 className={
                                   h.dayChange >= 0
@@ -1047,7 +1043,7 @@ export function StocksContent() {
                             )}
                           </td>
                           <td data-label="Unrealized gain/loss" className="px-4 py-3 text-right">
-                            {!h.hasPrice ? <span className="text-xs text-text-secondary">Awaiting price</span> : showBalances ? (
+                            {!h.hasPrice || (!plausibleFx(fx) && h.cost_currency !== currency) ? <span className="text-xs text-text-secondary">Awaiting data</span> : showBalances ? (
                               <span
                                 className={
                                   h.gain >= 0
@@ -1057,10 +1053,10 @@ export function StocksContent() {
                               >
                                 {h.gain >= 0 ? "+" : ""}
                                 {tableMoney(h.gain)}{" "}
-                                <span className="text-[10px]">
+                                {h.costInCurrency > 0 && <span className="text-[10px]">
                                   ({h.gainPercent >= 0 ? "+" : ""}
                                   {h.gainPercent.toFixed(2)}%)
-                                </span>
+                                </span>}
                               </span>
                             ) : (
                               HIDDEN_BALANCE
@@ -1143,19 +1139,19 @@ export function StocksContent() {
           <div className="rounded-card bg-bg-secondary p-5 shadow-e1">
             <p className="text-xs text-text-secondary">Total dividends</p>
             <p className="mt-1 text-lg font-semibold text-text-primary">
-              {m(totalDividends)}
+              {dividendFxMissing ? "—" : m(totalDividends)}
             </p>
           </div>
           <div className="rounded-card bg-bg-secondary p-5 shadow-e1">
             <p className="text-xs text-text-secondary">YTD Dividends</p>
             <p className="mt-1 text-lg font-semibold text-text-primary">
-              {m(ytdDividends)}
+              {dividendFxMissing ? "—" : m(ytdDividends)}
             </p>
           </div>
           <div className="rounded-card bg-bg-secondary p-5 shadow-e1">
-            <p className="text-xs text-text-secondary">Yield on cost</p>
+            <p className="text-xs text-text-secondary">YTD dividends / current cost</p>
             <p className="mt-1 text-lg font-semibold text-text-primary">
-              {!missingPrices && showBalances && totalCostBasis > 0
+              {!missingPrices && !dividendFxMissing && showBalances && totalCostBasis > 0
                 ? `${((ytdDividends / totalCostBasis) * 100).toFixed(2)}%`
                 : showBalances
                   ? "—"
@@ -1165,7 +1161,7 @@ export function StocksContent() {
         </div>
 
         {/* Per-symbol dividend totals */}
-        {Object.keys(dividendsBySymbol).length > 0 && showBalances && (
+        {!dividendFxMissing && Object.keys(dividendsBySymbol).length > 0 && showBalances && (
           <div className="mb-4 flex flex-wrap gap-2">
             {Object.entries(dividendsBySymbol)
               .sort((a, b) => b[1] - a[1])

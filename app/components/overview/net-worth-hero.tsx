@@ -235,7 +235,7 @@ export function NetWorthHero({
                         <Money value={saleSummary.afterTax} currency={baseCurrency} />}
                     </dd>
                   </dl>
-                  <Link className="flex min-h-11 items-center text-footnote text-accent hover:underline"
+                  <Link prefetch={false} className="flex min-h-11 items-center text-footnote text-accent hover:underline"
                     href={(saleSummary.setup ? saleSummary.settingsHref : saleSummary.stocksHref) as never}>
                     {saleSummary.setup ? "Set up estimate" : saleSummary.afterTax == null
                       ? "Waiting for prices or exchange rates" : "Sale estimate"} →
@@ -344,7 +344,7 @@ export function NetWorthHero({
           <span className="text-footnote text-text-tertiary">Cash + investments − credit cards</span>
         )}
         <div className="flex items-center gap-3">
-          <Link href={reportsHref as never} className="inline-flex min-h-11 items-center text-footnote font-semibold text-accent hover:underline">
+          <Link prefetch={false} href={reportsHref as never} className="inline-flex min-h-11 items-center text-footnote font-semibold text-accent hover:underline">
             Reports →
           </Link>
         </div>
