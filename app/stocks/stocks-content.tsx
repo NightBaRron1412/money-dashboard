@@ -10,6 +10,7 @@ import { useState, useEffect, useMemo, useCallback } from "react";
 import { useMoneyData } from "../hooks/use-money-data";
 import { useMoneyFx } from "../hooks/use-money-fx";
 import { useBalanceVisibility } from "../balance-visibility-provider";
+import { GainChart } from "./gain-chart";
 import { ReturnReview } from "./return-review";
 import { allocation, symbolGains } from "@/lib/money/portfolio-analysis";
 import { convertCurrency, plausibleFx } from "@/lib/money/fx";
@@ -40,7 +41,7 @@ import {
   DollarSign,
   ArrowUp,
   ArrowDown,
-  ChevronDown,
+  ChevronRight,
   Check,
   X,
 } from "lucide-react";
@@ -59,11 +60,6 @@ import {
   Pie,
   Cell,
   Tooltip,
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis,
-  CartesianGrid,
 } from "recharts";
 
 /* ------------------------------------------------------------------ */
@@ -89,13 +85,10 @@ function formatAllocationShare(value: number, total: number) {
   return percent < 0.1 ? "<0.1%" : `${percent.toFixed(1)}%`;
 }
 
-const CHART_AXIS_COLOR = "var(--text-secondary)";
-const CHART_GRID_COLOR = "color-mix(in srgb, var(--text-secondary) 28%, transparent)";
 const CHART_TOOLTIP_BG = "var(--bg-secondary)";
 const CHART_TOOLTIP_BORDER = "1px solid var(--border-subtle)";
 const CHART_TOOLTIP_TEXT = "var(--text-primary)";
 const CHART_TOOLTIP_LABEL = "var(--text-secondary)";
-const CHART_CURSOR = "var(--bg-elevated)";
 
 /* ------------------------------------------------------------------ */
 /*  Component                                                         */
@@ -324,6 +317,7 @@ export function StocksContent() {
   }, [holdingsWithPrices]);
 
   // Allocation pie: filter by account or show all
+  const [allocationOpen, setAllocationOpen] = useState(false);
   const [pieAccountFilter, setPieAccountFilter] = useState<string>("");
 
   const mix = useMemo(() => allocation(holdingsWithPrices, accounts, holdings, balances,
@@ -740,10 +734,10 @@ export function StocksContent() {
           )}
           {!ratesMissing && <>
           {/* Charts */}
-          <div className="mb-6 grid gap-6 lg:grid-cols-2">
+          <div className="portfolio-pair mb-6">
             {/* Allocation pie */}
-              <section aria-labelledby="portfolio-allocation-heading" className="min-w-0 rounded-card bg-bg-secondary p-5 shadow-e1 sm:p-6">
-                <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+              <section aria-labelledby="portfolio-allocation-heading" className="portfolio-chart">
+                <div className="portfolio-head">
                   <h3 id="portfolio-allocation-heading" className="font-display text-headline text-text-primary">
                     Portfolio allocation
                   </h3>
@@ -760,13 +754,14 @@ export function StocksContent() {
                   </select>
                 </div>
                 {allocationSlices.length > 0 ? (
-                  <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,11rem),1fr))] items-center gap-4">
-                    <div aria-hidden="true" className="min-w-0">
-                      <ResponsiveContainer width="100%" height={184}>
+                  <div className="mix-content">
+                    <div aria-hidden="true" className="mix-ring">
+                      <div className="mix-count"><strong>{pieData.length}</strong>{pieData.length === 1 ? "position" : "positions"}</div>
+                      <ResponsiveContainer width="100%" height={208}>
                         <PieChart accessibilityLayer={false}>
                           <Pie
                             data={allocationSlices}
-                            innerRadius="57%"
+                            innerRadius="68%"
                             outerRadius="92%"
                             paddingAngle={2}
                             dataKey="value"
@@ -793,8 +788,8 @@ export function StocksContent() {
                         </PieChart>
                       </ResponsiveContainer>
                     </div>
-                    <div className="min-w-0 text-xs">
-                      <ul aria-label="Allocation by holding" className="space-y-1.5">
+                    <div className="mix-key">
+                      <ul aria-label="Allocation by holding" className="mix-legend">
                         {allocationSlices.slice(0, largestHoldings.length).map(({ name, value, color }) => (
                           <li key={name} className="flex items-center justify-between gap-3">
                             <span className="flex min-w-0 items-center gap-2">
@@ -808,28 +803,10 @@ export function StocksContent() {
                         ))}
                       </ul>
                       {hasOtherHoldings && (
-                        <details key={pieAccountFilter} className="group mt-2 border-t border-border-subtle pt-2">
-                          <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-text-secondary focus-visible:outline focus-visible:outline-accent-purple">
-                            <span className="flex items-center gap-2">
-                              <span aria-hidden="true" className="size-2 shrink-0 rounded-full" style={{ backgroundColor: otherHoldings.color }} />
-                              Other holdings ({smallerHoldings.length})
-                            </span>
-                            <span className="flex shrink-0 items-center gap-1 tabular-nums">
-                              {showBalances ? formatAllocationShare(otherHoldings.value, allocationTotal) : HIDDEN_BALANCE}
-                              <ChevronDown aria-hidden="true" className="size-3 group-open:rotate-180" />
-                            </span>
-                          </summary>
-                          <ul aria-label="Smaller holdings" className="mt-2 space-y-1.5 pl-4 text-text-secondary">
-                            {smallerHoldings.map(({ name, value }) => (
-                              <li key={name} className="flex items-center justify-between gap-3">
-                                <span className="break-all">{name}</span>
-                                <span className="shrink-0 tabular-nums">
-                                  {showBalances ? formatAllocationShare(value, allocationTotal) : HIDDEN_BALANCE}
-                                </span>
-                              </li>
-                            ))}
-                          </ul>
-                        </details>
+                        <button type="button" aria-haspopup="dialog" onClick={()=>setAllocationOpen(true)} className="mix-other">
+                          <span className="flex items-center gap-2"><span className="size-2 shrink-0 rounded-full" style={{backgroundColor:otherHoldings.color}}/>Other ({smallerHoldings.length})</span>
+                          <span className="flex items-center tabular-nums">{showBalances ? formatAllocationShare(otherHoldings.value,allocationTotal) : HIDDEN_BALANCE}<ChevronRight size={14}/></span>
+                        </button>
                       )}
                     </div>
                   </div>
@@ -838,14 +815,31 @@ export function StocksContent() {
                     {quotesLoading ? "Loading allocation…" : !mix ? "Allocation requires all prices and a non-negative cash balance." : "No priced holdings for this selection."}
                   </p>
                 )}
+                {pieData.length > 0 && (
+                  <button className="portfolio-details" type="button" aria-haspopup="dialog" onClick={()=>setAllocationOpen(true)}>
+                    <span>By market value</span>
+                    <strong>View allocation <ChevronRight size={16}/></strong>
+                  </button>
+                )}
+                <Modal title="Portfolio allocation" open={allocationOpen} onClose={()=>setAllocationOpen(false)}>
+                  <ul className="divide-y divide-border-subtle text-sm">
+                    {pieData.map(({name,value})=>(
+                      <li key={name} className="flex flex-wrap items-center justify-between gap-2 py-3">
+                        <span className="flex items-center gap-2 font-medium"><CompanyMark name={name} kind="stock" size={26} initial/>{name}</span>
+                        <span className="ml-auto text-right tabular-nums">{showBalances ? formatMoney(value,currency) : HIDDEN_BALANCE}
+                          <span className="block text-xs text-text-secondary">{showBalances ? formatAllocationShare(value,allocationTotal) : HIDDEN_BALANCE}</span>
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </Modal>
               </section>
 
             {/* Performance bar */}
-            {(perfData.length > 0 || perfAccountFilter) && (
-              <div className="rounded-2xl border border-border-subtle bg-bg-secondary p-5">
-                <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+              <section className="portfolio-chart" aria-label="Unrealized gain or loss by holding">
+                <div className="portfolio-head">
                   <h3 className="font-display text-headline text-text-primary">
-                    Unrealized gain/loss by holding
+                    Unrealized gain/loss
                   </h3>
                   <select
                     aria-label="Gain by holding account" value={perfAccountFilter}
@@ -858,58 +852,8 @@ export function StocksContent() {
                     ))}
                   </select>
                 </div>
-                <p className="mb-3 text-footnote text-text-secondary">{perfData.length ? "Combined by symbol, weighted by cost. Requires prices and positive cost bases." : "No holdings with both a price and a positive cost basis."}</p>
-                {!!perfData.length && <ResponsiveContainer width="100%" height={Math.max(220,perfData.length*34)}>
-                  <BarChart data={perfData} layout="vertical">
-                    <CartesianGrid
-                      strokeDasharray="3 3"
-                      stroke={CHART_GRID_COLOR}
-                    />
-                    <XAxis
-                      type="number"
-                      tick={{ fontSize: 11, fill: CHART_AXIS_COLOR }}
-                      tickFormatter={(v) =>
-                        showBalances ? `${v}%` : "••••"
-                      }
-                    />
-                    <YAxis
-                      type="category"
-                      dataKey="name"
-                      tick={{ fontSize: 11, fill: CHART_AXIS_COLOR }}
-                      width={60}
-                    />
-                    <Tooltip
-                      contentStyle={{
-                        background: CHART_TOOLTIP_BG,
-                        border: CHART_TOOLTIP_BORDER,
-                        borderRadius: 12,
-                        fontSize: 12,
-                        color: CHART_TOOLTIP_TEXT,
-                      }}
-                      itemStyle={{ color: CHART_TOOLTIP_TEXT }}
-                      labelStyle={{ color: CHART_TOOLTIP_LABEL }}
-                      cursor={{ fill: CHART_CURSOR }}
-                      formatter={(value) => [
-                        showBalances
-                          ? `${Number(value ?? 0).toFixed(2)}%`
-                          : HIDDEN_BALANCE,
-                        "Gain",
-                      ]}
-                    />
-                    <Bar dataKey="gain" radius={[0, 4, 4, 0]}>
-                      {perfData.map((entry, idx) => (
-                        <Cell
-                          key={entry.name}
-                          fill={
-                            entry.gain >= 0 ? "var(--status-positive)" : "var(--status-negative)"
-                          }
-                        />
-                      ))}
-                    </Bar>
-                  </BarChart>
-                </ResponsiveContainer>}
-              </div>
-            )}
+                <GainChart key={perfAccountFilter} rows={perfData} visible={showBalances}/>
+              </section>
           </div>
 
           </>}
