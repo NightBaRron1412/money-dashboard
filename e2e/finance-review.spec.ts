@@ -50,3 +50,24 @@ test("subscription savings can reset without modifying the active list", async (
   await dialog.getByRole("button", { name: "Done" }).click();
   await expect(dialog).toHaveCount(0);
 });
+
+test("portfolio details stay accessible with compact charts", async ({ page }) => {
+  await page.goto("/demo/stocks");
+  const cards = page.locator(".portfolio-pair");
+  await expect(cards.locator(".gain-rows li")).toHaveCount(5);
+  await cards.getByRole("button", { name: /View allocation/ }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toContainText("Brokerage cash");
+  await dialog.getByRole("button", { name: "Close dialog" }).click();
+  await cards.getByRole("button", { name: /Details/ }).click();
+  await expect(dialog.getByRole("listitem")).toHaveCount(5);
+  await dialog.getByRole("button", { name: "Close dialog" }).click();
+  await cards.getByLabel("Gain by holding account").selectOption("demo-acct-espp");
+  await expect(cards.locator(".gain-rows li")).toHaveCount(1);
+  await expect(cards.locator(".gain-rows")).toContainText("AMD");
+  await expect(cards.getByLabel("Portfolio allocation account")).toHaveValue("");
+  await page.setViewportSize({ width: 320, height: 720 });
+  await expect
+    .poll(() => cards.evaluate((el) => el.scrollWidth - el.clientWidth))
+    .toBeLessThanOrEqual(1);
+});
