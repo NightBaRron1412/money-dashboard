@@ -72,6 +72,7 @@ export function MoneySidebar({
               return (
                 <Link
                   key={item.href}
+                  prefetch={["/expenses","/accounts","/inbox","/"].includes(item.href) ? null : false}
                   href={href as never}
                   aria-current={active ? "page" : undefined}
                   aria-label={collapsed ? item.label : undefined}

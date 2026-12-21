@@ -53,8 +53,9 @@ import type {
   RecurrenceFrequency,
   CurrencyCode,
 } from "@/lib/money/database.types";
-import { convertCurrency } from "@/lib/money/fx";
-import { subscriptionMonthlyEquivalent } from "@/lib/money/subscription-costs";
+import { CostReview } from "./cost-review";
+import { convertCurrency, plausibleFx } from "@/lib/money/fx";
+import { renewalDays, subscriptionMonthlyEquivalent } from "@/lib/money/subscription-costs";
 
 /* ------------------------------------------------------------------ */
 /*  Helpers                                                           */
@@ -84,13 +85,6 @@ function frequencyLabel(freq: RecurrenceFrequency): string {
     case "yearly":
       return "Yearly";
   }
-}
-
-function daysUntil(dateStr: string): number {
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  const target = new Date(dateStr + "T00:00:00");
-  return Math.ceil((target.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
 }
 
 /* ------------------------------------------------------------------ */
@@ -261,10 +255,11 @@ export function SubscriptionsContent() {
   );
   const totalYearly = useMemo(() => totalMonthly * 12, [totalMonthly]);
 
-  const upcomingCount = useMemo(
-    () => activeSubs.filter((s) => daysUntil(s.next_billing) <= 7).length,
-    [activeSubs]
-  );
+  const today = todayEST();
+  const ratesMissing = !plausibleFx(fx) && activeSubs.some(s => s.currency !== baseCurrency);
+  const dueDays = activeSubs.map(s => renewalDays(s.next_billing, today));
+  const upcomingCount = dueDays.filter(days => days >= 0 && days <= 7).length;
+  const overdue = dueDays.filter(days => days < 0).length;
 
   const byCategory = useMemo(() => {
     const map: Record<string, number> = {};
@@ -512,7 +507,7 @@ export function SubscriptionsContent() {
   }
 
   const renderSubRow = (sub: Subscription) => {
-    const days = daysUntil(sub.next_billing);
+    const days = renewalDays(sub.next_billing, today);
     const isOverdue = days < 0;
     const isSoon = days >= 0 && days <= 7;
 
@@ -549,7 +544,7 @@ export function SubscriptionsContent() {
           {(
             <>
               {showBalances
-                ? formatMoney(convertCurrency(subscriptionMonthlyEquivalent(sub.amount, sub.frequency), sub.currency ?? baseCurrency, baseCurrency, fx), baseCurrency)
+                ? !plausibleFx(fx) && sub.currency !== baseCurrency ? "—" : formatMoney(convertCurrency(subscriptionMonthlyEquivalent(sub.amount, sub.frequency), sub.currency ?? baseCurrency, baseCurrency, fx), baseCurrency)
                 : HIDDEN_BALANCE}
               <span className="text-[10px]">/mo</span>
             </>
@@ -648,12 +643,12 @@ export function SubscriptionsContent() {
       <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard
           title="Monthly cost"
-          value={m(totalMonthly)}
+          value={ratesMissing ? "Awaiting rates" : m(totalMonthly)}
           icon={<DollarSign className="h-5 w-5" />}
         />
         <StatCard
           title="Yearly cost"
-          value={m(totalYearly)}
+          value={ratesMissing ? "Awaiting rates" : m(totalYearly)}
           icon={<CreditCard className="h-5 w-5" />}
         />
         <StatCard
@@ -669,13 +664,14 @@ export function SubscriptionsContent() {
         <StatCard
           title="Due soon"
           value={upcomingCount.toString()}
-          subtitle="Within 7 days"
+          subtitle={overdue ? "Within 7 days · " + overdue + " past due" : "Within 7 days"}
           icon={<Calendar className="h-5 w-5" />}
         />
       </div>
 
+      {showBalances && !ratesMissing && <CostReview items={activeSubs} currency={baseCurrency} fx={fx} />}
       {/* Category breakdown */}
-      {byCategory.length > 0 && showBalances && (
+      {!ratesMissing && byCategory.length > 0 && showBalances && (
         <div className="mb-6 rounded-2xl border border-border-subtle bg-bg-secondary p-5">
           <h3 className="mb-3 text-sm font-semibold text-text-primary">
             Monthly by category

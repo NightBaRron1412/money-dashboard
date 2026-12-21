@@ -832,7 +832,7 @@ export function DashboardContent({
               />
             </div>
             {flows.map(({ label, route, amount, color }) => (
-              <Link key={route} href={route === "expenses" ? spendingHref(appBase, selectedMonth) : `${appBase}/${route}` as never}
+              <Link prefetch={route === "expenses" ? null : false} key={route} href={route === "expenses" ? spendingHref(appBase, selectedMonth) : `${appBase}/${route}` as never}
                 className="overview-flow flex flex-1 flex-col justify-center gap-2 px-4 py-3 hover:bg-bg-elevated">
                 <span className="flex flex-wrap items-center justify-between gap-1 text-subhead">
                   <span className="flex items-center gap-2 text-text-secondary">
@@ -874,7 +874,7 @@ export function DashboardContent({
             </Link>
           )}
           {!pricesPending && portfolioPricesMissing && (
-            <Link href={`${appBase}/stocks` as any} className="inline-flex h-9 items-center gap-2 rounded-full bg-caution/[0.12] px-3.5 text-footnote font-semibold text-caution transition-transform duration-press active:scale-[0.97]">
+            <Link prefetch={false} href={`${appBase}/stocks` as any} className="inline-flex h-9 items-center gap-2 rounded-full bg-caution/[0.12] px-3.5 text-footnote font-semibold text-caution transition-transform duration-press active:scale-[0.97]">
               <AlertTriangle className="h-4 w-4" aria-hidden /> Missing price: {investments.missingSymbols.join(", ")}
             </Link>
           )}
@@ -1149,7 +1149,7 @@ export function DashboardContent({
               <section className="mt-10">
                 <SectionHeader
                   title="Portfolio"
-                  action={<Link href={`${appBase}/stocks` as any} className="text-subhead font-medium text-accent hover:underline">See all</Link>}
+                  action={<Link prefetch={false} href={`${appBase}/stocks` as any} className="text-subhead font-medium text-accent hover:underline">See all</Link>}
                 />
                 <div className="grid gap-4 lg:grid-cols-3">
                   <StatTile
@@ -1313,6 +1313,7 @@ export function DashboardContent({
 function OverviewTile({ href, label, icon, value, detail }: { href: string; label: string; icon: React.ReactNode; value: React.ReactNode; detail?: React.ReactNode }) {
   return (
     <Link
+      prefetch={href.endsWith("/stocks") ? false : null}
       href={href as never}
       className="overview-tile group flex min-w-0 flex-col justify-between gap-3 rounded-card bg-bg-secondary p-3 sm:p-4 shadow-e1 transition-shadow duration-pop ease-out ds-hover-lift"
     >
