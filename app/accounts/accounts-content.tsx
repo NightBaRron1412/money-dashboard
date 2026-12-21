@@ -797,7 +797,7 @@ export function AccountsContent() {
                             {formatMoney(tx.amount, tx.currency)}
                             {tx.received_amount != null && tx.received_amount !== tx.amount && (() => {
                               const destAcct = accounts.find((a) => a.id === tx.to_account_id);
-                              return <span className="block text-[10px] font-normal text-text-secondary">{"→"} {formatMoney(tx.received_amount, destAcct?.currency ?? tx.currency)}</span>;
+                              return <span className="block text-xs font-normal text-text-secondary">{"→"} {formatMoney(tx.received_amount, destAcct?.currency ?? tx.currency)}</span>;
                             })()}
                           </span>
                         ) : HIDDEN_BALANCE}
@@ -914,7 +914,7 @@ export function AccountsContent() {
                               <span>
                                 {isPositive ? "+" : ""}{formatMoney(tx.signed_amount, acct.currency)}
                                 {tx.currency !== acct.currency && (
-                                  <span className="block text-[10px] font-normal text-text-secondary">{formatMoney(tx.amount, tx.currency)}</span>
+                                  <span className="block text-xs font-normal text-text-secondary">{formatMoney(tx.amount, tx.currency)}</span>
                                 )}
                               </span>
                             ) : HIDDEN_BALANCE}
@@ -1060,7 +1060,7 @@ export function AccountsContent() {
               placeholder="e.g. TD debit, Wealthsimple VIP"
               className="money-input" id="accounts-field-aliases"
             />
-            <p className="mt-1 text-[11px] text-text-secondary">Separate with commas. A capture that says one of these picks this one.</p>
+            <p className="mt-1 text-xs text-text-secondary">Separate with commas. A capture that says one of these picks this one.</p>
           </div>
           <div className="grid gap-4 sm:grid-cols-3">
             <div>
@@ -1112,7 +1112,7 @@ export function AccountsContent() {
                 type="button"
                 onClick={() => setEditColor(null)}
                 aria-label="Default color"
-                className={`h-7 w-7 rounded-full border border-border-subtle bg-bg-elevated text-[10px] text-text-secondary transition hover:border-accent-purple ${editColor === null ? "ring-2 ring-accent-purple ring-offset-2 ring-offset-bg-secondary" : ""}`}
+                className={`h-7 w-7 rounded-full border border-border-subtle bg-bg-elevated text-xs text-text-secondary transition hover:border-accent-purple ${editColor === null ? "ring-2 ring-accent-purple ring-offset-2 ring-offset-bg-secondary" : ""}`}
               >
                 –
               </button>
@@ -1198,7 +1198,7 @@ export function AccountsContent() {
                 <span className="whitespace-nowrap text-xs text-text-secondary">1 {fromAcct?.currency} =</span>
                 <input type="number" step="0.0001" value={transferRate} onChange={(e) => handleRateChange(e.target.value)} className="w-24 rounded-lg border border-border-subtle bg-bg-elevated px-2 py-1 text-center text-sm text-text-primary outline-none focus:border-accent-purple" />
                 <span className="whitespace-nowrap text-xs text-text-secondary">{toAcct?.currency}</span>
-                <button type="button" onClick={() => { const r = computeDefaultRate(); setTransferRate(r); const a = parseFloat(transferAmount); if (a > 0 && parseFloat(r) > 0) setTransferReceivedAmount((a * parseFloat(r)).toFixed(2)); }} className="ml-auto whitespace-nowrap rounded-lg px-2 py-1 text-[10px] font-medium text-accent-blue hover:bg-accent-blue/10">Use live rate</button>
+                <button type="button" onClick={() => { const r = computeDefaultRate(); setTransferRate(r); const a = parseFloat(transferAmount); if (a > 0 && parseFloat(r) > 0) setTransferReceivedAmount((a * parseFloat(r)).toFixed(2)); }} className="ml-auto whitespace-nowrap rounded-lg px-2 py-1 text-xs font-medium text-accent-blue hover:bg-accent-blue/10">Use live rate</button>
               </div>
               <div>
                 <label className="money-label" htmlFor="accounts-field-13">

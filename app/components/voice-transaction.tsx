@@ -520,7 +520,7 @@ export function VoiceTransaction({ accounts, creditCards, settings, refresh, dem
               if (!paymentCurrency || paymentCurrency === currency) return null;
               const converted = convertCurrency(amt, currency, paymentCurrency, fx);
               return (
-                <p className="text-[11px] text-text-secondary -mt-2">
+                <p className="text-xs text-text-secondary -mt-2">
                   ≈ {formatMoney(converted, paymentCurrency)} in account currency
                 </p>
               );
@@ -688,7 +688,7 @@ export function VoiceTransaction({ accounts, creditCards, settings, refresh, dem
                           const amt = parseFloat(amount);
                           if (amt > 0) setReceivedAmount((amt * rate).toFixed(2));
                         }}
-                        className="ml-auto whitespace-nowrap rounded-lg px-2 py-1 text-[10px] font-medium text-accent-purple hover:bg-accent-purple/10"
+                        className="ml-auto whitespace-nowrap rounded-lg px-2 py-1 text-xs font-medium text-accent-purple hover:bg-accent-purple/10"
                       >
                         Live rate
                       </button>

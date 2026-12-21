@@ -545,7 +545,7 @@ export function SubscriptionsContent() {
             <div className="flex max-w-[240px] flex-wrap items-center gap-1.5">
               <span className="inline-flex min-w-0 items-center gap-2 font-medium text-text-primary" title={sub.name}><CompanyMark name={sub.name} size={26} initial /><span className="min-w-0 break-words">{sub.name}</span></span>
               {sub.category && (
-                <span className="shrink-0 rounded-full bg-accent-purple/20 px-2 py-0.5 text-[10px] font-medium text-accent-purple brightness-125">
+                <span className="shrink-0 rounded-full bg-bg-elevated px-2 py-0.5 text-xs font-medium text-text-secondary">
                   {sub.category}
                 </span>
               )}
@@ -556,7 +556,7 @@ export function SubscriptionsContent() {
           {(
             <>
               {showBalances ? formatMoney(sub.amount, sub.currency ?? baseCurrency) : HIDDEN_BALANCE}
-              <span className="ml-1 text-[10px] font-normal text-text-secondary">
+              <span className="ml-1 text-xs font-normal text-text-secondary">
                 /{frequencyLabel(sub.frequency).toLowerCase()}
               </span>
             </>
@@ -568,7 +568,7 @@ export function SubscriptionsContent() {
               {showBalances
                 ? !plausibleFx(fx) && sub.currency !== baseCurrency ? "—" : formatMoney(convertCurrency(subscriptionMonthlyEquivalent(sub.amount, sub.frequency), sub.currency ?? baseCurrency, baseCurrency, fx), baseCurrency)
                 : HIDDEN_BALANCE}
-              <span className="text-[10px]">/mo</span>
+              <span className="text-xs">/mo</span>
             </>
           )}
         </td>
@@ -588,10 +588,10 @@ export function SubscriptionsContent() {
                 day: "numeric",
               })}
               {isOverdue && (
-                <span className="ml-1 text-[10px]">({Math.abs(days)}d overdue)</span>
+                <span className="ml-1 text-xs">({Math.abs(days)}d overdue)</span>
               )}
               {isSoon && !isOverdue && (
-                <span className="ml-1 text-[10px]">
+                <span className="ml-1 text-xs">
                   ({days === 0 ? "today" : `in ${days}d`})
                 </span>
               )}
@@ -958,7 +958,7 @@ export function SubscriptionsContent() {
             <label className="money-label" htmlFor="subscriptions-field-8">
               Default pay from (account or card)
             </label>
-            <p className="mb-2 text-[11px] text-text-secondary">
+            <p className="mb-2 text-xs text-text-secondary">
               Link this subscription to an account or credit card. When you mark as paid, this will be pre-selected (you can still change it).
             </p>
             <select
@@ -1086,7 +1086,7 @@ export function SubscriptionsContent() {
                       <input type="radio" name="renewal-match" checked={matchedTxId === t.id} onChange={() => setMatchedTxId(t.id)} />
                       <span className="min-w-0 flex-1">
                         <span className="block truncate tabular-nums text-text-primary">{t.date} · {t.merchant ?? t.notes} · {formatMoney(t.amount, t.currency)}</span>
-                        <span className="block text-[11px] text-text-secondary">{match.reason}</span>
+                        <span className="block text-xs text-text-secondary">{match.reason}</span>
                       </span>
                     </label>
                   );

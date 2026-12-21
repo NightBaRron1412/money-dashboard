@@ -116,13 +116,14 @@ test("a selected day stays visible after release and can be stepped and dismisse
   await expect(hero.getByText("After-tax net worth")).toBeVisible();
 });
 
-test("category tiles open the selected month and override stale filters", async ({ page }) => {
+test("category tiles open the selected month and override stale filters", async ({ page, isMobile }) => {
   await page.addInitScript(() => localStorage.setItem("demo-tour-completed", "true"));
   await page.route("**/api/stocks**", route => route.fulfill({ json: { results: {} } }));
   await page.goto("/demo/expenses");
   await page.getByRole("searchbox", { name: "Search expenses" }).fill("no-match-xyz");
   await page.locator('a[href="/demo"]:visible').first().click();
   await page.getByRole("radio", {name: "Last month"}).click();
+  if (isMobile) await page.getByRole("button", { name: /^Top categories/ }).click();
   const tile = page.locator(".category-tile").first();
   const href = await tile.getAttribute("href");
   const params = new URL(href!, page.url()).searchParams;
