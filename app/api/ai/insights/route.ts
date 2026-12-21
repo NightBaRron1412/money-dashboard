@@ -112,13 +112,11 @@ export async function GET() {
     const stockQuotes = await getStockQuotes(holdingSymbols);
     const investments = computeInvestmentsBase({ accounts, balances, holdings, quotes: stockQuotes, toBase });
     const pricesReady = investments.missingSymbols.length === 0;
-    const dividendsBase = dividends.filter(d => !d.reinvested).reduce((s, d) => s + toBase(d.amount, d.currency), 0);
     const creditCardDebt = creditCards.reduce((sum, card) =>
       sum + toBase(computeCreditCardBalance(card.id, ccCharges, allPayments), card.currency), 0);
     const totalNetWorth = computeNetWorthBase({
       cashBase: cashNetWorth,
       holdingsBase: investments.totalBase,
-      dividendsBase: dividendsBase,
       creditCardDebtBase: creditCardDebt,
     });
 

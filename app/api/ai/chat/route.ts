@@ -110,11 +110,10 @@ export async function POST(request: NextRequest) {
       };
     });
 
-    // Net worth (matching dashboard: cash = checking only, invest = portfolio market value + dividends)
+    // Net worth (matching dashboard: cash = checking only, invest = portfolio market value)
     const cashNetWorth = accounts
       .filter((a) => a.type === "checking")
       .reduce((sum, a) => sum + toBase(balances[a.id] ?? 0, a.currency), 0);
-    const totalDividends = dividends.filter((d) => !d.reinvested).reduce((s, d) => s + toBase(d.amount, d.currency), 0);
 
     // Credit card utilization
     const ccDetails = creditCards.map((card) => {
@@ -128,7 +127,6 @@ export async function POST(request: NextRequest) {
     const totalNetWorth = computeNetWorthBase({
       cashBase: cashNetWorth,
       holdingsBase: computeInvestmentsBase({ accounts, balances, holdings, quotes: stockQuotes, toBase }).totalBase,
-      dividendsBase: totalDividends,
       creditCardDebtBase: creditCardDebt,
     });
 

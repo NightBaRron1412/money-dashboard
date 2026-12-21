@@ -42,10 +42,10 @@ beforeEach(() => {
 });
 
 for (const [name, get] of Object.entries({ insights, greeting })) {
-  it(name + " includes brokerage cash and older cash dividends once", async () => {
+  it(name + " counts brokerage cash once and never adds the dividend log on top", async () => {
     await get();
     const context = generate.mock.calls[0][1];
-    expect(context).toContain("Net worth: 1230.00");
+    expect(context).toContain("Net worth: 1150.00");
     expect(context).toContain("brokerage cash: 250.00");
     expect(context).toContain("payment status are unknown");
   });
@@ -54,6 +54,6 @@ for (const [name, get] of Object.entries({ insights, greeting })) {
     await get();
     const context = generate.mock.calls[0][1];
     expect(context).toContain("unavailable due to missing prices");
-    expect(context).not.toContain("1230.00");
+    expect(context).not.toContain("1150.00");
   });
 }

@@ -16,7 +16,6 @@ import type {
   CreditCardCharge,
   CreditCardPayment,
   CurrencyCode,
-  Dividend,
   Holding,
   NetWorthSnapshot,
   Transaction,
@@ -62,7 +61,6 @@ export type NetWorthLedger = {
   accounts: Account[];
   transactions: Transaction[];
   holdings: Holding[];
-  dividends: Dividend[];
   creditCards: CreditCard[];
   creditCardCharges: CreditCardCharge[];
   creditCardPayments: CreditCardPayment[];

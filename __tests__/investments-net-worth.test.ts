@@ -49,7 +49,7 @@ describe("computeInvestmentsBase", () => {
 
   it("feeds net worth with bank cash kept separate from brokerage cash", () => {
     const r = computeInvestmentsBase({ accounts, balances, holdings, quotes, toBase });
-    const total = computeNetWorthBase({ cashBase: 1000, holdingsBase: r.totalBase, dividendsBase: 0, creditCardDebtBase: 200 });
+    const total = computeNetWorthBase({ cashBase: 1000, holdingsBase: r.totalBase, creditCardDebtBase: 200 });
     expect(total).toBeCloseTo(800 + r.totalBase);
   });
 });

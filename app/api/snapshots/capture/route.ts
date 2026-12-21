@@ -79,7 +79,7 @@ async function capture(req: Request) {
     }
     const holdingsBase = investments.totalBase;
 
-    // Non-reinvested dividends
+    // Saved for reference only: paid dividends are already in broker cash.
     const dividendsBase = dividends
       .filter((d) => !d.reinvested)
       .reduce((s, d) => s + toBase(d.amount, d.currency), 0);
@@ -97,7 +97,6 @@ async function capture(req: Request) {
     const totalBase = computeNetWorthBase({
       cashBase,
       holdingsBase,
-      dividendsBase,
       creditCardDebtBase: ccDebtBase,
     });
     // The owner's calendar day, not UTC: the 04:30 UTC cron is the previous evening in Toronto.

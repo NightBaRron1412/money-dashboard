@@ -28,7 +28,6 @@ const base = (o: Partial<NetWorthHistoryInput>): NetWorthHistoryInput => ({
   accounts: [],
   transactions: [],
   holdings: [],
-  dividends: [],
   creditCards: [],
   creditCardCharges: [],
   creditCardPayments: [],
