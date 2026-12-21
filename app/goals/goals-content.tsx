@@ -1,5 +1,7 @@
 "use client";
 
+import { Menu } from "../components/ds/overlays";
+import { confirmAction } from "../components/confirm-dialog";
 import { useState, useEffect } from "react";
 import { Badge, Button, IconButton, Money, ProgressRing, Stagger, Surface } from "../components/ds";
 import { OptionRow } from "../components/option-rows";
@@ -27,7 +29,7 @@ import {
   Circle,
   ArrowRight,
   Pencil,
-  Trash2,
+  Trash2, MoreHorizontal,
   CalendarClock,
   TrendingUp,
   Wallet,
@@ -310,9 +312,15 @@ export function GoalsContent() {
   };
 
   const handleDeleteGoal = async (goal: Goal) => {
-    if (!confirm(`Delete goal "${goal.name}"?`)) return;
-    await deleteGoalApi(goal.id);
-    await refresh();
+    await confirmAction({
+      title: `Delete ${goal.name}?`,
+      description: "The money stays in its accounts. Only the goal is deleted.",
+      confirmLabel: "Delete goal",
+      run: async () => {
+        await deleteGoalApi(goal.id);
+        await refresh();
+      },
+    });
   };
 
   const handleContribute = async (goalId: string) => {
@@ -634,20 +642,16 @@ export function GoalsContent() {
                     </span>
                   )}
                   <div className="-mr-2 -mt-2 flex items-center">
-                    <IconButton
-                      size="sm"
-                      label={isManuallyComplete ? "Mark as not complete" : "Mark as complete"}
-                      onClick={() => handleToggleComplete(goal)}
-                      className={isManuallyComplete ? "text-positive hover:text-positive" : undefined}
-                    >
-                      {isManuallyComplete ? <CheckCircle2 /> : <Circle />}
-                    </IconButton>
-                    <IconButton size="sm" label="Edit" onClick={() => openEdit(goal)}>
-                      <Pencil />
-                    </IconButton>
-                    <IconButton size="sm" label="Delete" onClick={() => handleDeleteGoal(goal)} className="hover:text-negative">
-                      <Trash2 />
-                    </IconButton>
+                    <Menu
+                      trigger={<IconButton size="sm" label={`More for ${goal.name}`}><MoreHorizontal /></IconButton>}
+                      groups={[
+                        [
+                          { label: "Edit goal", icon: <Pencil />, onSelect: () => openEdit(goal) },
+                          { label: isManuallyComplete ? "Mark as not complete" : "Mark as complete", icon: isManuallyComplete ? <Circle /> : <CheckCircle2 />, onSelect: () => handleToggleComplete(goal) },
+                        ],
+                        [{ label: "Delete goal", icon: <Trash2 />, destructive: true, onSelect: () => handleDeleteGoal(goal) }],
+                      ]}
+                    />
                   </div>
                 </div>
 

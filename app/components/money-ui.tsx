@@ -265,7 +265,7 @@ export function PhoneCollapse({ title, summary, children }: { title: string; sum
   const [open, setOpen] = useState(false);
   if (!phone) return <>{children}</>;
   return (
-    <section className="mt-6">
+    <section className="phone-collapse mt-2.5">
       <button
         type="button"
         aria-expanded={open}
@@ -278,7 +278,7 @@ export function PhoneCollapse({ title, summary, children }: { title: string; sum
           <ChevronDown className={cn("h-4 w-4 transition-transform", open && "rotate-180")} aria-hidden />
         </span>
       </button>
-      {open && <div className="-mt-4">{children}</div>}
+      {open && <div className="phone-collapse-body">{children}</div>}
     </section>
   );
 }

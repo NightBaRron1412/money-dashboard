@@ -1,5 +1,9 @@
 "use client";
 
+import { EditActions } from "../components/transaction-edit-dialog";
+import { Button } from "../components/ds/button";
+import { PhoneRow, shortDate } from "../components/phone-row";
+import { confirmAction } from "../components/confirm-dialog";
 import { CompanyMark } from "../components/company-mark";
 
 import { PagedList } from "../components/paged-list";
@@ -358,9 +362,17 @@ export function SubscriptionsContent() {
   };
 
   const handleDelete = async (sub: Subscription) => {
-    if (!confirm(`Delete "${sub.name}" subscription?`)) return;
-    await deleteSubscription(sub.id);
-    await refresh();
+    await confirmAction({
+      title: `Delete ${sub.name}?`,
+      description: "Payments you already logged stay in Expenses.",
+      confirmLabel: "Delete subscription",
+      run: async () => {
+        await deleteSubscription(sub.id);
+        await refresh();
+        setShowModal(false);
+        setEditing(null);
+      },
+    });
   };
 
   const advanceNextBilling = (currentDate: string, freq: RecurrenceFrequency): string => {
@@ -514,10 +526,20 @@ export function SubscriptionsContent() {
     return (
       <tr
         key={sub.id}
-        className={`border-b border-border-subtle last:border-0 hover:bg-bg-elevated/50 ${
-          !sub.is_active ? "opacity-50" : ""
-        }`}
+        className="border-b border-border-subtle last:border-0 hover:bg-bg-elevated/50"
       >
+        <PhoneRow
+          action="Edit subscription"
+          onOpen={() => openEdit(sub)}
+          mark={<CompanyMark name={sub.name} size={36} initial />}
+          title={sub.name}
+          meta={<span className={isOverdue ? "text-negative" : undefined}>
+            {!sub.is_active ? "Paused" : isOverdue ? `${Math.abs(days)} day${days === -1 ? "" : "s"} overdue` : days === 0 ? "Due today" : isSoon ? `Due in ${days} day${days === 1 ? "" : "s"}` : shortDate(sub.next_billing)}
+          </span>}
+          amount={showBalances ? formatMoney(sub.amount, sub.currency ?? baseCurrency) : HIDDEN_BALANCE}
+          detail={frequencyLabel(sub.frequency)}
+          trailing={sub.is_active && (isOverdue || isSoon) && <Button size="sm" variant="secondary" aria-label={`Mark ${sub.name} paid`} onClick={() => openPaymentModal(sub)}>Paid</Button>}
+        />
         <td className="px-4 py-3" data-field="merchant">
           {(
             <div className="flex max-w-[240px] flex-wrap items-center gap-1.5">
@@ -585,7 +607,7 @@ export function SubscriptionsContent() {
                   className="rounded-lg p-1 text-text-secondary hover:bg-positive/10 hover:text-positive"
                   aria-label="Mark as paid" title="Mark as paid"
                 >
-                  <Check className="h-4 w-4" /><span className="subscription-pay-label">Mark paid</span>
+                  <Check className="h-4 w-4" />
                 </button>
               )}
               <button
@@ -970,6 +992,10 @@ export function SubscriptionsContent() {
               {formError}
             </p>
           )}
+          {editing && <EditActions disabled={saving} actions={[
+            ...(editing.is_active ? [{ label: "Mark as paid", icon: <Check aria-hidden />, onSelect: () => { setShowModal(false); openPaymentModal(editing); setEditing(null); } }] : []),
+            { label: "Delete subscription", icon: <Trash2 aria-hidden />, destructive: true, onSelect: () => handleDelete(editing) },
+          ]} />}
           <div className="flex gap-3 pt-2">
             <button
               type="button"
