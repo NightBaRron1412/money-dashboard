@@ -2,7 +2,7 @@
 
 Open **Settings → AI agent access** on the signed-in dashboard. Create a separate key for each agent. Start with read-only for analysis. Keys expire after 1, 7, 30 or 90 days. Copy the key once into your client's secret store.
 
-Use the URL shown in Settings, ending in `/api/mcp`. The server uses stateless Streamable HTTP with bearer authentication. Supply the key through the client's bearer token option or send the `Authorization: Bearer <key>` header. Clients limited to OAuth or local stdio need another supported transport or a trusted adapter. Never put the token in the URL, chat, a repository, or a shared config file.
+Use the URL shown in Settings, ending in `/api/mcp`. The server uses stateless Streamable HTTP with bearer authentication. Supply the key through the client's bearer token option or send the `Authorization: Bearer <key>` header. OAuth is also available for ChatGPT on deployments where it is enabled (see below). Clients limited to local stdio need another supported transport or a trusted adapter. Never put the token in the URL, chat, a repository, or a shared config file.
 
 For Codex, store the key in an environment variable called `MONEY_MCP_TOKEN` available to the Codex process. Add the following to your local Codex configuration, substituting your actual deployment URL.
 
@@ -13,6 +13,12 @@ bearer_token_env_var = "MONEY_MCP_TOKEN"
 ```
 
 Reconnect the client, then ask it to list available data sets. Try “Compare my last three complete months of spending by category. Separate currencies and explain the biggest changes.”
+
+## ChatGPT OAuth (no manual key)
+
+On an eligible ChatGPT account/workspace, add a custom MCP server with the same `/api/mcp` URL and choose OAuth authentication with dynamic client registration. The server supports authorization-code + S256 PKCE, a resource-bound access token, and rotating refresh tokens. Use the stable callback `https://chatgpt.com/connector_platform_oauth_redirect`; the server advertises issuer identification and intentionally rejects other callbacks. No client secret or Money PIN is sent to ChatGPT. Unlock Money Dashboard normally in a separate tab if required, then reload the consent page and **explicitly choose read-only or read/write**. A client requesting read-only cannot choose write. The consent screen warns that a write-enabled client can apply changes independently; require user approval in the client before applying previews.
+
+Access tokens expire after one hour, the connection expires after 90 days, and reused refresh tokens revoke the connection. Revoke OAuth grants from **Settings → AI agent access**, just like bearer keys. Existing bearer connections still work. ChatGPT custom MCP availability depends on its plan/workspace policies; enabling server-side OAuth does not automatically register the client or grant access.
 
 ## Access and tools
 
@@ -31,3 +37,5 @@ Use `credit_card_charges` to edit purchase amounts. Linked expenses sync in the 
 ## Deployment
 
 Apply `supabase/migrations/20261219000000_agent_access.sql` after the existing Money schema and gateway migrations. The API uses the existing server credentials, owner scope and row security policies. No agent secret belongs in client-side environment variables. The demo has no key management.
+
+For OAuth, additionally apply `supabase/migrations/20261222000000_mcp_oauth.sql` and then set the server-only `MONEY_MCP_OAUTH_ORIGIN` to the exact public HTTPS origin (no trailing slash). Leave it unset on previews and while migration is pending. The existing session signing secret also authenticates client registrations; rotating it invalidates those client IDs. No OAuth access or refresh token should be logged or committed. Test discovery, consent, PKCE rejection, refresh rotation and Settings revocation in an isolated deployment before enabling in production.

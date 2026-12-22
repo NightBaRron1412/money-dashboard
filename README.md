@@ -9,7 +9,7 @@ A full-featured personal finance tracking dashboard built with Next.js. Track ac
 
 ## Features
 
-- **[AI agent access](docs/AGENTS-MCP.md)** — connect MCP clients with expiring read-only or read/write keys
+- **[AI agent access](docs/AGENTS-MCP.md)** — connect MCP clients with expiring keys or ChatGPT OAuth
 
 - **Multi-currency accounts** — CAD, USD, and EGP with live exchange rates
 - **AI-powered insights** — Gemini-driven spending analysis, anomaly detection, and a conversational finance chat
@@ -82,7 +82,7 @@ values (true, encode(extensions.digest('YOUR_SECRET', 'sha256'), 'hex'))
 on conflict (id) do update set secret_hash = excluded.secret_hash, updated_at = now();
 ```
 
-6. Paste and run [`supabase/migrations/20261219000000_agent_access.sql`](supabase/migrations/20261219000000_agent_access.sql) if you want AI agent access
+6. Paste and run [`supabase/migrations/20261219000000_agent_access.sql`](supabase/migrations/20261219000000_agent_access.sql) if you want AI agent access; optionally apply `20261222000000_mcp_oauth.sql` and configure `MONEY_MCP_OAUTH_ORIGIN` for ChatGPT OAuth
 
 The app can't read or write any data until the hash matches the secret. Never commit your secret or its hash. After you deploy, open the site and choose your PIN right away, because the first visitor to a new install sets it.
 
