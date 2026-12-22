@@ -12,7 +12,16 @@ export const runtime = "nodejs";
 const html = (content: string, status = 200) =>
   new Response(
     `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Connect Money Dashboard</title><style>body{font:16px system-ui;background:#101212;color:#eef1ee;max-width:38rem;margin:10vh auto;padding:1.25rem}main{border:1px solid #39423d;border-radius:18px;padding:2rem}button,a{font:inherit;color:inherit}button{padding:.7rem 1.1rem;border-radius:10px;border:1px solid #64816e;background:#213d2e;cursor:pointer}a{color:#a3e9bd}p{line-height:1.6}</style></head><body><main>${content}</main></body></html>`,
-    { status, headers: { ...privateHeaders, "Content-Type": "text/html; charset=utf-8" } }
+    {
+      status,
+      headers: {
+        ...privateHeaders,
+        // Chromium sends Origin: null for a form POST from a no-referrer document.
+        // Keep the strict same-origin CSRF check, and never leak authorization URLs cross-origin.
+        "Referrer-Policy": "same-origin",
+        "Content-Type": "text/html; charset=utf-8",
+      },
+    }
   );
 const escape = (s: string) =>
   s.replace(
