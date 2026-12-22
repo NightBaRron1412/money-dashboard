@@ -1193,7 +1193,7 @@ export function DashboardContent({
             <details className="money-disclosure recurring-list">
               <summary>
                 <span>Recurring transactions</span>
-                <span className="text-footnote font-normal text-text-secondary">
+                <span className="disclosure-note">
                   {recurringItems.filter(i => i.loggedThisPeriod).length} of {recurringItems.length} logged
                 </span>
               </summary>
@@ -1255,7 +1255,7 @@ export function DashboardContent({
           <details className="money-disclosure" data-tour="charts" onToggle={event => setChartsOpen(event.currentTarget.open)}>
             <summary>
               Charts and trends
-              <span className="ml-auto text-footnote font-normal text-text-secondary">Your money over time</span>
+              <span className="disclosure-note">Your money over time</span>
             </summary>
             <div className="mb-4 flex justify-end">
               <Link href={`${appBase}/reports` as any} className="text-subhead font-medium text-accent hover:underline">Open reports</Link>

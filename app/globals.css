@@ -630,12 +630,16 @@ input[type="date"]::-webkit-calendar-picker-indicator {
 .money-disclosure[open] { padding-bottom: 20px; }
 .money-disclosure > summary { display: flex; justify-content: space-between; align-items: center; gap: 16px; cursor: pointer; font-size: 15px; font-weight: 600; list-style: none; min-height: 44px; }
 .money-disclosure > summary::-webkit-details-marker { display: none; }
+/* The same chevron as PhoneCollapse, so every folded row ends alike. */
 :is(.money-disclosure, .money-settings-group) > summary::after {
-  content: ''; flex: none; width: 7px; height: 7px; margin: -4px 4px 0 0;
-  border: solid var(--text-secondary); border-width: 0 1.75px 1.75px 0;
-  rotate: 45deg; transition: rotate 180ms var(--ease-out);
+  content: ''; flex: none; width: 16px; height: 16px;
+  background: var(--text-secondary);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") center / contain no-repeat;
+  transition: rotate 180ms var(--ease-out);
 }
-:is(.money-disclosure, .money-settings-group)[open] > summary::after { rotate: 225deg; margin-top: 4px; }
+:is(.money-disclosure, .money-settings-group)[open] > summary::after { rotate: 180deg; }
+/* A folded row's value sits next to the chevron, whatever the title's length. */
+.disclosure-note { margin-left: auto; font-size: 13px; font-weight: 400; text-align: right; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
 .money-disclosure[open] > summary { margin-bottom: 24px; }
 .money-filter-search { min-height: 44px; width: min(100%, 340px); border-radius: 12px; border: 1px solid transparent; background: var(--card-bg); box-shadow: var(--elevation-1); padding: 10px 14px; font-size: 15px; }
 .money-settings-nav { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 24px; }
@@ -655,7 +659,10 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   .money-content :is(input, textarea, select), [role=dialog] :is(input, textarea, select) { font-size: 16px; }
   .money-form-dialog { top: auto; bottom: 0; left: 0; width: 100%; max-width: none; max-height: calc(100dvh - 16px - env(safe-area-inset-top)); transform: none; border-radius: 28px 28px 0 0; padding: 24px 20px max(24px, env(safe-area-inset-bottom)); }
   .money-command { top: max(12px, env(safe-area-inset-top)); width: calc(100vw - 24px); }
-  .money-disclosure { padding: 6px 16px; }
+  /* Matches a closed PhoneCollapse row: height, inset, gap and text size. */
+  .money-disclosure { padding: 0 17px; }
+  .money-disclosure > summary { gap: 8px; padding-block: 13px; line-height: 1.4; }
+  .disclosure-note { font-size: 15px; }
   .money-disclosure[open] { padding-bottom: 16px; }
   .money-settings-nav { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 6px; }
   .money-settings-nav a { flex-shrink: 0; }
@@ -1691,5 +1698,5 @@ textarea.money-input { resize: vertical; }
   .overview-note nav > a { min-height: 44px; }
   .money-content .overview-activity { gap: 0; }
   .money-content .overview-activity > .phone-collapse { padding: 0; }
-  .money-content .money-disclosure:is(.recurring-list, [data-tour="charts"]) { margin: 10px 0 0; padding-inline: 16px; }
+  .money-content .money-disclosure:is(.recurring-list, [data-tour="charts"]) { margin: 10px 0 0; }
 }
