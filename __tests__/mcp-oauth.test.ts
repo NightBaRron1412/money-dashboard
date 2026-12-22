@@ -125,7 +125,12 @@ describe("MCP OAuth", () => {
     const url = origin + "/api/mcp/oauth/authorize?" + new URLSearchParams(p);
     requireAuth.mockResolvedValueOnce(new Response(null, { status: 401 }));
     expect(await (await consent(new Request(url))).text()).toContain("Sign in first");
-    expect(await (await consent(new Request(url))).text()).not.toContain("Allow read and write");
+    const consentPage = await consent(new Request(url));
+    expect(consentPage.headers.get("referrer-policy")).toBe("same-origin");
+    expect(await consentPage.text()).not.toContain("Allow read and write");
+    expect(
+      (await authorize(form("/api/mcp/oauth/authorize", { ...p, decision: "read" }, "null"))).status
+    ).toBe(400);
     expect(
       (await authorize(form("/api/mcp/oauth/authorize", { ...p, decision: "write" }))).status
     ).toBe(400);
@@ -147,6 +152,7 @@ describe("MCP OAuth", () => {
     db.rpc.mockResolvedValueOnce({ data: "id", error: null });
     const res = await authorize(form("/api/mcp/oauth/authorize", { ...p, decision: "write" }));
     expect(res.status).toBe(303);
+    expect(res.headers.get("referrer-policy")).toBe("no-referrer");
     const callback = new URL(res.headers.get("location")!);
     expect(callback.origin + callback.pathname).toBe(CALLBACK);
     expect(callback.searchParams.get("iss")).toBe(origin);
