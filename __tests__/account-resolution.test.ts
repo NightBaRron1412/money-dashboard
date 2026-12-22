@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { aliasProblem, checkAliases, choosePaymentSource, extractPaymentPhrase, resolveCaptureAccount, resolveInText, resolvePayment, type PaymentCandidate } from "@/lib/money/account-resolution";
 import { parseCapture } from "@/lib/money/capture";
 
-// Shaped like the real setup: three TD sources, two QNB accounts, two Wealthsimple ones.
+// Sample data: several sources at one bank, so names alone can be ambiguous.
 const MINE: PaymentCandidate[] = [
   { value: "td-main", name: "TD Main", kind: "account", currency: "CAD" },
   { value: "td-usd", name: "TD USD", kind: "account", currency: "USD" },

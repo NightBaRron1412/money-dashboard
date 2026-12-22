@@ -73,8 +73,18 @@ See the [Environment Variables](#environment-variables) section below for detail
 1. Create a new Supabase project
 2. Open the SQL Editor in your Supabase dashboard
 3. Paste and run the contents of [`supabase/schema.sql`](supabase/schema.sql)
+4. Generate a gateway secret with `openssl rand -hex 32` and set it as `MONEY_DATA_GATEWAY_SECRET`
+5. Store its hash in the database by running this in the SQL Editor, with your secret in place of `YOUR_SECRET`:
 
-This creates all required tables, indexes, and default data.
+```sql
+insert into money_gateway_config (id, secret_hash)
+values (true, encode(extensions.digest('YOUR_SECRET', 'sha256'), 'hex'))
+on conflict (id) do update set secret_hash = excluded.secret_hash, updated_at = now();
+```
+
+6. Paste and run [`supabase/migrations/20261219000000_agent_access.sql`](supabase/migrations/20261219000000_agent_access.sql) if you want AI agent access
+
+The app can't read or write any data until the hash matches the secret. Never commit your secret or its hash. After you deploy, open the site and choose your PIN right away, because the first visitor to a new install sets it.
 
 ### Run Development Server
 

@@ -15,15 +15,8 @@ REVOKE ALL PRIVILEGES ON TABLE public.money_gateway_config
   FROM PUBLIC, anon, authenticated;
 GRANT ALL PRIVILEGES ON TABLE public.money_gateway_config TO service_role;
 
-INSERT INTO public.money_gateway_config (id, secret_hash, updated_at)
-VALUES (
-  true,
-  '439d43c5ddafd21684a0b6152fff944ef2c081396aacbdd1cee7b79558e969dd',
-  now()
-)
-ON CONFLICT (id) DO UPDATE SET
-  secret_hash = EXCLUDED.secret_hash,
-  updated_at = EXCLUDED.updated_at;
+-- Store the hash of your own MONEY_DATA_GATEWAY_SECRET separately; see README, Database Setup.
+-- Until then every request is refused.
 
 CREATE OR REPLACE FUNCTION public.money_gateway_authorized()
 RETURNS boolean
