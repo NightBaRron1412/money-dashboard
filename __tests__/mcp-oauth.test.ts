@@ -127,6 +127,9 @@ describe("MCP OAuth", () => {
     expect(await (await consent(new Request(url))).text()).toContain("Sign in first");
     const consentPage = await consent(new Request(url));
     expect(consentPage.headers.get("referrer-policy")).toBe("same-origin");
+    expect(consentPage.headers.get("content-security-policy")).toContain(
+      `form-action 'self' ${CALLBACK};`
+    );
     expect(await consentPage.text()).not.toContain("Allow read and write");
     expect(
       (await authorize(form("/api/mcp/oauth/authorize", { ...p, decision: "read" }, "null"))).status
