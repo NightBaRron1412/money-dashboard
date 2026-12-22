@@ -116,37 +116,36 @@ export async function verifyPin(pin: string, hash: string): Promise<boolean> {
   return false;
 }
 
-/** Get the stored pin_hash from money_settings, or null if not set */
+/**
+ * Get the stored pin_hash from money_settings, or null if not set.
+ * Throws when the read fails: "couldn't check" must never look like "no PIN yet",
+ * which would let any visitor choose one.
+ */
 export async function getStoredPinHash(): Promise<string | null> {
   const supabase = getServerSupabase();
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from("money_settings")
     .select("pin_hash")
     .eq("user_id", OWNER_ID)
     .maybeSingle();
+  if (error) throw new Error(`Could not read the PIN: ${error.message}`);
   return data?.pin_hash ?? null;
 }
 
 /** Store a pin hash (creates settings row if needed) */
 export async function storePinHash(hash: string): Promise<void> {
   const supabase = getServerSupabase();
-  const { data: existing } = await supabase
+  const { data: existing, error: readError } = await supabase
     .from("money_settings")
     .select("id")
     .eq("user_id", OWNER_ID)
     .maybeSingle();
+  if (readError) throw new Error(`Could not save the PIN: ${readError.message}`);
 
-  if (existing) {
-    await supabase
-      .from("money_settings")
-      .update({ pin_hash: hash })
-      .eq("id", existing.id);
-  } else {
-    await supabase.from("money_settings").insert({
-      user_id: OWNER_ID,
-      pin_hash: hash,
-    });
-  }
+  const { error } = existing
+    ? await supabase.from("money_settings").update({ pin_hash: hash }).eq("id", existing.id)
+    : await supabase.from("money_settings").insert({ user_id: OWNER_ID, pin_hash: hash });
+  if (error) throw new Error(`Could not save the PIN: ${error.message}`);
 }
 
 /** Check if the account is locked due to failed attempts. */

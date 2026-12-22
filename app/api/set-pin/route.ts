@@ -15,7 +15,7 @@ export async function GET() {
   return NextResponse.json({ ok: true });
 }
 
-export async function POST(request: Request) {
+async function savePin(request: Request) {
   let body;
   try {
     body = await request.json();
@@ -82,4 +82,13 @@ export async function POST(request: Request) {
   });
 
   return NextResponse.json({ ok: true });
+}
+
+export async function POST(request: Request) {
+  try {
+    return await savePin(request);
+  } catch (error) {
+    console.error("set-pin failed:", error instanceof Error ? error.message : "unknown error");
+    return NextResponse.json({ error: "Could not reach the database. Try again." }, { status: 503 });
+  }
 }

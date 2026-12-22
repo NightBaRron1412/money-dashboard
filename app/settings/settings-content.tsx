@@ -954,14 +954,14 @@ export function SettingsContent() {
         <details className="money-settings-group rounded-2xl border border-negative/20 bg-negative/5 p-6"><summary><h2 className="text-base font-semibold text-text-primary">Danger zone</h2></summary>
           <p className="mb-4 text-xs text-text-secondary">
             Reset all dashboard data. This will delete all accounts,
-            transactions, goals, and settings. Seed data will be recreated on
-            next login.
+            transactions, goals, and settings. Your PIN stays the same. Seed data
+            will be recreated on next login.
           </p>
           <button
             onClick={async () => {
               if (!(await confirmAction({
                 title: "Delete all your finance data?",
-                description: "Every account, transaction, card, goal and setting is deleted for good.",
+                description: "Every account, transaction, card, goal and setting is deleted for good. Your PIN stays the same.",
                 confirmLabel: "Continue",
               }))) return;
               await confirmAction({

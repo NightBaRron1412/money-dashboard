@@ -359,15 +359,11 @@ revoke all privileges on money_gateway_config from public, anon, authenticated;
 grant select on money_gateway_config to anon;
 grant all privileges on money_gateway_config to service_role;
 
-insert into money_gateway_config (id, secret_hash, updated_at)
-values (
-  true,
-  '0000000000000000000000000000000000000000000000000000000000000000',
-  now()
-)
-on conflict (id) do update set
-  secret_hash = excluded.secret_hash,
-  updated_at = excluded.updated_at;
+-- No secret is included here. Until you store the hash of your own, every request is refused.
+-- Run this once, using the same value as MONEY_DATA_GATEWAY_SECRET, and don't commit the result:
+--   insert into money_gateway_config (id, secret_hash)
+--   values (true, encode(extensions.digest('YOUR_SECRET', 'sha256'), 'hex'))
+--   on conflict (id) do update set secret_hash = excluded.secret_hash, updated_at = now();
 
 create policy money_gateway_config_read on money_gateway_config
 for select to anon

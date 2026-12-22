@@ -3,6 +3,27 @@ import { cookies } from "next/headers";
 import { getServerSupabase, requireAuth } from "@/lib/supabase-server";
 import { OWNER_ID, SESSION_COOKIE } from "@/lib/money/constants";
 
+/**
+ * A reset restores these defaults (same as supabase/schema.sql) instead of deleting the
+ * settings row. The row holds the PIN: without it, the next visitor could choose a new one.
+ */
+const DEFAULT_SETTINGS = {
+  base_currency: "CAD",
+  display_name: "User",
+  greeting_tone: "coach",
+  expense_categories: ["Food", "Transport", "Bills", "Rent", "Fun", "Health", "Personal Care", "Other"],
+  subscription_categories: ["Streaming", "Music", "Software", "Cloud", "Gaming", "News", "Fitness", "Food", "Finance", "Other"],
+  rent_amount: 1500,
+  rent_day: 1,
+  rent_reminder_days: 7,
+  bill_reminder_days: 3,
+  monthly_essentials_budget: 2000,
+  paycheck_amount: 3000,
+  paycheck_frequency: "bi-weekly",
+  auto_apply_allocation: true,
+  dismissed_merchants: [],
+};
+
 export async function POST() {
   const authError = await requireAuth();
   if (authError) return authError;
@@ -26,7 +47,6 @@ export async function POST() {
     "money_allocation_plans",
     "money_notification_logs",
     "money_push_subscriptions",
-    "money_settings",
     "money_accounts",
   ];
 
@@ -40,6 +60,15 @@ export async function POST() {
       console.error(`reset: failed to clear ${table}:`, error.message);
       failures.push(table);
     }
+  }
+
+  const { error: settingsError } = await supabase
+    .from("money_settings")
+    .update(DEFAULT_SETTINGS)
+    .eq("user_id", OWNER_ID);
+  if (settingsError) {
+    console.error("reset: failed to restore money_settings:", settingsError.message);
+    failures.push("money_settings");
   }
 
   if (failures.length > 0) {
