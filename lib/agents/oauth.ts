@@ -148,5 +148,7 @@ export const privateHeaders = {
   "Referrer-Policy": "no-referrer",
   "X-Content-Type-Options": "nosniff",
   "Content-Security-Policy":
-    "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
+    // Chromium enforces form-action on the 303 redirect after consent as well.
+    // The registration and authorization validators still allow only CALLBACK.
+    `default-src 'none'; style-src 'unsafe-inline'; form-action 'self' ${CALLBACK}; frame-ancestors 'none'; base-uri 'none'`,
 };
