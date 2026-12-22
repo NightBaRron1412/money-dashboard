@@ -10,7 +10,7 @@ import {
 } from "@/lib/supabase-server";
 import { PIN_LENGTH, SESSION_COOKIE } from "@/lib/money/constants";
 
-export async function POST(request: Request) {
+async function checkPin(request: Request) {
   let body;
   try {
     body = await request.json();
@@ -78,4 +78,13 @@ export async function POST(request: Request) {
     { error: `Wrong PIN. ${attemptsLeft} attempt${attemptsLeft === 1 ? "" : "s"} remaining.` },
     { status: 401 }
   );
+}
+
+export async function POST(request: Request) {
+  try {
+    return await checkPin(request);
+  } catch (error) {
+    console.error("verify-pin failed:", error instanceof Error ? error.message : "unknown error");
+    return NextResponse.json({ error: "Could not reach the database. Try again." }, { status: 503 });
+  }
 }

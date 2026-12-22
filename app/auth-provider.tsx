@@ -64,6 +64,7 @@ export function MoneyAuthProvider({
     async function checkSession() {
       try {
         const sessionRes = await fetch("/api/session");
+        if (!sessionRes.ok) throw new Error("Session check failed");
         const sessionData = await sessionRes.json();
 
         if (!cancelled) {
@@ -73,7 +74,8 @@ export function MoneyAuthProvider({
       } catch {
         if (!cancelled) {
           setAuthenticated(false);
-          setPinExists(false);
+          // Unknown, so ask for the PIN. Never offer to choose a new one.
+          setPinExists(true);
         }
       } finally {
         if (!cancelled) setLoading(false);
