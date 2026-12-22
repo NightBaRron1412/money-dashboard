@@ -15,6 +15,7 @@ import type {
 } from "@/lib/money/database.types";
 import { columns, models, operations, ownerColumn, resource, type Resource } from "./schema";
 import { digest } from "./keys";
+import { oauthConfig, READ_SCOPE, WRITE_SCOPE, FULL_SCOPE } from "./oauth";
 
 type DB = ReturnType<typeof getServerSupabase>;
 type Key = { id: string; can_write: boolean };
@@ -25,7 +26,7 @@ const paging = {
 };
 const read = { readOnlyHint: true, openWorldHint: false };
 class UserError extends Error {}
-async function result(fn: () => Promise<unknown>) {
+async function executeResult(fn: () => Promise<unknown>) {
   try {
     const value = await fn();
     return { content: [{ type: "text" as const, text: JSON.stringify(value) }] };
@@ -87,7 +88,34 @@ export function summarize(txs: Transaction[], group: "month" | "merchant" | "cat
     }));
 }
 
-export function moneyServer(db: DB, key: Key) {
+export function moneyServer(db: DB, key: Key, discovery = false) {
+  const oauth = oauthConfig();
+  const scheme = (write = false) =>
+    oauth
+      ? {
+          _meta: {
+            securitySchemes: [
+              { type: "oauth2", scopes: write ? [READ_SCOPE, WRITE_SCOPE] : [READ_SCOPE] },
+            ],
+          },
+        }
+      : {};
+  // Unauthenticated discovery exposes only public tool descriptions. This gate is
+  // deliberately inside every handler as well as at the transport, so an unauthenticated
+  // request cannot invoke a database query even if it has a valid tool name and arguments.
+  const result = (fn: () => Promise<unknown>) =>
+    discovery
+      ? Promise.resolve({
+          isError: true,
+          content: [{ type: "text" as const, text: "Connect Money Dashboard to use this tool." }],
+          _meta: {
+            "mcp/www_authenticate": [
+              `Bearer resource_metadata="${oauth!.metadata}", scope="${FULL_SCOPE}"`,
+            ],
+          },
+        })
+      : executeResult(fn);
+
   const server = new McpServer(
     { name: "money-dashboard", version: "1.0.0" },
     {
@@ -101,6 +129,7 @@ export function moneyServer(db: DB, key: Key) {
       description:
         "List available data sets or inspect one financial record schema and supported operations. Dates are YYYY-MM-DD. Cost basis is total cost.",
       annotations: read,
+      ...scheme(),
       inputSchema: { resource: resource.optional() },
     },
     ({ resource: r }) =>
@@ -123,6 +152,7 @@ export function moneyServer(db: DB, key: Key) {
       description:
         "Read one record or a page of owner records. Optional exact filters use field names from describe_records. Date filters are inclusive.",
       annotations: read,
+      ...scheme(),
       inputSchema: {
         resource,
         id: z.guid().optional(),
@@ -166,6 +196,7 @@ export function moneyServer(db: DB, key: Key) {
       description:
         "Account ledger including transfers and card payments, newest first. Running balances include transactions before the requested period. Investment balances are ledger cash, not stock quotes.",
       annotations: read,
+      ...scheme(),
       inputSchema: { account_id: z.guid(), ...period, ...paging },
     },
     ({ account_id, from, to, offset, limit }) =>
@@ -206,6 +237,7 @@ export function moneyServer(db: DB, key: Key) {
       description:
         "Income, spending and net per currency across ALL matching transactions. Uses personal shares and linked refunds. Excludes transfers, excluded items and card repayments.",
       annotations: read,
+      ...scheme(),
       inputSchema: {
         ...period,
         ...paging,
@@ -232,6 +264,7 @@ export function moneyServer(db: DB, key: Key) {
       description:
         "Card balances and estimated statement dues as of a date, in each card’s native currency. Includes payments and credits. Historical statements use the current cycle settings.",
       annotations: read,
+      ...scheme(),
       inputSchema: { as_of: z.iso.date().optional(), card_id: z.guid().optional() },
     },
     ({ as_of, card_id }) =>
@@ -283,6 +316,7 @@ export function moneyServer(db: DB, key: Key) {
       description:
         "Prepare one financial change for 10 minutes without changing money records. Show the user the preview. Omit id for create. Updates are partial. Linked purchases also update the expense. Never submit credentials.",
       annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
+      ...scheme(true),
       inputSchema: {
         resource,
         operation: z.enum(["create", "update", "delete"]),
@@ -373,6 +407,7 @@ export function moneyServer(db: DB, key: Key) {
     {
       description:
         "Apply an explicitly approved preview once. Retries with the same preview_id are safe. This changes dashboard records only, never transfers real funds.",
+      ...scheme(true),
       annotations: {
         readOnlyHint: false,
         destructiveHint: true,

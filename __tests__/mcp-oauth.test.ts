@@ -72,13 +72,46 @@ describe("MCP OAuth", () => {
       resource,
       authorization_servers: [origin],
     });
-    const challenged = await mcp(mcpRequest());
+    const challenged = await mcp(mcpRequest("invalid"));
     expect(challenged.status).toBe(401);
     expect(challenged.headers.get("WWW-Authenticate")).toContain(
       origin + "/.well-known/oauth-protected-resource/api/mcp"
     );
     vi.stubEnv("MONEY_MCP_OAUTH_ORIGIN", "");
     expect(metadata().status).toBe(404);
+  });
+  it("exposes descriptors only and challenges all anonymous tool calls without database access", async () => {
+    const list = await mcp(mcpRequest());
+    expect(list.status).toBe(200);
+    const tools = (await list.json()).result.tools;
+    expect(tools).toHaveLength(7);
+    expect(
+      tools.find((t: { name: string }) => t.name === "cash_flow")._meta.securitySchemes[0]
+    ).toEqual({ type: "oauth2", scopes: ["money:read"] });
+    expect(
+      tools.find((t: { name: string }) => t.name === "apply_change")._meta.securitySchemes[0]
+    ).toEqual({ type: "oauth2", scopes: ["money:read", "money:write"] });
+    for (const args of [
+      { name: "describe_records", arguments: {} },
+      { name: "apply_change", arguments: { preview_id: "11111111-1111-1111-1111-111111111111" } },
+    ]) {
+      const res = await mcp(
+        new Request(resource, {
+          method: "POST",
+          headers: {
+            "content-type": "application/json",
+            accept: "application/json, text/event-stream",
+          },
+          body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: args }),
+        })
+      );
+      const payload = await res.json();
+      expect(payload.result.isError).toBe(true);
+      expect(payload.result._meta["mcp/www_authenticate"][0]).toContain(
+        origin + "/.well-known/oauth-protected-resource/api/mcp"
+      );
+    }
+    expect(db.rpc).not.toHaveBeenCalled();
   });
   it("restricts DCR to ChatGPT callback and authenticates client IDs", async () => {
     expect((await client("https://evil.test/callback")).status).toBe(400);
