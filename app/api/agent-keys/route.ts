@@ -3,6 +3,7 @@ import { getServerSupabase, requireAuth } from "@/lib/supabase-server";
 import { OWNER_ID } from "@/lib/money/constants";
 import { isTrustedDataProxyRequest } from "@/lib/money/data-proxy";
 import { digest, issueKey } from "@/lib/agents/keys";
+import { oauthConfig } from "@/lib/agents/oauth";
 
 const reply = (body: unknown, status = 200) =>
   Response.json(body, { status, headers: { "Cache-Control": "private, no-store" } });
@@ -29,7 +30,7 @@ async function handle(req: Request) {
       .limit(10);
     return error || history.error
       ? reply({ error: "Unable to load access" }, 503)
-      : reply({ keys: data, history: history.data });
+      : reply({ keys: data, history: history.data, oauth_enabled: Boolean(oauthConfig()) });
   }
   const body = await req.json().catch(() => null);
   if (req.method === "DELETE") {
@@ -54,15 +55,13 @@ async function handle(req: Request) {
   if (!parsed.success) return reply({ error: "Check connection details" }, 400);
   const { label, can_write, days } = parsed.data;
   const token = issueKey();
-  const { error } = await db
-    .from(table)
-    .insert({
-      label,
-      can_write,
-      user_id: OWNER_ID,
-      token_hash: digest(token),
-      expires_at: new Date(Date.now() + days * 86400000).toISOString(),
-    });
+  const { error } = await db.from(table).insert({
+    label,
+    can_write,
+    user_id: OWNER_ID,
+    token_hash: digest(token),
+    expires_at: new Date(Date.now() + days * 86400000).toISOString(),
+  });
   return error ? reply({ error: "Unable to create key" }, 503) : reply({ token });
 }
 export { handle as GET, handle as POST, handle as DELETE };

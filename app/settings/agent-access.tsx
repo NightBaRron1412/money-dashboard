@@ -41,6 +41,7 @@ async function copy(value: string) {
 
 export function AgentAccess() {
   const [keys, setKeys] = useState<Connection[]>([]);
+  const [oauth, setOauth] = useState(false);
   const [history, setHistory] = useState<Event[]>([]);
   const [url, setUrl] = useState("");
   const [secret, setSecret] = useState("");
@@ -51,6 +52,7 @@ export function AgentAccess() {
     const data = await request();
     setKeys(data.keys);
     setHistory(data.history);
+    setOauth(Boolean(data.oauth_enabled));
   }
   async function run(task: () => Promise<void>) {
     setBusy(true);
@@ -97,8 +99,9 @@ export function AgentAccess() {
           </div>
           <code className="break-all text-xs">{url}</code>
           <p className="mt-2 text-text-secondary">
-            Choose bearer token authentication in your MCP client. Paste the key into its secret
-            field. Keep it out of chats.
+            {oauth
+              ? "For ChatGPT, choose OAuth and approve read-only or read/write access on the consent screen. No key to copy. Other MCP clients can still use bearer token authentication."
+              : "Choose bearer token authentication in your MCP client. Paste the key into its secret field. Keep it out of chats."}
           </p>
         </div>
         {error && (
@@ -209,11 +212,12 @@ export function AgentAccess() {
                   description: "Anything using this key stops working right away.",
                   confirmLabel: "Revoke",
                 }).then((confirmed) => {
-                  if (confirmed) void run(async () => {
-                    await request("DELETE", { id: k.id });
-                    setSecret("");
-                    await load();
-                  });
+                  if (confirmed)
+                    void run(async () => {
+                      await request("DELETE", { id: k.id });
+                      setSecret("");
+                      await load();
+                    });
                 });
               }}
             >
