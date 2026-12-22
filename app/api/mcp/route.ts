@@ -27,33 +27,12 @@ export async function POST(req: Request) {
   const hash = bearer(req);
   const oauth = oauthConfig();
   const oauthHash = oauth ? oauthTokenHash(req) : null;
-  if (!hash && !oauthHash) return reject(401);
+  const discovery = !hash && !oauthHash && Boolean(oauth) && !req.headers.has("authorization");
+  if (!hash && !oauthHash && !discovery) return reject(401);
   if (!req.headers.get("content-type")?.toLowerCase().startsWith("application/json"))
     return reject(415);
   if (Number(req.headers.get("content-length")) > 65536) return reject(413);
   try {
-    const db = getServerSupabase();
-    const now = new Date().toISOString();
-    const { data: key, error } =
-      oauthHash && oauth
-        ? await (async () => {
-            const r = await db.rpc("money_oauth_authenticate", {
-              p_access_hash: oauthHash,
-              p_resource: oauth.resource,
-            });
-            const data = r.data as { id: string; can_write: boolean } | null;
-            return { data, error: r.error };
-          })()
-        : await db
-            .from("money_agent_keys")
-            .update({ last_used_at: now })
-            .eq("user_id", OWNER_ID)
-            .eq("token_hash", hash)
-            .is("revoked_at", null)
-            .gt("expires_at", now)
-            .select("id,can_write")
-            .maybeSingle();
-    if (error || !key) return reject(401);
     const raw = await req.text();
     if (Buffer.byteLength(raw) > 65536) return reject(413);
     let parsedBody;
@@ -64,7 +43,49 @@ export async function POST(req: Request) {
     }
     if (!parsedBody || Array.isArray(parsedBody) || typeof parsedBody !== "object")
       return reject(400);
-    const server = moneyServer(db, key);
+    // Allow only MCP negotiation, public descriptors, and tool-level OAuth challenges
+    // without credentials. No financial data or database client is loaded for discovery.
+    if (
+      discovery &&
+      !["initialize", "notifications/initialized", "ping", "tools/list", "tools/call"].includes(
+        parsedBody.method
+      )
+    )
+      return reject(401);
+    let server;
+    if (discovery) {
+      // Every tool callback has a second guard in moneyServer. It cannot touch the DB.
+      server = moneyServer(
+        {} as ReturnType<typeof getServerSupabase>,
+        { id: "discovery", can_write: true },
+        true
+      );
+    } else {
+      const db = getServerSupabase();
+      const now = new Date().toISOString();
+      const { data: key, error } =
+        oauthHash && oauth
+          ? await (async () => {
+              const r = await db.rpc("money_oauth_authenticate", {
+                p_access_hash: oauthHash,
+                p_resource: oauth.resource,
+              });
+              const data = r.data as { id: string; can_write: boolean } | null;
+              return { data, error: r.error };
+            })()
+          : await db
+              .from("money_agent_keys")
+              .update({ last_used_at: now })
+              .eq("user_id", OWNER_ID)
+              .eq("token_hash", hash)
+              .is("revoked_at", null)
+              .gt("expires_at", now)
+              .select("id,can_write")
+              .maybeSingle();
+      if (error || !key) return reject(401);
+      server = moneyServer(db, key);
+    }
+
     const transport = new WebStandardStreamableHTTPServerTransport({
       sessionIdGenerator: undefined,
       enableJsonResponse: true,
