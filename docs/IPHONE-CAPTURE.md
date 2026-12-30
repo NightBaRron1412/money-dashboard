@@ -154,9 +154,9 @@ There's no outbox here: the SMS itself stays in Messages. The shortcuts don't pa
 
 | Format | Example (account and reference changed) | Draft |
 |---|---|---|
-| Card purchase | `Your Debit Card **1234 had a Successful transaction of EGP 190.00 @SHOP,your available bal.EGP2000.50 …` | Expense at SHOP, card •1234, available balance kept |
-| IPN sent | `IPN transfer sent with amount of EGP 1800.00 from 1234 on 20/11 at 02:36 PM. Ref# a1b2c3d4. …` | Transfer **out of** •1234 |
-| IPN received | `IPN transfer received with amount of EGP 210.00 on 1234 on 02/11 at 09:39 PM. Ref# 9f8e7d6c. …` | Transfer **into** •1234 |
+| Card purchase | `Your Debit Card **1234 had a Successful transaction of EGP 175.00 @SHOP,your available bal.EGP3000.50 …` | Expense at SHOP, card •1234, available balance kept |
+| IPN sent | `IPN transfer sent with amount of EGP 1500.00 from 1234 on 20/11 at 02:36 PM. Ref# a1b2c3d4. …` | Transfer **out of** •1234 |
+| IPN received | `IPN transfer received with amount of EGP 250.00 on 1234 on 02/11 at 09:39 PM. Ref# 9f8e7d6c. …` | Transfer **into** •1234 |
 
 - **Transfer type:** a transfer alert is drafted as a transfer with its type flagged. You choose in the inbox whether it moved between your own accounts (Transfer) or went to or came from someone else (Expense or Income).
 - **Accounts:** for money received, the account remembered for •1234 is the **To** side.

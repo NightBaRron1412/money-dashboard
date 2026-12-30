@@ -243,25 +243,25 @@ describe("POST /api/capture", () => {
 
   it("Apple Pay: the Wallet card's alias gives the currency, stored and in the notification", async () => {
     realSetup();
-    const res = await post(walletTap("Foot Locker Canada", "$135.59", "ap-1"), `Bearer ${TOKEN}`);
+    const res = await post(walletTap("Shoe Store Canada", "$120.00", "ap-1"), `Bearer ${TOKEN}`);
     expect(res.status).toBe(201);
-    expect((await res.json()).summary).toBe("CAD 135.59 · Foot Locker Canada · WealthSimple VISA IP");
+    expect((await res.json()).summary).toBe("CAD 120.00 · Shoe Store Canada · WealthSimple VISA IP");
     expect(rows[0]).toMatchObject({ currency: "CAD", uncertain: [] });
   });
 
   it("dry runs go through the same matching and still write nothing", async () => {
     realSetup();
-    const dry = await (await post({ ...walletTap("SQ * Kanafani Sweets & Cof", "$19.19", "ap-2"), dry_run: true }, `Bearer ${TOKEN}`)).json();
+    const dry = await (await post({ ...walletTap("SQ * Sample Sweets & Cof", "$15.25", "ap-2"), dry_run: true }, `Bearer ${TOKEN}`)).json();
     expect(dry).toMatchObject({ status: "test", account: "WealthSimple VISA IP", draft: { currency: "CAD", uncertain: [] } });
-    expect(dry.summary).toBe("Test only, nothing saved · CAD 19.19 · SQ * Kanafani Sweets & Cof · WealthSimple VISA IP");
+    expect(dry.summary).toBe("Test only, nothing saved · CAD 15.25 · SQ * Sample Sweets & Cof · WealthSimple VISA IP");
     expect(rows).toHaveLength(0);
   });
 
   it("without a matching alias the card stays ambiguous: no currency is assumed", async () => {
     realSetup();
     owned.money_credit_cards = (owned.money_credit_cards as { aliases: string[] }[]).map((c) => ({ ...c, aliases: [] }));
-    const res = await (await post(walletTap("TST-Monasaba - Scarbor", "$36.30", "ap-3"), `Bearer ${TOKEN}`)).json();
-    expect(res.summary).toBe("? 36.30 · TST-Monasaba - Scarbor · check currency");
+    const res = await (await post(walletTap("TST-Sample Grill - Toron", "$30.40", "ap-3"), `Bearer ${TOKEN}`)).json();
+    expect(res.summary).toBe("? 30.40 · TST-Sample Grill - Toron · check currency");
     expect(rows[0]).toMatchObject({ currency: null, uncertain: ["currency"] });
   });
 
@@ -307,16 +307,16 @@ describe("POST /api/capture", () => {
   it("a failed account read never blocks a capture", async () => {
     realSetup();
     ownedFails = true;
-    const res = await post(walletTap("Pizza Pizza # 143", "$32.97", "ap-5"), `Bearer ${TOKEN}`);
+    const res = await post(walletTap("Pizza Place # 100", "$25.75", "ap-5"), `Bearer ${TOKEN}`);
     expect(res.status).toBe(201);
-    expect((await res.json()).summary).toBe("? 32.97 · Pizza Pizza # 143 · check currency");
+    expect((await res.json()).summary).toBe("? 25.75 · Pizza Place # 100 · check currency");
   });
 
   it("a duplicate is still a duplicate, with the matched summary", async () => {
     realSetup();
-    await post(walletTap("Foot Locker Canada", "$135.59", "ap-6"), `Bearer ${TOKEN}`);
-    const again = await (await post(walletTap("Foot Locker Canada", "$135.59", "ap-6"), `Bearer ${TOKEN}`)).json();
-    expect(again).toMatchObject({ status: "duplicate", summary: "Already in your inbox · CAD 135.59 · Foot Locker Canada · WealthSimple VISA IP" });
+    await post(walletTap("Shoe Store Canada", "$120.00", "ap-6"), `Bearer ${TOKEN}`);
+    const again = await (await post(walletTap("Shoe Store Canada", "$120.00", "ap-6"), `Bearer ${TOKEN}`)).json();
+    expect(again).toMatchObject({ status: "duplicate", summary: "Already in your inbox · CAD 120.00 · Shoe Store Canada · WealthSimple VISA IP" });
     expect(rows).toHaveLength(1);
   });
 });

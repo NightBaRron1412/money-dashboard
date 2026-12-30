@@ -81,9 +81,9 @@ describe("Egyptian debit alert format (sanitized)", () => {
   it("reads @MERCHANT without a space and the stated available balance", () => {
     const d = parseCapture({
       source: "sms",
-      text: "Your Debit Card **1234 had a Successful transaction of EGP 190.00 @FAWRYPF*SAMPLE MARKET,your available bal.EGP2000.50 for lost/stolen card call 19700",
+      text: "Your Debit Card **1234 had a Successful transaction of EGP 175.00 @FAWRYPF*SAMPLE MARKET,your available bal.EGP3000.50 for lost/stolen card call 19700",
     }, TODAY);
-    expect(d).toMatchObject({ kind: "expense", amount: 190, currency: "EGP", merchant: "FAWRYPF*SAMPLE MARKET", card_hint: "•1234", available_balance: 2000.5 });
+    expect(d).toMatchObject({ kind: "expense", amount: 175, currency: "EGP", merchant: "FAWRYPF*SAMPLE MARKET", card_hint: "•1234", available_balance: 3000.5 });
     expect(d.uncertain).not.toContain("merchant");
   });
 });
@@ -140,7 +140,7 @@ describe("receipt text from a screenshot (sanitized)", () => {
 
 describe("Wallet amounts", () => {
   it("reads comma-decimal amounts instead of multiplying them by 100", () => {
-    for (const [amount, want] of [["10,45", 10.45], ["10.45", 10.45], ["1,250", 1250], ["1.250,50", 1250.5], ["1,250.50", 1250.5], ["12.5", 12.5], ["$10.45", 10.45], ["CA$1,250.00", 1250]] as const) {
+    for (const [amount, want] of [["10,45", 10.45], ["10.45", 10.45], ["1,250", 1250], ["1.250,50", 1250.5], ["1,250.50", 1250.5], ["12.5", 12.5], ["$12.25", 12.25], ["CA$1,250.00", 1250]] as const) {
       const d = parseCapture({ source: "wallet", amount, card: "Card" }, TODAY);
       expect(d.amount).toBe(want);
       expect(d.uncertain).not.toContain("amount");
@@ -165,9 +165,9 @@ describe("Wallet amounts", () => {
   });
 
   it("keeps merchant and card from the fields of the observed Apple Pay tap", () => {
-    // Real tap: "$10.45" at "Amd" on "Wealthsimple VIP". As sentence text the merchant and card were lost.
-    const d = parseCapture({ source: "wallet", amount: "$10.45", merchant: "Amd", card: "Wealthsimple VIP" }, TODAY);
-    expect(d).toMatchObject({ source: "wallet", kind: "expense", amount: 10.45, merchant: "Amd", card_hint: "Wealthsimple VIP", currency: null });
+    // Sample tap: "$12.25" at "Cafe" on "Wealthsimple VIP". As sentence text the merchant and card were lost.
+    const d = parseCapture({ source: "wallet", amount: "$12.25", merchant: "Cafe", card: "Wealthsimple VIP" }, TODAY);
+    expect(d).toMatchObject({ source: "wallet", kind: "expense", amount: 12.25, merchant: "Cafe", card_hint: "Wealthsimple VIP", currency: null });
     expect(d.uncertain).toEqual(["currency"]); // a bare $ is CAD or USD: the inbox takes it from the chosen card
   });
 });
@@ -191,24 +191,24 @@ describe("what may reach the model", () => {
   });
 });
 
-// Real QNB Egypt wording; account suffix and references replaced.
-const SENT = "IPN transfer sent with amount of EGP 1800.00 from 1234 on 20/11 at 02:36 PM. Ref# a1b2c3d4. For more details call 19700";
-const RECEIVED = "IPN transfer received with amount of EGP 210.00 on 1234 on 02/11 at 09:39 PM. Ref# 9f8e7d6c. For more details call 19700";
-const PURCHASE = "Your Debit Card **1234 had a Successful transaction of EGP 190.00 @FAWRYPF*SAMPLE MARKET,your available bal.EGP2000.50 for lost/stolen card call 19700";
+// QNB Egypt wording; every amount, account suffix and reference is made up.
+const SENT = "IPN transfer sent with amount of EGP 1500.00 from 1234 on 20/11 at 02:36 PM. Ref# a1b2c3d4. For more details call 19700";
+const RECEIVED = "IPN transfer received with amount of EGP 250.00 on 1234 on 02/11 at 09:39 PM. Ref# 9f8e7d6c. For more details call 19700";
+const PURCHASE = "Your Debit Card **1234 had a Successful transaction of EGP 175.00 @FAWRYPF*SAMPLE MARKET,your available bal.EGP3000.50 for lost/stolen card call 19700";
 const AT = "2026-12-03T10:00:00-05:00"; // captured in Toronto
 const sms = (text: string, captured_at = AT) => parseCapture({ source: "sms", text, expected_sender: "QNB", captured_at }, "2026-12-03");
 
 describe("QNB SMS formats", () => {
   it("reads an outgoing IPN transfer", () => {
     expect(sms(SENT)).toMatchObject({
-      kind: "transfer", direction: "out", amount: 1800, currency: "EGP", card_hint: "•1234", reference: "a1b2c3d4",
+      kind: "transfer", direction: "out", amount: 1500, currency: "EGP", card_hint: "•1234", reference: "a1b2c3d4",
       occurred_on: "2026-11-20", occurred_at: "2026-11-20T12:36:00.000Z", merchant: "IPN transfer · Ref a1b2c3d4", source_label: "QNB (unverified)",
     });
   });
 
   it("reads an incoming IPN transfer: 'on' the account, not 'from' it", () => {
     expect(sms(RECEIVED)).toMatchObject({
-      kind: "transfer", direction: "in", amount: 210, currency: "EGP", card_hint: "•1234", reference: "9f8e7d6c",
+      kind: "transfer", direction: "in", amount: 250, currency: "EGP", card_hint: "•1234", reference: "9f8e7d6c",
       occurred_on: "2026-11-02", occurred_at: "2026-11-02T19:39:00.000Z",
     });
   });
@@ -219,19 +219,19 @@ describe("QNB SMS formats", () => {
   });
 
   it("still reads the card purchase format as before", () => {
-    expect(sms(PURCHASE)).toMatchObject({ kind: "expense", amount: 190, currency: "EGP", merchant: "FAWRYPF*SAMPLE MARKET", card_hint: "•1234", available_balance: 2000.5, direction: null, reference: null, occurred_at: null });
+    expect(sms(PURCHASE)).toMatchObject({ kind: "expense", amount: 175, currency: "EGP", merchant: "FAWRYPF*SAMPLE MARKET", card_hint: "•1234", available_balance: 3000.5, direction: null, reference: null, occurred_at: null });
   });
 
   it("never takes the hotline, account suffix or reference for the amount", () => {
     const d = sms(SENT.replace("Ref# a1b2c3d4", "Ref# 98765432"));
-    expect(d.amount).toBe(1800);
+    expect(d.amount).toBe(1500);
     expect(d.reference).toBe("98765432");
     expect(sms("IPN transfer sent with amount of EGP 1,250.50 from 1234 on 20/11 at 02:36 PM. Ref# a1b2c3d4. For more details call 19700").amount).toBe(1250.5);
   });
 
   it("works without a reference, or with a malformed one", () => {
     for (const text of [SENT.replace(" Ref# a1b2c3d4.", ""), SENT.replace("Ref# a1b2c3d4", "Ref# ab")]) {
-      expect(sms(text)).toMatchObject({ direction: "out", amount: 1800, reference: null, merchant: "IPN transfer" });
+      expect(sms(text)).toMatchObject({ direction: "out", amount: 1500, reference: null, merchant: "IPN transfer" });
     }
   });
 
@@ -275,13 +275,13 @@ describe("which SMS are refused", () => {
 
   it("refuses messages that mention IPN but aren't a transfer alert", () => {
     expect(why("Try IPN transfer now! Send up to EGP 100,000 instantly from the QNB app")).toMatch(/isn't a QNB transfer/);
-    expect(why("IPN transfer sent with amount of EGP 1800.00 on 1234 on 20/11 at 02:36 PM")).toMatch(/isn't a QNB transfer/); // sent must say "from"
+    expect(why("IPN transfer sent with amount of EGP 1500.00 on 1234 on 20/11 at 02:36 PM")).toMatch(/isn't a QNB transfer/); // sent must say "from"
     expect(why("Your OTP for IPN transfer of EGP 500.00 is 482913. Do not share it")).toMatch(/one-time code/);
   });
 
   it("refuses failed, declined and amount-less alerts", () => {
-    expect(why("Your IPN transfer failed. EGP 1800.00 was not deducted")).toMatch(/declined or failed/);
-    expect(why("IPN transfer of EGP 1800.00 from 1234 failed. Ref# a1b2c3d4")).not.toBeNull(); // not the alert wording either way
+    expect(why("Your IPN transfer failed. EGP 1500.00 was not deducted")).toMatch(/declined or failed/);
+    expect(why("IPN transfer of EGP 1500.00 from 1234 failed. Ref# a1b2c3d4")).not.toBeNull(); // not the alert wording either way
     expect(why("QNB: Your e-statement for November is ready")).toMatch(/no transaction amount/);
   });
 
@@ -295,9 +295,9 @@ describe("matching transfer alerts to what you recorded", () => {
 
   it("finds the other half of an internal transfer, or a recorded income, for money received", () => {
     const existing = [
-      rec({ id: "xfer", type: "transfer", amount: 210, account_id: null, from_account_id: "thndr", to_account_id: "qnb" }),
-      rec({ id: "inc", type: "income", amount: 210 }),
-      rec({ id: "exp", type: "expense", amount: 210 }),
+      rec({ id: "xfer", type: "transfer", amount: 250, account_id: null, from_account_id: "thndr", to_account_id: "qnb" }),
+      rec({ id: "inc", type: "income", amount: 250 }),
+      rec({ id: "exp", type: "expense", amount: 250 }),
     ];
     const ids = findCaptureMatches({ ...sms(RECEIVED), merchant: null }, existing).map((m) => m.transactionId);
     expect(ids).toContain("xfer");
@@ -307,9 +307,9 @@ describe("matching transfer alerts to what you recorded", () => {
 
   it("finds a transfer or a recorded expense for money sent, never income", () => {
     const existing = [
-      rec({ id: "xfer", type: "transfer", amount: 1800, date: "2026-11-20", account_id: null, from_account_id: "qnb", to_account_id: "thndr" }),
-      rec({ id: "exp", type: "expense", amount: 1800, date: "2026-11-20" }),
-      rec({ id: "inc", type: "income", amount: 1800, date: "2026-11-20" }),
+      rec({ id: "xfer", type: "transfer", amount: 1500, date: "2026-11-20", account_id: null, from_account_id: "qnb", to_account_id: "thndr" }),
+      rec({ id: "exp", type: "expense", amount: 1500, date: "2026-11-20" }),
+      rec({ id: "inc", type: "income", amount: 1500, date: "2026-11-20" }),
     ];
     const ids = findCaptureMatches({ ...sms(SENT), merchant: null }, existing).map((m) => m.transactionId);
     expect(ids.sort()).toEqual(["exp", "xfer"]);

@@ -4,11 +4,11 @@ import { contributionDifference, holdingsPerformance } from "@/lib/money/investm
 const fx = { USDCAD: 1.4, USDEGP: 50 };
 describe("brokerage comparisons", () => {
   it("distinguishes account value including cash from open holdings", () => {
-    const holdings = [{ symbol: "ETF", marketValue: 20760.25, costInCurrency: 21989.21 }];
-    expect(contributionDifference(20760.25 + 94.35, "CAD", { currency: "CAD", amount: 21000 }, fx)).toBe(-145.4);
-    expect(holdingsPerformance(holdings).gain).toBeCloseTo(-1228.96);
+    const holdings = [{ symbol: "ETF", marketValue: 9800.5, costInCurrency: 10400 }];
+    expect(contributionDifference(9800.5 + 50, "CAD", { currency: "CAD", amount: 10000 }, fx)).toBe(-149.5);
+    expect(holdingsPerformance(holdings).gain).toBeCloseTo(-599.5);
     expect(holdingsPerformance([...holdings,
-      { symbol: "CASH", marketValue: 94.35, costInCurrency: 94.35 },
+      { symbol: "CASH", marketValue: 50, costInCurrency: 50 },
     ])).toEqual(holdingsPerformance(holdings));
   });
 

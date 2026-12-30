@@ -15,13 +15,13 @@ const toBase = (n: number, c: CurrencyCode) => n * (c === "USD" ? 1.4 : c === "E
 describe("computeInvestmentsBase", () => {
   const accounts = [
     // Sample data: the ledger balance reflects contributions, cash held as CASHCAD/CASH positions.
-    acct("tfsa", "CAD", { investment_cash_source: "holdings", contributions: { amount: 21000, currency: "CAD", date: "2026-11-01" } }),
+    acct("tfsa", "CAD", { investment_cash_source: "holdings", contributions: { amount: 10000, currency: "CAD", date: "2026-11-01" } }),
     // ESPP: zero cash, 15 shares.
     acct("espp", "USD", { investment_cash_source: "holdings" }),
     // Thndr: EGP wallet tracked by ledger; a stray CASH row must not double count.
     acct("thndr", "EGP", { investment_cash_source: "ledger" }),
   ];
-  const balances = { tfsa: 21000, espp: 0, thndr: 5000 };
+  const balances = { tfsa: 10000, espp: 0, thndr: 5000 };
   const holdings = [
     hold("tfsa", "CASHCAD", 12.5), hold("tfsa", "CASH", 3), hold("tfsa", "XEQT", 10),
     hold("espp", "AMD", 15),
@@ -61,7 +61,7 @@ describe("valueBalances", () => {
     const bank = { ...acct("bank", "CAD"), type: "checking" as const };
     const out = valueBalances({
       accounts: [tfsa, bank],
-      balances: { tfsa: 21000, bank: 500 },
+      balances: { tfsa: 10000, bank: 500 },
       holdings: [hold("tfsa", "XEQT", 10), hold("tfsa", "CASHCAD", 5)],
       quotes: { XEQT: { price: 30, currency: "CAD" } },
       convert: conv,
@@ -71,7 +71,7 @@ describe("valueBalances", () => {
 
   it("keeps the ledger figure when a price is missing", () => {
     const tfsa = acct("tfsa", "CAD", { investment_cash_source: "holdings" });
-    const out = valueBalances({ accounts: [tfsa], balances: { tfsa: 21000 }, holdings: [hold("tfsa", "XEQT", 10)], quotes: {}, convert: conv });
-    expect(out.tfsa).toBe(21000);
+    const out = valueBalances({ accounts: [tfsa], balances: { tfsa: 10000 }, holdings: [hold("tfsa", "XEQT", 10)], quotes: {}, convert: conv });
+    expect(out.tfsa).toBe(10000);
   });
 });
