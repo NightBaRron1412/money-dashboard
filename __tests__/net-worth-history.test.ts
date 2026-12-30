@@ -285,12 +285,12 @@ describe("explainChange", () => {
       creditCards: [],
       holdings: {
         days: ["2026-11-11", "2026-11-12", "2026-11-13"],
-        bySymbol: { AMD: [5000, 5200, 4500], VOO: [1000, 1000, 1000.2], MU: [300, 310, 290] },
+        bySymbol: { AAA: [4000, 4100, 3400], BBB: [1000, 1000, 1000.2], CCC: [300, 310, 290] },
       },
     });
     expect(drivers).toEqual([
-      { label: "AMD shares", amount: -700, kind: "price" },
-      { label: "MU shares", amount: -20, kind: "price" },
+      { label: "AAA shares", amount: -700, kind: "price" },
+      { label: "CCC shares", amount: -20, kind: "price" },
     ]);
     expect(other).toBeCloseTo(-180);
   });

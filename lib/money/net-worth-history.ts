@@ -58,8 +58,7 @@ export interface NetWorthHistory {
 
 /**
  * Snapshots saved before this day used an older net worth formula (changed in
- * "count broker cash once in net worth", Nov 29 2026) and older account data
- * (the EGP broker wallet and ESPP tracking were reconciled that day). They
+ * "count broker cash once in net worth", Nov 29 2026) and older account data. They
  * don't line up with today's figures, so they are not used as pins.
  */
 export const SNAPSHOT_FORMULA_SINCE = "2026-11-29";
